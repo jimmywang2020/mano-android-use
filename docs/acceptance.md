@@ -174,6 +174,37 @@ See [`docs/plan-next.md`](plan-next.md) Phase R. Hard gate = anti-regression；�
 | R5 enter-store docs | 2026-11-27 | PASS | recipe/playbook/rule：选规格门闩；残车≠进店 |
 | R6 gap docs + Q4r3 | 2026-11-27 | PASS* | gap 模板已写；**Q4r3** 完成：`已添加2件`+`去结算`（青苹果冰柠茶+单丛鸭屎香）；A 一次到位见选规格；C1/C2 BUDGET（详情页/acquire_after_cart）→ 一次 L0「返回」→ C3 GOAL；l0_share=0。mau Σ≈223s；墙钟 A→D ≈**6.7min**（未达 ≲3min；C 空转+店头回退为主因） |
 
+## Phase S — In-loop wrong-context early stop
+
+See [`docs/plan-next.md`](plan-next.md) Phase S. Cut Q4r3-style detail spin via early `STUCK` (not full BUDGET).
+
+- [x] **S0** Contract: plan-next + this table + playbook
+- [x] **S1** Progress gate K=3 → BACK once → `STUCK` `no_progress`
+- [x] **S2** `context_forbid_labels` / `context_expect_any`
+- [x] **S3** tips/rule/recipe
+- [x] **S4** Q4r4 live wall vs Q4r3
+
+| Check | Date | Result | Notes |
+|-------|------|--------|-------|
+| S0–S3 docs + S1–S2 unit | 2026-11-27 | PASS | `tests/test_context_gate.py` (9) + run_loop no_progress/wrong_context |
+| S4 Q4r4 dual-drink | 2026-11-27 | PASS* | **CLI**：**完成** `已添加2件`+`去结算`（单丛+林里招牌）。`MAU_OBSERVE_BACKEND=u2`+slots。mau Σ ≈**3.4min**；墙钟 A→D ≈**21min**。当时 MCP schema 缺 `context_*`；Phase S 闸未打到主路径。 |
+| S4 MCP reload retest | 2026-11-27 | PASS* | Reload 后完整 MCP schema（`progress_json`/`context_*`/`slot_peek`）。N×短 `android_run`+slots：**完成** `已添加2件`+`去结算`（林里招牌 + 清新手打柠檬茶霸王杯/周边弹层），stop-before-pay。**Phase S live：** `no_progress`（B/C 错页）+ `wrong_context`（C 传 `context_expect_any=选规格` 但 digest 截断未含 → BACK 出店）。Host 教训：C 勿对 digest 易丢标签设 `context_expect_any`；`banned_hint_labels=已添加/去结算` 易 GUARD_DENY+`progress_hold`。墙钟 A→D ≈**12min**（vs CLI 21 / Q4r3 ~6.7 / 目标 ≲3）；mau 有效 stage 合计约数分钟。 |
+
+## Phase T — Enter-once + gap compress (enforce)
+
+See [`docs/plan-next.md`](plan-next.md) Phase T. R5/R6 docs → **Host 兑现 + 可选软门**；保留 R/S。三目标：1 持平～↑；**2 主收益**；3 R6 强 / R5 抽象。
+
+- [x] **T0** Contract: plan-next Phase T + this table + playbook/tips footguns
+- [x] **T1** SlotSpec/recipe tighten (A DONE; C no default context_expect=选规格; ban list)
+- [x] **T2** resume/tips `dont: reopen_search_enter` (+ ban warn in suggestion)
+- [x] **T3** R5 soft-gate unit (search-box alone ≠ GOAL) + slots/plan
+- [x] **T4** Live wall vs S4 ~12min / Q4r3 ~6.7（冲 ≲3min）
+
+| Check | Date | Result | Notes |
+|-------|------|--------|-------|
+| T0–T3 docs+unit | 2026-11-27 | PASS | slots/plan/recipe/tips/rule/playbook；`test_success_check` search_box + resume dont |
+| T4 dual-drink wall | 2026-11-27 | PASS* | MCP N×短跑+slots：`已添加2件`+`去结算` stop-before-pay（LINLEE 西丽旺棠；第二杯「爆香鲜橙冰柠茶」）。墙钟 A→D ≈**8.8min**（&lt;S4 12；未达 Q4r3 6.7 / ≲3）。ResumeSpec 含 `dont: reopen_search_enter`。途中：拼单宝错漏斗→一次 cold 重开外卖进店；B STUCK/`no_progress` 误出店后 find→回店（非「回搜重进」主路径）；B 借残车「已添加1件」起跑。C tree_shortcut 加购≈16s。 |
+
 ## Phase 6 — B-path `android_run(goal)` (no LangGraph)
 
 ```bash

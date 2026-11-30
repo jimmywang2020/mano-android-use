@@ -176,8 +176,24 @@ def test_resume_spec_shape():
     assert hint["do"]["omit_package"] is True
     assert hint["do"]["cold_start"] is False
     assert "HOME" in hint["dont"]
+    assert "reopen_search_enter" not in hint["dont"]
     assert hint["progress"]["fare_seen"] is True
     assert hint["action"] == "android_run"  # legacy
+
+
+def test_resume_spec_stuck_dont_reopen_search_enter():
+    hint = continue_hint_for_run(
+        goal="加购",
+        status="STUCK",
+        reason="wrong context (wrong_context)",
+        progress={
+            "policy": {"banned_hint_labels": ["已添加", "去结算"]},
+        },
+    )
+    assert hint["next_actor"] == "host"
+    assert "reopen_search_enter" in hint["dont"]
+    assert "reopen_search_enter" in hint["suggestion"]
+    assert "banned_hint_labels" in hint["suggestion"] or "已添加" in hint["suggestion"]
 
 
 def test_resume_spec_done_on_goal_reached():
@@ -190,6 +206,27 @@ def test_resume_spec_done_on_goal_reached():
     assert hint["next_actor"] == "done"
     assert "Goal reached" in hint["suggestion"]
     assert hint["progress"]["fare_seen"] is True
+    assert "reopen_search_enter" not in hint["dont"]
+
+
+def test_search_box_alone_not_menu_goal():
+    """Phase T/R5: 请输入商品名 without 选规格 must not GOAL."""
+    alone = evaluate_success(
+        SuccessCheck(labels_any=["选规格", "请输入商品名"]),
+        package="com.sankuai.meituan",
+        summary="labels=[请输入商品名, 热门搜索, 手打柠檬茶]",
+        xml="",
+    )
+    assert not alone.ok
+    assert any("search_box_alone" in r for r in alone.reasons)
+
+    with_menu = evaluate_success(
+        SuccessCheck(labels_any=["选规格", "请输入商品名"]),
+        package="com.sankuai.meituan",
+        summary="labels=[请输入商品名, 选规格, 林里招牌]",
+        xml="",
+    )
+    assert with_menu.ok
 
 
 def test_early_stop_on_success_check(monkeypatch):

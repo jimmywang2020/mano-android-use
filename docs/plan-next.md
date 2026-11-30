@@ -24,6 +24,8 @@
 | **P Cut spin (wrong-page / soft-gate / dull hints)** | **Done*** — P0–P5; live PASS* 2026-11-26 (~3.7min mau vs O6 5.5) |
 | **Q Wall-clock hygiene (no STUCK→L0; dump137; dynamic C hints)** | **Done*** — Q0–Q3 + Q4/Q4r2 live 2026-11-26（completion OK；墙钟≲3min 未达，见 acceptance） |
 | **R Orchestration hard gate + wall leftovers** | **Done*** — R0–R5 + R4 smoke + Q4r3 live 2026-11-27（完成 OK；墙钟~6.7min 未达 ≲3min，见 acceptance） |
+| **S In-loop wrong-context early stop** | **Landed (S0–S4)** — unit PASS；CLI+MCP live 双杯完成；MCP 复测打到 `no_progress`/`wrong_context`；墙钟仍差目标 |
+| **T Enter-once + gap compress (enforce)** | **Done*** — T0–T4；MCP dual-drink PASS* 墙钟~8.8min（&lt;S4 12；未达 ≲3）；见 acceptance |
 
 ## Phase M — Anti-redo (closed)
 
@@ -173,6 +175,97 @@
 
 **Risks:** Agent 忽略拒绝码 → 必须带 `next`；MCP reload 清空闸（可接受）；新 `force_l0` schema 须重连 MCP。
 
+## Phase S — In-loop wrong-context early stop (active)
+
+**Why (Q4r3):** C1/C2 在详情页打满 `BUDGET_EXCEEDED`（~113s）；unchanged STUCK 未触发；Phase R 闸不武装 BUDGET。需要 **环内早停交还 Host**。
+
+### Success metrics
+
+| # | 目标 | 本 Phase |
+|---|------|----------|
+| 1 | 完成 | 持平；早停+resume 优于打满 10 步 |
+| 2 | 墙钟 | 主收益：无进展约 3–4 步停 |
+| 3 | 泛化 | 进展闸默认；context 标签 Host 填 |
+
+### Locked design
+
+- **S1 进展闸（默认 ON）：** 连续 K=3 次已执行 device act 且 `cart_count` 未升、success 未达成 → BACK 一次 → 再无进展 → **`STUCK` `no_progress`**（武装 Phase R L0 闸）。`MAU_NO_PROGRESS_K=0` 关闭。
+- **S2 Context 闸（Host 可选）：** `context_forbid_labels` / `context_expect_any`；连续 2 observe 违规 → 同上 recover → **`STUCK` `wrong_context`**。不复用 `success_check.forbid_labels`。
+- 共享每次 run **一次** early BACK recover。
+
+### Sub-phases
+
+| ID | Scope | Exit |
+|----|--------|------|
+| **S0** | 本节 + acceptance + playbook | Docs |
+| **S1** | run_loop 进展闸 + unit | unit |
+| **S2** | MCP/CLI context 标签 + unit | unit |
+| **S3** | tips/rule/recipe | docs |
+| **S4** | Q4r4 live vs Q4r3 | acceptance |
+
+**Order:** S0 → S1 → S2 → S3 → S4。
+
+**Non-goals:** VLM 判错页；美团 FSM；加长 max_steps。
+
+## Phase T — Enter-once + gap compress (enforce) (next)
+
+**Why (S4 MCP ~12min / Q4r3 ~6.7min):** R 硬闸防 STUCK→L0；S 早停砍 BUDGET 空转。墙钟大头仍是 **假进店 / 回搜重进 / Host find·L0 空转 / 回合 gap**。R5/R6 已在 recipe/playbook/rule 落 docs，但 S4 复测未兑现 → 本 Phase **兑现 + 可测加固**，不新开美团 FSM，不回撤 R/S。
+
+### Success metrics（三目标）
+
+| # | 目标 | 衡量 | 本 Phase 预期 |
+|---|------|------|----------------|
+| 1 | 完成任务 | 双杯 `已添加2件`+`去结算`，停支付前 | **持平～略升**（少假进店分叉） |
+| 2 | 减少任务时长 | **墙钟** A→D；对标 S4 MCP ~12min / Q4r3 ~6.7；仍瞄 **≲3min** | **主收益**；未兑现 R5/R6 则本 Phase 失败 |
+| 3 | 泛化 | R6 纪律全 App；R5「菜单证据」抽象，needle 在 SlotSpec/recipe | **R6 强；R5 中～强（禁止 mau 内美团状态机）** |
+
+与 R/S：**正交加分**。R/S 保留。S 的 BACK 出店后必须走 R6（店内短跑），禁止默认回搜重进。
+
+### Locked design
+
+**T-R5 进店一次到位（enforce）**
+
+- A DONE = 真实菜单证据：优先稳定「选规格」行；「请输入商品名」**仅当**同屏已有菜单/分类/规格行（禁单独搜框当进店成功）。
+- 残车 `去结算` / `cart_count` / 裸「点菜」**不得**跳过 A/A2。
+- 可选 mau 软门（泛化）：`success_labels_any` 含店内搜框类 needle 时，要求 `labels_all` 另含 Host 提供的 menu proof（或 recipe 改为 labels_all）——**文案不进 mau 核心**。
+- Host：店头无规格 → **只** A2（`外送`/上滑），禁止点评价/商家/店内搜当捷径。
+
+**T-R6 压缩编排 gap（enforce）**
+
+- 每段 `android_run` 返回后：**合并 `task_patch` → 立刻**下一短跑（`omit_package` / `cold_start=false` / **替换** `tree_hints`）。
+- `find` **仅**换页或换杯；禁止同 dull-hint 再开一轮。
+- B→C：禁把 `banned_hint_labels` 设成「已添加/去结算」（易 GUARD_DENY + `progress_hold`）；SKU 用可见品名。
+- C：默认 **不传** `context_expect_any=选规格`（digest 易截断 → 误 `wrong_context`）；需要时用店头稳定词或先 `find`。
+- STUCK/`wrong_context`/`no_progress` 后：**find → 店内换 hints 短跑**；**禁止**「回搜索列表再进店」当默认恢复（除非 find 证明已不在店包名/店 chrome）。
+- 详情/规格/周边弹层：加购成功或换杯前须回到列表（关层或 BACK **一次**），再开下一槽。
+
+**Non-goals:** 回撤 R/S；加长 `max_steps`；美团硬编码 FSM；优化 token；支付自动化；靠本 Phase 单独承诺 ≲3min 若 Host 仍人工长考。
+
+### Sub-phases
+
+| ID | Scope | Exit | 对三目标 |
+|----|--------|------|----------|
+| **T0 Contract** | 本节 + acceptance Phase T 表 + playbook/tips 补「禁回搜重进 / 禁单独搜框 DONE / B→C ban 清单」 | Docs | — |
+| **T1 SlotSpec/recipe** | `meituan-dual-drink`：A `labels_any` 收紧；A2 依赖；C hints 动态；`forbid_when_done` 勿 ban 已添加/去结算 进 progress | Docs + slots JSON | 1↑ 2↑ 3→ |
+| **T2 Host footgun 闸（可选代码）** | tips 在 `wrong_context`/`no_progress` 的 `resume.do` 写明 `dont: reopen_search_enter`；可选 warn：progress 含 ban「已添加」且目标为加购 | tips / 小代码 | 1→ 2↑ 3↑ |
+| **T3 R5 软门（可选）** | 单测：搜框-only 不得 GOAL；菜单+搜框可 GOAL。实现选最小改动（success_check 或 recipe-only） | unit 或 recipe | 1↑ 2↑ 3↑（抽象） |
+| **T4 Live** | MCP N×短跑+slots；`MAU_OBSERVE_BACKEND=u2`；记墙钟 A→D + mau Σ；对照 S4 ~12min / Q4r3 ~6.7 | acceptance | **2 验收** |
+
+**Order:** T0 → T1 → T2；T3 可选并行；T4 最后。禁止先加长单次 `android_run`。
+
+### Acceptance sketch
+
+| Check | Pass |
+|-------|------|
+| T0–T1 docs/slots | A 不再单独「请输入商品名」DONE；C 无默认 context_expect=选规格 |
+| T4 dual-drink | `已添加2件`+`去结算` 停支付前；**墙钟 < S4 MCP 12min**（期望 ≤ Q4r3 6.7，冲 ≲3min）；无「回搜再进店」主路径；l0 非主环 |
+
+### Risks
+
+- Host（Cursor）仍忽略 tips → T4 墙钟不降（记 FAIL*，不归咎 R/S）。
+- T3 过严误杀合法 A → 仅 recipe/双针 labels_all，勿全局改 success 语义。
+- S BACK 仍可能出店 → T2 `dont` + T4 跑法必须覆盖。
+
 ## Env flags
 
 | Flag | Effect |
@@ -181,6 +274,7 @@
 | `MAU_OBSERVE_BACKEND=adb\|u2` | Observe path (`u2` needs `uv sync --extra u2`; fallback to ADB on failure) |
 | `MAU_STUCK_SAME_SUMMARY` | Override unchanged-screen threshold when CLI/MCP leave default |
 | `MAU_UI_REFRESH_MAX_AGE_MS` | Phase Q2: skip act-path `ui_dump` when `last_xml` younger than this (default `8000`; `0` = always dump) |
+| `MAU_NO_PROGRESS_K` | Phase S1: consecutive no-progress executes before recover/STUCK (default `3`; `0` = off) |
 
 ## Trace / KPI
 

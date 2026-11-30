@@ -1010,3 +1010,97 @@ def test_initial_progress_seeds_run(monkeypatch, tmp_path: Path):
     assert res.status == TERMINAL_OK
     assert res.progress and res.progress.get("opened_app") is True
     assert res.progress.get("fare_seen") or res.progress.get("goal_matched")
+
+
+def test_no_progress_early_stuck_before_budget(monkeypatch, tmp_path: Path):
+    """Q4r3-like: cart stage keeps clicking without cart bump → STUCK no_progress."""
+    session = _FakeSession(run_dir=tmp_path)
+    session._summary = "package=app.demo; labels=[商品评价,本店推荐,详情]"
+    session.last_xml = (
+        '<hierarchy><node package="app.demo" text="商品评价"/>'
+        '<node package="app.demo" text="本店推荐"/></hierarchy>'
+    )
+    session._mutate_screen_on_tap = True
+    n = {"i": 0}
+
+    class _G:
+        model = "fake"
+
+        def propose(self, image, instruction):
+            from mano_android_use.grounder import GrounderResult
+
+            n["i"] += 1
+            y = 100 + n["i"] * 30
+            return GrounderResult(
+                True,
+                "fake",
+                {"action": "click", "coordinate": [200, y]},
+                "{}",
+            )
+
+    monkeypatch.setattr("mano_android_use.run_loop.Grounder", lambda model=None: _G())
+    monkeypatch.setattr(
+        "mano_android_use.run_loop.pixel_from_normalized",
+        lambda action, w, h: {
+            "action": "click",
+            "pixel": [int(action["coordinate"][0]), int(action["coordinate"][1])],
+            "coordinate": action.get("coordinate"),
+        },
+    )
+    from mano_android_use.success_check import SuccessCheck
+
+    res = android_run(
+        session,
+        "加购第二杯到已添加2件",
+        max_steps=10,
+        stuck_same_summary=0,
+        stuck_repeat=99,
+        success_check=SuccessCheck(labels_any=["已添加2件"]),
+        initial_progress={"world": {"cart_count": 1}, "cart_seen": True},
+        no_progress_k=3,
+    )
+    assert res.status == TERMINAL_STUCK
+    assert "no_progress" in res.reason
+    assert res.steps < 10
+    assert any(e.get("event") == "early_stop_recover" for e in session._events)
+    assert any(
+        e.get("event") == "android_run_stop" and e.get("via") == "no_progress"
+        for e in session._events
+    )
+    assert any(p.get("button") == "BACK" for p in session._presses)
+
+
+def test_wrong_context_early_stuck(monkeypatch, tmp_path: Path):
+    session = _FakeSession(run_dir=tmp_path)
+    session._summary = "package=app.demo; labels=[商品评价,本店推荐]"
+    session.last_xml = (
+        '<hierarchy><node package="app.demo" text="商品评价"/>'
+        '<node package="app.demo" text="本店推荐"/></hierarchy>'
+    )
+
+    class _G:
+        model = "fake"
+
+        def propose(self, image, instruction):
+            from mano_android_use.grounder import GrounderResult
+
+            # First observe only has context streak=1; wait until streak trips.
+            return GrounderResult(True, "fake", {"action": "wait"}, "{}")
+
+    monkeypatch.setattr("mano_android_use.run_loop.Grounder", lambda model=None: _G())
+    res = android_run(
+        session,
+        "打开规格加购",
+        max_steps=8,
+        stuck_same_summary=0,
+        stuck_repeat=99,
+        context_forbid_labels=["商品评价", "本店推荐"],
+        context_expect_any=["选规格"],
+    )
+    assert res.status == TERMINAL_STUCK
+    assert "wrong_context" in res.reason
+    assert any(e.get("event") == "early_stop_recover" for e in session._events)
+    assert any(
+        e.get("event") == "android_run_stop" and e.get("via") == "wrong_context"
+        for e in session._events
+    )

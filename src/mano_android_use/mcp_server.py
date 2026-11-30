@@ -347,6 +347,8 @@ def android_run(
     stuck_same_summary: int = -1,
     cold_start: bool = False,
     progress_json: str = "",
+    context_forbid_labels: str = "",
+    context_expect_any: str = "",
 ) -> str:
     """PRIMARY: bounded observe→propose→act loop toward a natural-language goal.
 
@@ -361,6 +363,9 @@ def android_run(
     cold_start=true only for a true relaunch. On TIME_BUDGET resume, omit package=
     or keep cold_start=false, and pass progress_json from TaskState.progress
     (OR-seed; mau does not persist Host TaskState).
+    Phase S: cart-stage no-progress (default K=3) or Host context_forbid_labels /
+    context_expect_any (comma-separated) → BACK once then STUCK (no_progress /
+    wrong_context) — do not wait for full BUDGET. Separate from success_forbid_labels.
     Long jobs: multiple short MCP calls or CLI `mau run` / `mau run-plan`.
     Response includes cost_report: total_ms, tokens, by_phase, vlm_skipped, by_via,
     per_step, and narrative — always relay cost_report.narrative (+ dominant_phase) to the user.
@@ -405,6 +410,8 @@ def android_run(
         stuck_same_summary=stuck_arg,
         cold_start=bool(cold_start),
         initial_progress=seeded or None,
+        context_forbid_labels=_split(context_forbid_labels) or None,
+        context_expect_any=_split(context_expect_any) or None,
     )
     return _dumps(result.to_dict())
 

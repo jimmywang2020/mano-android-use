@@ -23,26 +23,31 @@ mau 会从「已添加N件」类 a11y **建议** `progress.world.cart_count`（�
 
 ## Stages（单杯）
 
-1. **A_enter_store** — 外卖搜索进店；DONE = `选规格` / `请输入商品名`（或明确菜单列表+规格按钮）。**不要**裸「点菜」；**不要**仅凭残车 `去结算` / `cart_count≥1` 判进店成功（Phase R5）
+1. **A_enter_store** — 外卖搜索进店；DONE = **`选规格`**（明确菜单列表+规格按钮亦可）。**不要**裸「点菜」；**不要**仅凭残车 / 单独「请输入商品名」搜框判进店（Phase R5/T）。
 2. **B_add_*** — hints **SKU-first** → 选规格 → 加入购物车；`labels_any: [已添加, 去结算]`
 3. **C_verify_*** — 空 hints；`labels_all: [去结算, 已添加]` + 品名 `labels_any`
 
 ## Stages（双杯）
 
-A 进店（**须菜单证据：选规格/请输入商品名**）→ **A2_open_menu**（可选：外送/上滑露规格；`find` 已见选规格则 Host `on_done` 跳过）→ B 第一杯（`已添加1件`；若残车已是本店 1 件可用 `find` 确认后跳过重加，但仍须先完成真正进店）→ C 第二杯（**换** SKU-first hints，`已添加2件`）→ D verify（`labels_all: 去结算+已添加2件`）。
+A 进店（**须「选规格」**）→ **A2_open_menu**（外送/上滑露规格；`find` 已见选规格则跳过）→ B 第一杯（`已添加1件`；关弹层）→ C 第二杯（**换** SKU-first hints，`已添加2件`）→ D verify（`labels_all: 去结算+已添加2件`）。
 
-**进店一次到位（Phase R5）：** success_check 优先 `选规格`（或 `请输入商品名`）；店头「外送/自取/点菜」不够。残车 chrome 只证明「有车」，不证明「已在可点菜单」。
+**进店一次到位（Phase R5/T）：** success_check **优先且默认只要「选规格」**。店头「外送/自取/点菜」、残车 chrome、**单独店内搜框「请输入商品名」**均不算进店。mau soft-gate：搜框命中且屏上无「选规格/加入购物车」→ 否决 GOAL。
 
 **进 C 前（Phase Q3，动态 hint）：**
 
 1. `find`「奶茶」；有则 C hints 以奶茶 SKU-first。  
 2. 无奶茶 → `find` 菜单上 **另一单杯**（勿与 B 的 `world.sku_keys` 重复；避开套餐/选套餐）。  
 3. 再开 **一次** `android_run`（不要先空跑一轮 STUCK 再手搓 L0）。  
-4. **禁止**把某店具体品名（如「林里招牌」）写死进 slots 只为「跳过 C1」——伤泛化。
+4. **禁止**把某店具体品名（如「林里招牌」）写死进 slots 只为「跳过 C1」——伤泛化。  
+5. 换杯前确认详情/规格/周边弹层已关，回到列表。
+
+**C 加购 context（Phase S/T）：** **默认不要**传 `context_expect_any=选规格`（digest 截断易误 `wrong_context`→BACK 出店）。可选仅 `context_forbid_labels=商品评价,本店推荐`。Cart 无进展 K=3 → `STUCK no_progress`。恢复：`find` → **店内**换 SKU hints → 短 resume；**禁止**默认回搜索再进店（`dont: reopen_search_enter`）。
+
+**B→C progress：** `forbid_when_done.banned_hint_labels` **不要**写「已添加/去结算」（易 GUARD_DENY + `progress_hold`）；只 ban「马上抢」或已加 SKU 名。
 
 **Cursor：** 用 [`../examples/slots/meituan-dual-drink.slots.json`](../examples/slots/meituan-dual-drink.slots.json) **N×短 `android_run`**（Phase O-A）；STUCK/`TIME_BUDGET` 后 **`find`/`slot_peek` → 换 hint → 短跑**，**不要** L0 连点（Phase Q1/R）。若返回 `L0_BLOCKED_AFTER_STUCK`：跟 `next`，或 `force_l0=true` 单次纠偏。不要一次 MCP `android_run_plan` 扛全程。丢包走 Phase O-B，件数以「已添加N件」为准。
 
-**压缩编排 gap（Phase R6）：** 收到 `task_patch`/`continue_hint` 后立刻填下一短跑；`find` 仅在换页/换杯时用；禁止同 dull-hint 再开一轮空转。墙钟目标 ≲3min（对标 Q4r2 ~297s）。
+**压缩编排 gap（Phase R6/T）：** 收到 `task_patch`/`continue_hint` 后**立刻**填下一短跑；`find` 仅在换页/换杯时用；禁止同 dull-hint 再开一轮空转。墙钟目标 ≲3min（对标 Q4r2 ~297s；S4 MCP ~12min 为对照上界）。
 
 ## Host SlotSpec（推荐）
 
@@ -58,14 +63,13 @@ A 进店（**须菜单证据：选规格/请输入商品名**）→ **A2_open_me
   "completed_slots": ["A_enter_store", "B_add_single_cup"],
   "world": { "cart_count": 1, "sku_keys": ["鸭屎香柠檬茶"] },
   "policy": {
-    "banned_act_classes": ["open_spec", "confirm_add"],
-    "banned_hint_labels": ["已添加", "去结算", "马上抢"]
+    "banned_hint_labels": ["马上抢"]
   },
   "cart_seen": true
 }
 ```
 
-（第二杯阶段应去掉对该 SKU 的 `open_spec` 全局 ban，或只靠 `world.sku_keys` + Guard
+（第二杯：**不要** ban「已添加/去结算」；不要对全局 `open_spec` 一刀切。靠 `world.sku_keys` + Guard
 对**已在车** target NO_OP，并为新 SKU 换 goal/hints。）
 
 ## 对照夹具

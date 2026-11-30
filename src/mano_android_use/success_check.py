@@ -11,6 +11,11 @@ from typing import Any
 
 from .tree import label_index
 
+# Phase T/R5: search-box-only must not count as enter-store / menu GOAL.
+# Host may still list these in labels_any alongside menu proof needles.
+_SEARCH_BOX_NEEDLES: tuple[str, ...] = ("请输入商品名", "请输入商品")
+_MENU_PROOF_NEEDLES: tuple[str, ...] = ("选规格", "加入购物车")
+
 
 @dataclass
 class SuccessCheck:
@@ -168,6 +173,27 @@ def evaluate_success(
             )
         else:
             matched.append(hit)
+            # Soft gate: a search-box hit alone is not menu/enter-store proof
+            # when Host OR'd 请输入商品名 with real menu needles (or alone).
+            search_hit = any(s == hit or s in hit for s in _SEARCH_BOX_NEEDLES)
+            if search_hit and not any(_present(m) for m in _MENU_PROOF_NEEDLES):
+                alt = next(
+                    (
+                        n
+                        for n in check.labels_any
+                        if n != hit
+                        and _present(n)
+                        and not any(s == n or s in n for s in _SEARCH_BOX_NEEDLES)
+                    ),
+                    None,
+                )
+                if alt is None:
+                    reasons.append(
+                        "search_box_alone ≠ menu "
+                        "(need 选规格/加入购物车 on screen, or a non-search labels_any hit)"
+                    )
+                else:
+                    matched.append(alt)
 
     for needle in check.forbid_labels:
         if _present(needle):

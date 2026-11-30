@@ -14,6 +14,11 @@ from pathlib import Path
 from typing import Any
 
 from .apply_action import VIA_ANDROID_RUN, VIA_TREE_SHORTCUT, apply_action
+from .context_gate import (
+    REASON_NO_PROGRESS,
+    REASON_WRONG_CONTEXT,
+    EarlyStopState,
+)
 from .grounder import Grounder, GrounderResult, pixel_from_normalized
 from .guard import filter_tree_candidates, guard_proposed_act
 from .progress import (
@@ -215,6 +220,7 @@ def continue_hint_for_run(
     package: str = "",
     last_summary: str = "",
     status: str = "",
+    reason: str = "",
     progress: dict[str, Any] | None = None,
     screen_digest: dict[str, Any] | None = None,
     tree_hints: list[str] | None = None,
@@ -231,6 +237,12 @@ def continue_hint_for_run(
     hints = [str(h).strip() for h in (tree_hints or []) if str(h).strip()]
     check = success_check if isinstance(success_check, dict) else None
     done = status == TERMINAL_OK
+    reason_l = f"{status} {reason}".lower()
+    early_stuck = (not done) and (
+        status == "STUCK"
+        or "no_progress" in reason_l
+        or "wrong_context" in reason_l
+    )
     if done:
         suggestion = (
             "Goal reached. Carry progress/screen_digest in Host TaskState; "
@@ -244,7 +256,30 @@ def continue_hint_for_run(
             "omit package= (or cold_start=false) so mau does not force-stop; "
             "avoid L0 as the main loop. Prefer resume.do fields; honor dont[]."
         )
+        if early_stuck:
+            suggestion += (
+                " Phase T: find → replace tree_hints → in-store short run; "
+                "do NOT reopen_search_enter (search results → re-enter store) "
+                "unless find shows you left the store package/chrome."
+            )
         next_actor = "host"
+    policy = prog.get("policy") if isinstance(prog.get("policy"), dict) else {}
+    bans = [str(x) for x in (policy.get("banned_hint_labels") or [])]
+    if any(("已添加" in b) or (b == "去结算") for b in bans):
+        suggestion += (
+            " Warn: policy.banned_hint_labels includes 已添加/去结算 — "
+            "drops Guard-deny + progress_hold on cart chrome; ban SKU/马上抢 only "
+            "while still acquiring."
+        )
+    dont = [
+        "HOME",
+        "force_stop",
+        "launch_app",
+        "rewrite_goal_from_scratch",
+        "propose_action_loop",
+    ]
+    if early_stuck:
+        dont.append("reopen_search_enter")
     return {
         # Legacy keys (compat)
         "action": "android_run",
@@ -266,13 +301,7 @@ def continue_hint_for_run(
             "tree_hints": hints,
             "success_check": check or {},
         },
-        "dont": [
-            "HOME",
-            "force_stop",
-            "launch_app",
-            "rewrite_goal_from_scratch",
-            "propose_action_loop",
-        ],
+        "dont": dont,
         "progress": prog,
         "screen_digest": digest,
     }
@@ -607,6 +636,9 @@ def android_run(
     cold_start: bool = False,
     new_run: bool = True,
     initial_progress: dict[str, Any] | None = None,
+    context_forbid_labels: list[str] | str | None = None,
+    context_expect_any: list[str] | str | None = None,
+    no_progress_k: int | None = None,
 ) -> RunResult:
     """Run a bounded observe→propose→act loop toward ``goal``.
 
@@ -632,6 +664,10 @@ def android_run(
     Host ``cost_report`` is scoped to this call. Plan stages pass False.
 
     ``initial_progress``: OR-seed from prior plan stage / Host TaskState (merge-only).
+
+    Phase S: cart-stage no-progress streak (``MAU_NO_PROGRESS_K``, default 3) and
+    optional Host ``context_forbid_labels`` / ``context_expect_any`` → one BACK then
+    ``STUCK`` (``no_progress`` / ``wrong_context``) instead of burning the budget.
     """
     if new_run and hasattr(session, "begin_run"):
         session.begin_run()
@@ -716,6 +752,13 @@ def android_run(
     _merge_progress(initial_progress)
     # Host policy.banned_hint_labels drops success/payment CTAs from tree-first taps.
     tree_candidates = filter_tree_candidates(tree_candidates, progress)
+    early = EarlyStopState.fresh(
+        progress=progress,
+        success_check=success_check,
+        no_progress_k=no_progress_k,
+        context_forbid_labels=context_forbid_labels,
+        context_expect_any=context_expect_any,
+    )
 
     def _result(
         status: str,
@@ -739,6 +782,7 @@ def android_run(
             package=last_package,
             last_summary=last_summary,
             status=status,
+            reason=reason,
             progress=progress,
             screen_digest=last_digest,
             tree_hints=tree_candidates,
@@ -764,6 +808,92 @@ def android_run(
             continue_hint=hint,
             progress=dict(progress) if progress else None,
             screen_digest=dict(last_digest) if last_digest else None,
+        )
+
+    def _early_stop_or_recover(
+        entry: dict[str, Any],
+        *,
+        step: int,
+        observe_ms: int,
+        grounder_ms: int = 0,
+        act_ms: int = 0,
+        proposed: Any = None,
+        action: dict[str, Any] | None = None,
+        via: str = VIA_ANDROID_RUN,
+        decision: str | None,
+    ) -> RunResult | str | None:
+        """Handle Phase S decision. Returns RunResult (STUCK), ``\"continue\"``, or None."""
+        if not decision:
+            return None
+        if decision == "recover":
+            t0 = time.perf_counter()
+            exec_result = session.press("BACK", via=VIA_ANDROID_RUN)
+            recover_ms = max(0, int((time.perf_counter() - t0) * 1000))
+            entry["early_stop_recover"] = True
+            entry["early_stop_reason"] = early.pending_stop_reason or "early_stop"
+            entry["execution_recover"] = exec_result
+            session.log_event(
+                {
+                    "event": "early_stop_recover",
+                    "step": step,
+                    "via": early.pending_stop_reason or "early_stop",
+                    "reason": early.pending_stop_reason or "early_stop",
+                }
+            )
+            _record_step_timing(
+                session,
+                entry,
+                step=step,
+                model=grounder.model,
+                observe_ms=observe_ms,
+                grounder_ms=grounder_ms,
+                act_ms=act_ms + recover_ms,
+                proposed=proposed,
+                action=action or {"action": "system_button", "button": "BACK"},
+                via=via,
+                vlm_skipped=grounder_ms == 0 and proposed is None,
+                skip_reason="early_stop_recover",
+            )
+            history.append(entry)
+            return "continue"
+        # STUCK: no_progress / wrong_context
+        reason_code = decision
+        entry["early_stop"] = reason_code
+        _record_step_timing(
+            session,
+            entry,
+            step=step,
+            model=grounder.model,
+            observe_ms=observe_ms,
+            grounder_ms=grounder_ms,
+            act_ms=act_ms,
+            proposed=proposed,
+            action=action,
+            via=via,
+            vlm_skipped=grounder_ms == 0 and proposed is None,
+            skip_reason=reason_code,
+        )
+        entry["stop"] = TERMINAL_STUCK
+        history.append(entry)
+        session.log_event(
+            {
+                "event": "android_run_stop",
+                "status": TERMINAL_STUCK,
+                "step": step,
+                "via": reason_code,
+                "reason": reason_code,
+            }
+        )
+        label = (
+            "no progress (cart stage)"
+            if reason_code == REASON_NO_PROGRESS
+            else "wrong context"
+        )
+        return _result(
+            TERMINAL_STUCK,
+            steps=step,
+            reason=f"{label} ({reason_code})",
+            with_continue_hint=True,
         )
 
     for step in range(1, max_steps + 1):
@@ -832,6 +962,7 @@ def android_run(
         )
         if world_prog:
             _merge_progress(world_prog)
+        early.note_world_progress(progress)
         sig = str(last_digest.get("signature") or "")
         entry: dict[str, Any] = {
             "step": step,
@@ -876,6 +1007,7 @@ def android_run(
             _merge_progress(progress_from_verdict(success_check, verdict))
             entry["progress"] = dict(progress)
             if verdict.ok:
+                early.note_success()
                 _record_step_timing(
                     session,
                     entry,
@@ -896,6 +1028,30 @@ def android_run(
                     reason="success_check satisfied",
                     verdict=verdict.to_dict(),
                 )
+
+        # Phase S2: Host context expect/forbid (before unchanged / VLM).
+        ctx_decision = early.note_context_observe(
+            summary=last_summary,
+            xml=session.last_xml or "",
+            labels=list(last_digest.get("labels") or []),
+        )
+        if ctx_decision:
+            entry["context_gate"] = {
+                "decision": ctx_decision,
+                "forbid": list(early.context_forbid),
+                "expect_any": list(early.context_expect_any),
+                "bad_streak": early.context_bad_streak,
+            }
+            handled = _early_stop_or_recover(
+                entry,
+                step=step,
+                observe_ms=observe_ms,
+                decision=ctx_decision,
+            )
+            if handled == "continue":
+                continue
+            if handled is not None:
+                return handled
 
         if stuck_same_summary > 0 and prev_screen_sig and sig == prev_screen_sig:
             if act_grace_remaining > 0:
@@ -1141,6 +1297,24 @@ def android_run(
                         act_grace_remaining = _ACT_GRACE_STEPS
                         act_grace_sig = sig
                         entry["act_grace_armed"] = act_grace_remaining
+                    # Drop the used hint so we do not re-tap the same label forever.
+                    tree_candidates = [c for c in tree_candidates if c != used]
+                    prog_decision = early.note_executed_act()
+                    if prog_decision:
+                        entry["no_progress_streak"] = early.no_progress_streak
+                        handled = _early_stop_or_recover(
+                            entry,
+                            step=step,
+                            observe_ms=observe_ms,
+                            act_ms=act_ms,
+                            action={"action": "click", "text": used},
+                            via=VIA_TREE_SHORTCUT,
+                            decision=prog_decision,
+                        )
+                        if handled == "continue":
+                            continue
+                        if handled is not None:
+                            return handled
                     _record_step_timing(
                         session,
                         entry,
@@ -1154,8 +1328,6 @@ def android_run(
                         skip_reason="tree_shortcut",
                     )
                     history.append(entry)
-                    # Drop the used hint so we do not re-tap the same label forever.
-                    tree_candidates = [c for c in tree_candidates if c != used]
                     continue
 
         # Fallback if full observe somehow lacked a PNG (should be no-op normally).
@@ -1374,20 +1546,20 @@ def android_run(
             entry["act_grace_armed"] = act_grace_remaining
             if kind == "type":
                 entry["type_grace_armed"] = act_grace_remaining
-        _record_step_timing(
-            session,
-            entry,
-            step=step,
-            model=grounder.model,
-            observe_ms=observe_ms,
-            grounder_ms=grounder_ms,
-            act_ms=act_ms,
-            proposed=proposed,
-            action=action,
-        )
-        history.append(entry)
 
         if not exec_result.get("ok"):
+            _record_step_timing(
+                session,
+                entry,
+                step=step,
+                model=grounder.model,
+                observe_ms=observe_ms,
+                grounder_ms=grounder_ms,
+                act_ms=act_ms,
+                proposed=proposed,
+                action=action,
+            )
+            history.append(entry)
             code = str(exec_result.get("code") or "")
             if code == "BLOCKED_BY_POLICY":
                 return _result(
@@ -1422,6 +1594,40 @@ def android_run(
                 steps=step,
                 reason=str(exec_result.get("reason") or exec_result),
             )
+
+        # Phase S1: cart-stage no-progress streak after a real device act.
+        if kind in _ACT_GRACE_KINDS or kind in {"system_button", "press"}:
+            prog_decision = early.note_executed_act()
+            if prog_decision:
+                entry["no_progress_streak"] = early.no_progress_streak
+                handled = _early_stop_or_recover(
+                    entry,
+                    step=step,
+                    observe_ms=observe_ms,
+                    grounder_ms=grounder_ms,
+                    act_ms=act_ms,
+                    proposed=proposed,
+                    action=action,
+                    via=VIA_ANDROID_RUN,
+                    decision=prog_decision,
+                )
+                if handled == "continue":
+                    continue
+                if handled is not None:
+                    return handled
+
+        _record_step_timing(
+            session,
+            entry,
+            step=step,
+            model=grounder.model,
+            observe_ms=observe_ms,
+            grounder_ms=grounder_ms,
+            act_ms=act_ms,
+            proposed=proposed,
+            action=action,
+        )
+        history.append(entry)
 
     session.log_event({"event": "android_run_stop", "status": TERMINAL_BUDGET, "steps": max_steps})
     final_verdict = None

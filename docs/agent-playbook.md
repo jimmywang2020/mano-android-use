@@ -76,9 +76,11 @@ and dump thrash — **measure wall clock, not tokens**.
 
 **Phase R hard gate:** after `android_run` ends **`STUCK`**, Host L0 (`tap`/`swipe`/`press`/`type`) has **quota=1**; further L0 returns `L0_BLOCKED_AFTER_STUCK` unless `force_l0=true`. `TIME_BUDGET` does **not** arm the gate. `android_run` internal acts are never gated.
 
-**Enter-store once (R5):** Stage A success =「选规格」or「请输入商品名」(real menu). Store header「外送/点菜」or leftover cart「去结算」/ `cart_count` alone is **not** enter-store DONE — `find` before treating residual cart as B.
+**Phase S early stop:** inside `android_run`, consecutive no-progress acts (default K=3) or Host `context_forbid`/`context_expect` miss → one BACK then **`STUCK`** (`no_progress` / `wrong_context`) with ResumeSpec — do **not** wait for full `BUDGET_EXCEEDED`. Host: find → replace hints → **in-store** short run. ResumeSpec may include `dont: reopen_search_enter` — do **not** default to search-results → re-enter store after BACK.
 
-**Compress Host gaps (R6):** On every return, merge `task_patch` then immediately issue the next short `android_run` from `resume.do` (or `find` once if page/SKU unclear). Avoid 15–30s think gaps and duplicate dull-hint runs. Measure **wall clock** A→D.
+**Enter-store once (R5/T):** Stage A success =「选规格」(real menu). Store header「外送/点菜」, leftover cart, or **search-box-alone「请输入商品名」** is **not** enter-store DONE (mau may veto search-box-alone GOAL). Prefer A2 `外送`/swipe to expose specs — not 评价/商家/店内搜 shortcuts.
+
+**Compress Host gaps (R6/T):** On every return, merge `task_patch` then **immediately** issue the next short `android_run` from `resume.do` (or `find` once if page/SKU unclear). Avoid 15–30s think gaps and duplicate dull-hint runs. While acquiring, do **not** put「已添加/去结算」in `banned_hint_labels`. Close detail/spec sheets before the next SKU stage. Measure **wall clock** A→D.
 
 Acceptance targets: dual-drink wall **≲3min** when Q + R5/R6 followed; still `已添加2件`+stop-before-pay. Gate alone is anti-regression, not the ≲3min lever.
 
@@ -99,7 +101,8 @@ Host times out empty.
    **`progress_json`** = `JSON.stringify(TaskState.progress)` so mau OR-seeds
    `fare_seen` / `goal_matched` (mau does **not** persist Host TaskState).
 3. Honor `dont[]`: no `HOME`, no `force_stop` / cold `launch_app`, no
-   `rewrite_goal_from_scratch`, no `propose_action` main loop.
+   `rewrite_goal_from_scratch`, no `propose_action` main loop, no
+   `reopen_search_enter` when listed (Phase T).
 4. Merge `task_patch` into Host TaskState across MCP calls (OR-merge `progress` /
    `plan_progress`; replace `resume` / `screen_digest` / `evidence_refs` / `status`).
    Helper shape: `merge_task_state(state, task_patch)` in `run_loop` (copy logic into

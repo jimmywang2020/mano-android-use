@@ -1,0 +1,220 @@
+"""Phase S: in-loop wrong-context / no-progress early stop helpers."""
+
+from __future__ import annotations
+
+import os
+import re
+from dataclasses import dataclass, field
+from typing import Any
+
+from .tree import label_index
+
+ENV_NO_PROGRESS_K = "MAU_NO_PROGRESS_K"
+DEFAULT_NO_PROGRESS_K = 3
+CONTEXT_STREAK_NEED = 2
+
+REASON_NO_PROGRESS = "no_progress"
+REASON_WRONG_CONTEXT = "wrong_context"
+
+
+def resolve_no_progress_k(value: int | None = None) -> int:
+    """Consecutive no-progress executes before recover/STUCK. ``0`` disables."""
+    if value is not None:
+        return max(0, int(value))
+    raw = (os.getenv(ENV_NO_PROGRESS_K) or "").strip()
+    if not raw:
+        return DEFAULT_NO_PROGRESS_K
+    try:
+        return max(0, int(raw))
+    except ValueError:
+        return DEFAULT_NO_PROGRESS_K
+
+
+def _split_labels(raw: str | list[str] | None) -> list[str]:
+    if raw is None:
+        return []
+    if isinstance(raw, str):
+        return [p.strip() for p in raw.split(",") if p.strip()]
+    return [str(x).strip() for x in raw if str(x).strip()]
+
+
+def cart_count_from_progress(progress: dict[str, Any] | None) -> int:
+    if not isinstance(progress, dict):
+        return 0
+    world = progress.get("world")
+    if isinstance(world, dict):
+        try:
+            return int(world.get("cart_count") or 0)
+        except (TypeError, ValueError):
+            return 0
+    return 0
+
+
+def _search_blob(*, summary: str, xml: str, labels: list[str] | None) -> str:
+    parts = [summary or ""]
+    if labels:
+        parts.extend(str(x) for x in labels)
+    if xml:
+        # Prefer filtered label_index over full XML noise when available.
+        try:
+            idx = label_index(xml, max_labels=48)
+            parts.extend(str(x) for x in (idx or []))
+        except Exception:  # noqa: BLE001
+            parts.append(xml[:8000])
+    return "\n".join(parts)
+
+
+# Cart-count / add goals only — NOT bare「已添加」/「去结算」(enter-store soft OR evidence).
+_CART_COUNT_RE = re.compile(r"已添加\s*\d+\s*件|已添加\d")
+_CART_ACT_NEEDLES = ("加入购物车", "加购", "选好了", "购物车")
+
+
+def cart_stage_armed(
+    *,
+    success_check: Any = None,
+    progress: dict[str, Any] | None = None,
+) -> bool:
+    """Progress gate when Host expects cart growth — not enter-store soft OR chrome."""
+    if cart_count_from_progress(progress) > 0:
+        return True
+    if isinstance(progress, dict) and progress.get("cart_seen"):
+        return True
+    labels: list[str] = []
+    if success_check is not None:
+        if hasattr(success_check, "labels_any"):
+            labels.extend(str(x) for x in (success_check.labels_any or []))
+            labels.extend(str(x) for x in (success_check.labels_all or []))
+        elif isinstance(success_check, dict):
+            for key in ("labels_any", "labels_all"):
+                raw = success_check.get(key) or []
+                if isinstance(raw, str):
+                    labels.append(raw)
+                else:
+                    labels.extend(str(x) for x in raw)
+    for lab in labels:
+        if _CART_COUNT_RE.search(lab):
+            return True
+        if any(n in lab for n in _CART_ACT_NEEDLES):
+            return True
+    return False
+
+
+def context_violation(
+    *,
+    forbid_labels: list[str] | None,
+    expect_any: list[str] | None,
+    summary: str,
+    xml: str = "",
+    labels: list[str] | None = None,
+) -> tuple[bool, str]:
+    """Return (bad, reason). Empty constraints → not bad."""
+    forbid = [x for x in (forbid_labels or []) if x]
+    expect = [x for x in (expect_any or []) if x]
+    if not forbid and not expect:
+        return False, ""
+    blob = _search_blob(summary=summary, xml=xml, labels=labels)
+    for needle in forbid:
+        if needle and needle in blob:
+            return True, f"context_forbid hit {needle!r}"
+    if expect and not any(n in blob for n in expect if n):
+        return True, f"context_expect_any missing any of {expect!r}"
+    return False, ""
+
+
+@dataclass
+class EarlyStopState:
+    """Per-android_run mutable state for Phase S gates."""
+
+    no_progress_k: int = DEFAULT_NO_PROGRESS_K
+    no_progress_streak: int = 0
+    context_bad_streak: int = 0
+    early_recover_used: bool = False
+    baseline_cart: int = 0
+    progress_gate_armed: bool = False
+    context_forbid: list[str] = field(default_factory=list)
+    context_expect_any: list[str] = field(default_factory=list)
+    pending_stop_reason: str = ""
+
+    @classmethod
+    def fresh(
+        cls,
+        *,
+        progress: dict[str, Any] | None = None,
+        success_check: Any = None,
+        no_progress_k: int | None = None,
+        context_forbid_labels: str | list[str] | None = None,
+        context_expect_any: str | list[str] | None = None,
+    ) -> "EarlyStopState":
+        return cls(
+            no_progress_k=resolve_no_progress_k(no_progress_k),
+            baseline_cart=cart_count_from_progress(progress),
+            progress_gate_armed=cart_stage_armed(
+                success_check=success_check, progress=progress
+            ),
+            context_forbid=_split_labels(context_forbid_labels),
+            context_expect_any=_split_labels(context_expect_any),
+        )
+
+    def note_world_progress(self, progress: dict[str, Any] | None) -> None:
+        if isinstance(progress, dict) and progress.get("cart_seen"):
+            self.progress_gate_armed = True
+        cur = cart_count_from_progress(progress)
+        if cur > 0:
+            self.progress_gate_armed = True
+        if cur > self.baseline_cart:
+            self.baseline_cart = cur
+            self.no_progress_streak = 0
+            if self.pending_stop_reason == REASON_NO_PROGRESS:
+                self.pending_stop_reason = ""
+
+    def note_success(self) -> None:
+        self.no_progress_streak = 0
+        self.context_bad_streak = 0
+        self.pending_stop_reason = ""
+
+    def note_executed_act(self, *, made_progress: bool = False) -> str | None:
+        """After a successful device act. Return ``recover`` / stop reason / None."""
+        if self.no_progress_k <= 0 or not self.progress_gate_armed:
+            return None
+        if made_progress:
+            self.no_progress_streak = 0
+            return None
+        self.no_progress_streak += 1
+        if self.no_progress_streak < self.no_progress_k:
+            return None
+        if not self.early_recover_used:
+            self.early_recover_used = True
+            self.pending_stop_reason = REASON_NO_PROGRESS
+            return "recover"
+        return REASON_NO_PROGRESS
+
+    def note_context_observe(
+        self, *, summary: str, xml: str = "", labels: list[str] | None = None
+    ) -> str | None:
+        """After observe. Return 'recover' | stop reason | None."""
+        bad, _why = context_violation(
+            forbid_labels=self.context_forbid,
+            expect_any=self.context_expect_any,
+            summary=summary,
+            xml=xml,
+            labels=labels,
+        )
+        if not bad:
+            self.context_bad_streak = 0
+            if self.pending_stop_reason == REASON_WRONG_CONTEXT:
+                self.pending_stop_reason = ""
+            return None
+        self.context_bad_streak += 1
+        # After BACK recover, one more bad observe → STUCK (do not wait for streak 2 again).
+        if (
+            self.early_recover_used
+            and self.pending_stop_reason == REASON_WRONG_CONTEXT
+        ):
+            return REASON_WRONG_CONTEXT
+        if self.context_bad_streak < CONTEXT_STREAK_NEED:
+            return None
+        if not self.early_recover_used:
+            self.early_recover_used = True
+            self.pending_stop_reason = REASON_WRONG_CONTEXT
+            return "recover"
+        return REASON_WRONG_CONTEXT
