@@ -1,6 +1,6 @@
 {
   "id": "meituan-dual-drink-slots",
-  "description": "Host SlotSpec overlay for dual-drink cart. Phase T: A DONE=选规格 only (search-box alone ≠ enter); A2 opens menu; after B do not ban 已添加/去结算 into next acquire progress. Host: STUCK → find → in-store short run (dont reopen_search_enter). C: no default context_expect_any=选规格. Phase X shortest wall (~4 guns ≲3min): enter without store-address tree_hints; B/C via in-store search android_run (not menu embed explore); D one verify_cart.",
+  "description": "Host SlotSpec overlay for dual-drink cart. Phase T/X/Y: A DONE=选规格; store-header → one android_run 外送 (dont l0_swipe_menu); B/C type-in-run in-store search (C goal includes re-search+add); no L0 type/swipe main path; D one verify_cart. Wall target ≲3min (~4 guns).",
   "slots": [
     {
       "id": "A_enter_store",
@@ -51,7 +51,7 @@
       "depends_on": ["B_add_lemon_tea"],
       "max_steps": 10,
       "hints": ["奶茶", "选规格", "加入购物车"],
-      "goal": "在同一店内再加第二杯「奶茶」或店内另一单杯饮品：换用本段 hints（SKU-first），点该品「选规格」再「加入购物车」。成功必须见「已添加2件」。不要重做第一杯。不要去结算、不要支付。Host：默认不要传 context_expect_any=选规格（digest 易截断误伤）。",
+      "goal": "同一店内：把店内搜索改成第二杯「奶茶」或另一单杯具体名（本段 hints SKU-first），在本枪内完成改搜并点「选规格」再「加入购物车」。成功必须见「已添加2件」。不要重做第一杯。不要去结算、不要支付。禁止 Host L0 清框/type 当主路径。默认不要传 context_expect_any=选规格。",
       "done_when": {
         "package": "com.sankuai.meituan",
         "labels_any": ["已添加2件", "已添加 2 件"],

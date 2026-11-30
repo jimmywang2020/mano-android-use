@@ -26,6 +26,20 @@ def test_continue_hint_absent_menu_adds_dont_explore_again():
     assert "in-store search" in hint["suggestion"] or "Phase X" in hint["suggestion"]
 
 
+def test_continue_hint_store_header_dont_l0_swipe_menu():
+    hint = continue_hint_for_run(
+        goal="进瑞幸菜单见选规格",
+        status="BUDGET_EXCEEDED",
+        reason="wall_budget_ms",
+        last_summary="labels=[商家背景墙, 瑞幸咖啡, 外送, 堂食店]",
+        screen_digest={"labels": ["商家背景墙", "外送", "堂食店"]},
+        tree_hints=[],
+    )
+    assert "l0_swipe_menu" in hint["dont"]
+    assert "Phase Y" in hint["suggestion"]
+    assert hint["do"]["tree_hints"] == ["外送", "选规格"]
+
+
 class _FakeSession:
     def __init__(self, *, pages: list[dict]):
         self.run_id = "t"

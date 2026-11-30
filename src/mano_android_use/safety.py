@@ -29,6 +29,17 @@ DEFAULT_BLOCK_PATTERNS: tuple[str, ...] = (
 )
 
 
+def sanitize_type_text(text: str) -> str:
+    """Phase Y2: strip newlines/C0 controls that break IME / VLM type payloads.
+
+    Keeps normal Unicode (incl. Chinese). Does not alter payment policy.
+    """
+    if text is None:
+        return ""
+    # Drop C0 controls and DEL; keep tab-less plain text for AdbKeyboard.
+    return re.sub(r"[\x00-\x1f\x7f]", "", str(text))
+
+
 def sanitize_semantic_hint(
     hint: str,
     *,

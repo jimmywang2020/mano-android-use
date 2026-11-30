@@ -1,4 +1,8 @@
-from mano_android_use.safety import SafetyGateway, sanitize_semantic_hint
+from mano_android_use.safety import (
+    SafetyGateway,
+    sanitize_semantic_hint,
+    sanitize_type_text,
+)
 
 
 def test_blocks_payment_text():
@@ -18,6 +22,12 @@ def test_sanitize_strips_payment_phrases():
     out = sanitize_semantic_hint("加购双皮奶，不要立即支付，停在确认页")
     assert "立即支付" not in out
     assert "加购" in out or "双皮奶" in out or "确认" in out
+
+
+def test_sanitize_type_text_strips_newlines_and_controls():
+    assert sanitize_type_text("冰美式\n") == "冰美式"
+    assert sanitize_type_text("全冰\r经典\x00拿铁") == "全冰经典拿铁"
+    assert sanitize_type_text(None) == ""
 
 
 def test_goal_payment_words_do_not_block_tap_on_safe_ui():

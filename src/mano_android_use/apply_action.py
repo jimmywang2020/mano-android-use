@@ -9,7 +9,7 @@ from __future__ import annotations
 import time
 from typing import Any
 
-from .safety import sanitize_semantic_hint
+from .safety import sanitize_semantic_hint, sanitize_type_text
 
 VIA_ANDROID_RUN = "android_run"
 VIA_PROPOSE_EXECUTE = "propose_execute"
@@ -71,7 +71,11 @@ def apply_action(
             int(x1), int(y1), int(x2), int(y2), semantic_hint=hint, via=via
         )
     if kind == "type":
-        return session.type_text(str(action.get("text") or ""), semantic_hint=hint, via=via)
+        return session.type_text(
+            sanitize_type_text(str(action.get("text") or "")),
+            semantic_hint=hint,
+            via=via,
+        )
     if kind in {"system_button", "key"}:
         btn = str(
             action.get("button")

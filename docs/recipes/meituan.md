@@ -56,14 +56,14 @@ verify_cart(sku_keys=标准美式,全冰经典拿铁, forbid=生椰拿铁, min_c
 
 **Phase W：** 进店后找 SKU **优先店内搜 `android_run`**（见 U5 `140653` 路径）；`explore_list` 仅用于断言 ABSENT（默认不 BACK）。若返回 `ui.dirty` / `surface_guess=list|home`（综合排序/起送），先回店内再探——勿当店内无货。进店 hints 里的品牌名（瑞幸）**不会**触发 embed explore。续跑务必带 `progress_json`（`task` 桶）。
 
-**Phase X 最短墙钟（冲 ≲3min，4 枪）：**
+**Phase X/Y 最短墙钟（冲 ≲3min，4 枪）：**
 
-1. **A** 搜品牌/品类进店（hints 只用 `外卖,搜索,外送` — **不要**把门店地址放进 `tree_hints`）→ 见「选规格」  
-2. **B** 店内搜第一杯可加购名 → 选规格 → `已添加1件`（菜单页 **不要**指望 embed explore）  
-3. **C** 店内搜第二杯**具体名**（忌宽词近义；`forbid` 近义）→ `已添加2件`  
+1. **A** 搜品牌/品类进店（hints 只用 `外卖,搜索,外送` — **不要**把门店地址放进 `tree_hints`）→ 见「选规格」。若停店头：一支 `android_run` 点「外送」（`dont: l0_swipe_menu`），禁止 Host 滑菜单链。  
+2. **B** 店内搜第一杯可加购名 → 选规格 → `已添加1件`（**type-in-run**；菜单页不要 embed explore）  
+3. **C** **同一枪内**把搜索改成第二杯**具体名**并加购（忌宽词近义；`forbid` 近义）→ `已添加2件`；禁止 L0 清框/type 主环  
 4. **D** 一次 `verify_cart` → 停支付前  
 
-mau 在 `menu`/`cart`/`home` **跳过** embed explore；Host 勿 L0 改搜主环。
+mau 在 `menu`/`cart`/`home` **跳过** embed explore；type 自动去掉换行/控制符。
 
 ## Stages（双杯）
 

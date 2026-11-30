@@ -300,6 +300,27 @@ def continue_hint_for_run(
         or "no_progress" in reason_l
         or "wrong_context" in reason_l
     )
+    summary_blob = (
+        f"{last_summary} "
+        f"{' '.join(str(x) for x in (digest.get('labels') or [])[:24])}"
+    )
+    store_header_resume = (
+        (not done)
+        and ("选规格" not in summary_blob)
+        and any(
+            m in summary_blob
+            for m in ("外送", "堂食店", "商家背景墙", "点菜", "自取")
+        )
+        and status
+        in {
+            TERMINAL_STUCK,
+            TERMINAL_BUDGET,
+            TERMINAL_TIME_BUDGET,
+            "BUDGET_EXCEEDED",
+            "TIME_BUDGET",
+            "STUCK",
+        }
+    )
     if done:
         suggestion = (
             "Goal reached. Before advancing the next slot, open "
@@ -347,6 +368,13 @@ def continue_hint_for_run(
                     "in-store search android_run (type query + 选规格); do NOT "
                     "explore_again_same_surface."
                 )
+        if store_header_resume:
+            suggestion += (
+                " Phase Y: store header without 选规格 — one short android_run "
+                "tap「外送」(tree_hints=外送,选规格); do NOT l0_swipe_menu / L0 swipe chains."
+            )
+            if not hints:
+                hints = ["外送", "选规格"]
         next_actor = "host"
     policy = prog.get("policy") if isinstance(prog.get("policy"), dict) else {}
     bans = [str(x) for x in (policy.get("banned_hint_labels") or [])]
@@ -374,6 +402,8 @@ def continue_hint_for_run(
         )
         if surface in {"menu", "cart"}:
             dont.append("explore_again_same_surface")
+    if store_header_resume:
+        dont.append("l0_swipe_menu")
     return {
         # Legacy keys (compat)
         "action": "android_run",

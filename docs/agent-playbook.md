@@ -92,6 +92,8 @@ Acceptance targets: dual-drink wall **≲3min** when Q + R5/R6 followed; still `
 
 **Surface-gated explore (Phase X):** `android_run` **embeds** explore only on `list`/`unknown` (or goal says 上滑/翻页/browse). On `menu`/`cart`/`home`, mau skips embed (`explore_embed_skipped`) — use **in-store search**, not explore. Store/address hints（含「店」/过长门店名）never become embed targets. After `ABSENT_AFTER_EXPLORE` on menu/cart, honor `dont: explore_again_same_surface`. Shortest dual-drink wall path: enter → search+add cup1 → search+add cup2 → `verify_cart` (≈4 guns; target wall **≲3min**).
 
+**Enter-once + type-in-run (Phase Y):** If stuck on store header (外送/无选规格), one short `android_run` with hints `外送,选规格` — honor `dont: l0_swipe_menu`. Put re-search inside the acquire `android_run` goal (type-in-run); do **not** L0 clear/type as the main path. mau strips newlines/C0 from type payloads. Live KPI: wall / mau Σ / android_run count / Host L0 count; gate wall **≲3min**.
+
 ### MCP soft budget + ResumeSpec (avoid Host `-32001`)
 
 MCP `android_run` defaults to **short** calls (`max_steps=10`, wall soft-budget ~**90s**). When the

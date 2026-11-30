@@ -29,7 +29,8 @@
 | **U World-state loop（对齐 CU 手感）** | **Done*** — U0–U4 + U5 live（粿条 PASS* / 瑞幸 FAIL*）；见 acceptance |
 | **V Explore + Verify APIs** | **Done*** — V0–V4；V5 live 部分（进店 OK，explore 出店）；见 acceptance |
 | **W Context Roles（三桶合同）** | **Done*** — W0–W4；W5 live PASS*（完成~10min，explore 空耗）；见 acceptance |
-| **X Surface-gated explore** | **Active** — X0–X4 done；X5 live 待 MCP reload |
+| **X Surface-gated explore** | **Done*** — X0–X4；X5 live PASS*（完成~5.2min，explore=0；未达 ≲3min） |
+| **Y Enter-once + type-in-run** | **Active** — Y0–Y4 done；Y5 live 待 MCP reload |
 
 ## Phase M — Anti-redo (closed)
 
@@ -269,6 +270,40 @@
 - Host（Cursor）仍忽略 tips → T4 墙钟不降（记 FAIL*，不归咎 R/S）。
 - T3 过严误杀合法 A → 仅 recipe/双针 labels_all，勿全局改 success 语义。
 - S BACK 仍可能出店 → T2 `dont` + T4 跑法必须覆盖。
+
+## Phase Y — Enter-once + type-in-run (wall ≲3min)
+
+**Why (X5 17:27):** 完成 OK，墙钟 ~**5.2min**；mau Σ≈**2.1min**。X 已消空 explore；差额在 **A 店头 BUDGET + A2/Host L0 滑菜单 + B type 换行 ERROR + C L0 改搜**。
+
+**不回撤** W/X；**不做** 美团 FSM / SKU 写死 mau / 加长单槽。
+
+### Success metrics（三目标）
+
+| # | 目标 | 衡量 | 本 Phase |
+|---|------|------|----------|
+| 1 | 完成任务 | 双杯 verify + 停支付前 | 持平 |
+| 2 | 墙钟 | A→D **≲3min**（对标 ~5.2） | **主升/验收** |
+| 3 | 泛化 | 进店 ResumeSpec + type 消毒通用；SKU 仍 Host | 持平～略升 |
+
+### Locked design
+
+- **Y1** 店头（有外送/无选规格）STUCK/BUDGET → ResumeSpec 一支 `android_run` 点外送；`dont: l0_swipe_menu`
+- **Y2** `type`/`type_text` 剥离 `\n`/C0 控制符；tips：改搜必须 type-in-run，禁 L0 改搜主环
+- **Y3** slots/recipe 硬 4 枪；C goal 内含改搜+加购
+- **Y4** Live KPI：墙钟 / mau Σ / `android_run` 次数 / Host L0 次数
+
+### Sub-phases
+
+| ID | Scope | Exit | 对三目标 |
+|----|--------|------|----------|
+| **Y0** | 本节 + acceptance + playbook/tips/rule | Docs | — |
+| **Y1** | 店头 ResumeSpec + dont l0_swipe_menu | Code | **2↑** |
+| **Y2** | type 消毒 + unit + tips | Code | **2↑ 1↑** |
+| **Y3** | dual-drink 4 枪（C 含改搜） | Docs | **2↑** |
+| **Y4** | acceptance KPI 表 | Docs | — |
+| **Y5** | Live 瑞幸双杯 | acceptance | **1+2** |
+
+**Order:** Y0 → Y1 ∥ Y2 → Y3 → Y4 → Y5。
 
 ## Phase X — Surface-gated explore (cut empty explore; keep generalization)
 

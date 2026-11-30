@@ -74,6 +74,18 @@ def test_apply_press_alias():
     assert s.calls == [("press", "HOME", VIA_PROPOSE_EXECUTE)]
 
 
+def test_apply_type_sanitizes_newlines():
+    s = _Sess()
+    out = apply_action(
+        s,
+        {"action": "type", "text": "冰美式\n"},
+        {},
+        via=VIA_ANDROID_RUN,
+    )
+    assert out["ok"]
+    assert s.calls == [("type", "冰美式", VIA_ANDROID_RUN)]
+
+
 def test_apply_unsupported():
     s = _Sess()
     out = apply_action(s, {"action": "fly"}, {}, via=VIA_ANDROID_RUN)

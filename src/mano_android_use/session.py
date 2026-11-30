@@ -634,13 +634,16 @@ class DeviceSession:
         via: str | None = None,
         force_l0: bool = False,
     ) -> dict[str, Any]:
+        from .safety import sanitize_type_text
+
         gate = self._l0_orchestration_gate(via=via, force_l0=force_l0)
         if gate is not None:
             return gate
-        action = {"action": "type", "text": text}
+        clean = sanitize_type_text(text)
+        action = {"action": "type", "text": clean}
         return self._act(
             action,
-            semantic_hint=semantic_hint or text,
+            semantic_hint=semantic_hint or clean,
             via=via,
             force_l0=force_l0,
             skip_orch_gate=True,

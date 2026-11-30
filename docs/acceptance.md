@@ -263,12 +263,31 @@ See [`docs/plan-next.md`](plan-next.md) Phase X. 非 list/search 不 embed；店
 - [x] **X2** 店名/地址/过长专名过滤 + unit
 - [x] **X3** ABSENT+dirty ResumeSpec `dont: explore_again_same_surface`
 - [x] **X4** dual-drink 4 枪最短路径 docs
-- [ ] **X5** Live 瑞幸双杯
+- [x] **X5** Live 瑞幸双杯
 
 | Check | Date | Result | Notes |
 |-------|------|--------|-------|
 | X0–X4 | 2026-11-30 | PASS | surface gate + store filter + ResumeSpec; unit |
-| X5 live | — | — | embed explore=0（或仅 list）；墙钟 ≲3min（冲）；双杯+停支付 |
+| X5 live | 2026-11-30 | PASS* | 完成+verify；embed explore=0；墙钟~5.2min（mau~2.1）；未达 ≲3min → Phase Y |
+
+## Phase Y — Enter-once + type-in-run (wall ≲3min)
+
+See [`docs/plan-next.md`](plan-next.md) Phase Y. 进店少分叉；改搜进 android_run；type 消毒；禁 L0 滑菜单/改搜主环。
+
+- [x] **Y0** Contract: plan-next + this table + playbook/tips/rule
+- [x] **Y1** 店头 ResumeSpec + `dont: l0_swipe_menu`
+- [x] **Y2** type 消毒 + unit + tips
+- [x] **Y3** dual-drink 4 枪（C 含改搜）
+- [x] **Y4** Live KPI：墙钟 / mau Σ / android_run 次数 / Host L0
+- [ ] **Y5** Live 瑞幸双杯
+
+| Check | Date | Result | Notes |
+|-------|------|--------|-------|
+| Y0–Y4 | 2026-11-30 | PASS | sanitize_type_text + store-header ResumeSpec; unit |
+| Y5 live | — | — | 墙钟 ≲3min；L0 非主环；双杯+verify；记 gap |
+
+**Y5 KPI（必记）：** 墙钟 A→D；mau Σstep_ms；`android_run` 次数；Host L0（tap/swipe/type/press）次数；是否出现 `l0_swipe_menu` / L0 改搜。
+
 
 ## Phase 6 — B-path `android_run(goal)` (no LangGraph)
 
