@@ -28,7 +28,8 @@
 | **T Enter-once + gap compress (enforce)** | **Done*** — T0–T4；MCP dual-drink PASS* 墙钟~8.8min（&lt;S4 12；未达 ≲3）；见 acceptance |
 | **U World-state loop（对齐 CU 手感）** | **Done*** — U0–U4 + U5 live（粿条 PASS* / 瑞幸 FAIL*）；见 acceptance |
 | **V Explore + Verify APIs** | **Done*** — V0–V4；V5 live 部分（进店 OK，explore 出店）；见 acceptance |
-| **W Context Roles（三桶合同）** | **Active** — W0–W4 done；W5 live 待 MCP reload |
+| **W Context Roles（三桶合同）** | **Done*** — W0–W4；W5 live PASS*（完成~10min，explore 空耗）；见 acceptance |
+| **X Surface-gated explore** | **Active** — X0–X4 done；X5 live 待 MCP reload |
 
 ## Phase M — Anti-redo (closed)
 
@@ -268,6 +269,40 @@
 - Host（Cursor）仍忽略 tips → T4 墙钟不降（记 FAIL*，不归咎 R/S）。
 - T3 过严误杀合法 A → 仅 recipe/双针 labels_all，勿全局改 success 语义。
 - S BACK 仍可能出店 → T2 `dont` + T4 跑法必须覆盖。
+
+## Phase X — Surface-gated explore (cut empty explore; keep generalization)
+
+**Why (2026-11-30 16:49 双杯 W5):** 完成 OK，墙钟 ~**10min**；三次菜单/店名 embed explore ABSENT ≈**107s**。有效核：店内搜冰美式 ~18s + 全冰经典拿铁 ~14s。W 有 `surface_guess`/`dirty`，但 embed 仍在 `menu`/`cart` 开火。
+
+**不回撤** W；**不做** 美团 FSM / 写死瑞幸·全冰经典 / 加长单槽。
+
+### Success metrics（三目标）
+
+| # | 目标 | 衡量 | 本 Phase |
+|---|------|------|----------|
+| 1 | 完成任务 | 双杯 verify + 停支付前 | 持平～略升 |
+| 2 | 墙钟 | A→D **≲3min**（对标 ~10min） | **主升** |
+| 3 | 泛化 | 按 surface/hint 形态门禁，零品类常量进 mau 核心 | **升** |
+
+### Locked design
+
+- **X1** Embed 仅当 `surface_guess ∈ {list, unknown}` **或** goal 含探表意图（上滑/翻页/下滑/browse/explore）。`menu`/`cart`/`home` → 跳过 embed。
+- **X2** 含「店」、过长门店/地址专名 → 不进 `explore_targets_from_hints`（Host 显式 MCP explore 不受限）。
+- **X3** `absent_after_explore` + dirty + surface∈{menu,cart} → ResumeSpec 指向店内搜短跑；`dont: explore_again_same_surface`。
+- **X4** Host 4 枪模板（docs）：进店 → 店内搜杯1 → 店内搜杯2 → verify。
+
+### Sub-phases
+
+| ID | Scope | Exit | 对三目标 |
+|----|--------|------|----------|
+| **X0** | 本节 + acceptance + playbook/tips/rule | Docs | — |
+| **X1** | embed surface 门禁 + unit | Code | **2↑ 3↑** |
+| **X2** | 店名/地址过滤 + unit | Code | **2↑ 3↑** |
+| **X3** | ABSENT+dirty ResumeSpec | Code | 1↑ 2↑ |
+| **X4** | recipe/slots 4 枪最短路径 | Docs | 2↑ |
+| **X5** | Live 瑞幸双杯 | acceptance | **1+2** |
+
+**Order:** X0 → X1 ∥ X2 → X3 → X4 → X5。
 
 ## Phase W — Context Roles (working memory has pipes; roles were unset)
 

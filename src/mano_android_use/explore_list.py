@@ -74,13 +74,38 @@ def normalize_needles(raw: list[str] | None) -> list[str]:
     return out
 
 
+def _looks_like_store_or_address(hint: str) -> bool:
+    """Phase X2: door-plate / address / long store titles — not SKU explore needles."""
+    import re
+
+    h = str(hint or "").strip()
+    if not h:
+        return False
+    # Explicit store / building / road markers (generic, not brand-specific).
+    markers = ("店", "栋", "路", "街", "巷", "广场", "中心", "大厦", "商场", "门店")
+    if any(m in h for m in markers):
+        return True
+    # Parenthetical branch names, e.g. 「瑞幸咖啡(创智云城 A4 栋店)」fragments.
+    if "(" in h or "（" in h or ")" in h or "）" in h:
+        return True
+    # CJK place + building code, e.g. 「创智云城 A4」.
+    if re.search(r"[\u4e00-\u9fff].*\d", h) or re.search(r"\d.*[\u4e00-\u9fff]", h):
+        return True
+    # Long proper-name blobs rarely are single-SKU row labels.
+    if len(h) >= 8:
+        return True
+    return False
+
+
 def explore_targets_from_hints(hints: list[str] | None) -> list[str]:
-    """SKU-like needles for embed: drop dull CTA/chrome and brand/store names."""
+    """SKU-like needles for embed: drop dull CTA/chrome, brands, store/address."""
     out: list[str] = []
     for h in normalize_needles(hints):
         if h in DULL_EXPLORE_HINTS:
             continue
         if h in NON_SKU_EXPLORE_HINTS:
+            continue
+        if _looks_like_store_or_address(h):
             continue
         if h.startswith("已添加"):
             continue
@@ -88,6 +113,41 @@ def explore_targets_from_hints(hints: list[str] | None) -> list[str]:
             continue
         out.append(h)
     return out
+
+
+# Surfaces where android_run may embed explore (Phase X1).
+EMBED_EXPLORE_SURFACES: frozenset[str] = frozenset({"list", "unknown"})
+# Goal snippets that opt into explore even on menu-like chrome.
+EXPLORE_INTENT_MARKERS: tuple[str, ...] = (
+    "上滑",
+    "下滑",
+    "翻页",
+    "滑动",
+    "browse",
+    "explore",
+    "继续滑",
+    "翻找",
+)
+
+
+def goal_requests_explore(goal: str = "") -> bool:
+    g = str(goal or "")
+    if not g:
+        return False
+    gl = g.lower()
+    return any(m in g or m in gl for m in EXPLORE_INTENT_MARKERS)
+
+
+def should_embed_explore(
+    *,
+    surface_guess: str = "",
+    goal: str = "",
+) -> bool:
+    """Phase X1: skip embed on menu/cart/home unless goal asks to scroll/browse."""
+    if goal_requests_explore(goal):
+        return True
+    surface = str(surface_guess or "unknown").strip().lower() or "unknown"
+    return surface in EMBED_EXPLORE_SURFACES
 
 
 def _ui_payload(

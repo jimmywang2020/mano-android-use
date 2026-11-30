@@ -247,12 +247,28 @@ See [`docs/plan-next.md`](plan-next.md) Phase W. 工作记忆管道已有；本 
 - [x] **W2** `explore_list` 默认 `dismiss_ime=false`；返回 ui/dirty/surface_guess
 - [x] **W3** 品牌/店名不进 embed explore targets
 - [x] **W4** 空 progress 冷开 + 店内搜优先于 explore（tips/rule）
-- [ ] **W5** Live 瑞幸双杯（Host reload MCP 后）
+- [x] **W5** Live 瑞幸双杯（Host reload MCP 后）
 
 | Check | Date | Result | Notes |
 |-------|------|--------|-------|
 | W0–W4 | 2026-11-30 | PASS | `context_contract` + explore default no BACK；unit |
-| W5 live | — | — | explore 出店=0；双杯+去结算；墙钟 ≤ T4 ~8.8min |
+| W5 live | 2026-11-30 | PASS* | 双杯+停支付前完成；墙钟~10min；3× menu/店名 embed explore 空耗≈107s → Phase X |
+
+## Phase X — Surface-gated explore
+
+See [`docs/plan-next.md`](plan-next.md) Phase X. 非 list/search 不 embed；店名/地址不进 explore targets；墙钟冲 ≲3min。
+
+- [x] **X0** Contract: plan-next + this table + playbook/tips/rule
+- [x] **X1** embed surface 门禁 + unit
+- [x] **X2** 店名/地址/过长专名过滤 + unit
+- [x] **X3** ABSENT+dirty ResumeSpec `dont: explore_again_same_surface`
+- [x] **X4** dual-drink 4 枪最短路径 docs
+- [ ] **X5** Live 瑞幸双杯
+
+| Check | Date | Result | Notes |
+|-------|------|--------|-------|
+| X0–X4 | 2026-11-30 | PASS | surface gate + store filter + ResumeSpec; unit |
+| X5 live | — | — | embed explore=0（或仅 list）；墙钟 ≲3min（冲）；双杯+停支付 |
 
 ## Phase 6 — B-path `android_run(goal)` (no LangGraph)
 

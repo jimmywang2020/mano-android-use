@@ -1,6 +1,6 @@
 {
   "id": "meituan-dual-drink-slots",
-  "description": "Host SlotSpec overlay for dual-drink cart. Phase T: A DONE=选规格 only (search-box alone ≠ enter); A2 opens menu; after B do not ban 已添加/去结算 into next acquire progress. Host: STUCK → find → in-store short run (dont reopen_search_enter). C: no default context_expect_any=选规格.",
+  "description": "Host SlotSpec overlay for dual-drink cart. Phase T: A DONE=选规格 only (search-box alone ≠ enter); A2 opens menu; after B do not ban 已添加/去结算 into next acquire progress. Host: STUCK → find → in-store short run (dont reopen_search_enter). C: no default context_expect_any=选规格. Phase X shortest wall (~4 guns ≲3min): enter without store-address tree_hints; B/C via in-store search android_run (not menu embed explore); D one verify_cart.",
   "slots": [
     {
       "id": "A_enter_store",
@@ -67,8 +67,9 @@
       "host_notes": {
         "context_expect_any": null,
         "context_forbid_labels_optional": ["商品评价", "本店推荐"],
-        "before_run": "explore_list or find visible second drink; replace tree_hints SKU-first; close prior detail sheet; on ABSENT do not near-miss fallback",
-        "phase_v": "explore_list(targets=<second sku>, forbid=optional near-miss)"
+        "before_run": "prefer in-store search android_run for second SKU; replace tree_hints SKU-first; close prior detail sheet; on ABSENT do not near-miss fallback; honor dont explore_again_same_surface",
+        "phase_v": "explore_list only on list/search sheet to justify ABSENT (Phase X: not on menu/cart)",
+        "phase_x": "skip embed explore on menu; do not put store/address in tree_hints"
       }
     },
     {

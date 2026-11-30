@@ -14,6 +14,18 @@ from mano_android_use.run_loop import continue_hint_for_run
 from mano_android_use.verify_cart import STATUS_MISMATCH, STATUS_VERIFIED, verify_cart
 
 
+def test_continue_hint_absent_menu_adds_dont_explore_again():
+    hint = continue_hint_for_run(
+        goal="找冰美式",
+        status="STUCK",
+        reason="absent_after_explore targets='冰美式'",
+        last_summary="labels=[点菜, 选规格, 推荐, 新品]",
+        screen_digest={"labels": ["点菜", "选规格", "推荐"]},
+    )
+    assert "explore_again_same_surface" in hint["dont"]
+    assert "in-store search" in hint["suggestion"] or "Phase X" in hint["suggestion"]
+
+
 class _FakeSession:
     def __init__(self, *, pages: list[dict]):
         self.run_id = "t"
@@ -77,6 +89,19 @@ def test_explore_targets_from_hints_drops_brand_store():
     # Phase W3: enter-store brand must not embed-explore on home.
     assert explore_targets_from_hints(["外卖", "搜索", "瑞幸", "冰美式"]) == ["冰美式"]
     assert explore_targets_from_hints(["瑞幸咖啡", "选规格"]) == []
+
+
+def test_explore_targets_drops_store_address_and_surface_gate():
+    from mano_android_use.explore_list import should_embed_explore
+
+    # Phase X2: door-plate / address fragments
+    assert explore_targets_from_hints(["创智云城 A4", "外送", "选规格"]) == []
+    assert explore_targets_from_hints(["瑞幸咖啡(创智云城 A4 栋店)", "冰美式"]) == ["冰美式"]
+    # Phase X1: menu/cart skip embed unless goal asks to scroll
+    assert should_embed_explore(surface_guess="menu", goal="加购冰美式") is False
+    assert should_embed_explore(surface_guess="cart", goal="已添加1件") is False
+    assert should_embed_explore(surface_guess="list", goal="加购冰美式") is True
+    assert should_embed_explore(surface_guess="menu", goal="上滑菜单直到见到冰美式") is True
 
 
 def test_explore_list_found_after_swipe():

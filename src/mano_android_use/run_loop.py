@@ -19,7 +19,9 @@ from .explore_list import (
     STATUS_FOUND as EXPLORE_FOUND,
     explore_list,
     explore_targets_from_hints,
+    should_embed_explore,
 )
+from .context_contract import guess_surface
 from .context_gate import (
     REASON_NO_PROGRESS,
     REASON_WRONG_CONTEXT,
@@ -332,6 +334,19 @@ def continue_hint_for_run(
                 "rewrite goal to a near-miss/forbid SKU; change targets/query and "
                 "re-explore, or confirm with human. Open evidence_refs; honor seen_labels."
             )
+            # Phase X3: dirty explore on menu/cart → in-store search, not re-explore.
+            surface = guess_surface(
+                last_summary,
+                list((digest.get("labels") or [])[:24])
+                if isinstance(digest.get("labels"), list)
+                else [],
+            )
+            if surface in {"menu", "cart"}:
+                suggestion += (
+                    " Phase X: ui looks like menu/cart after explore — prefer "
+                    "in-store search android_run (type query + 选规格); do NOT "
+                    "explore_again_same_surface."
+                )
         next_actor = "host"
     policy = prog.get("policy") if isinstance(prog.get("policy"), dict) else {}
     bans = [str(x) for x in (policy.get("banned_hint_labels") or [])]
@@ -350,6 +365,15 @@ def continue_hint_for_run(
     ]
     if early_stuck:
         dont.append("reopen_search_enter")
+    if "absent_after_explore" in reason_l:
+        surface = guess_surface(
+            last_summary,
+            list((digest.get("labels") or [])[:24])
+            if isinstance(digest.get("labels"), list)
+            else [],
+        )
+        if surface in {"menu", "cart"}:
+            dont.append("explore_again_same_surface")
     return {
         # Legacy keys (compat)
         "action": "android_run",
@@ -1107,8 +1131,9 @@ def android_run(
                     with_continue_hint=True,
                 )
 
-        # Phase V3: once per run, if SKU-like tree_hints miss on first frames,
+        # Phase V3/X1: once per run, if SKU-like tree_hints miss on first frames,
         # embed explore_list before burning VLM — ABSENT → STUCK (no near-miss rewrite).
+        # Phase X: skip embed on menu/cart/home unless goal asks to scroll/browse.
         if (
             not explore_embedded
             and step <= 2
@@ -1117,7 +1142,34 @@ def android_run(
             targets = explore_targets_from_hints(tree_candidates)
             xml_now = session.last_xml or ""
             blob_now = f"{last_summary}\n{xml_now}"
-            need_explore = bool(targets) and not any(t in blob_now for t in targets)
+            surface_now = guess_surface(
+                last_summary,
+                list((last_digest or {}).get("labels") or [])
+                if isinstance(last_digest, dict)
+                else [],
+            )
+            allow_embed = should_embed_explore(surface_guess=surface_now, goal=goal)
+            need_explore = (
+                bool(targets)
+                and not any(t in blob_now for t in targets)
+                and allow_embed
+            )
+            if bool(targets) and not any(t in blob_now for t in targets) and not allow_embed:
+                explore_embedded = True  # noqa: PLW2901 — do not retry gate this run
+                entry["explore_skipped"] = {
+                    "reason": "surface_gate",
+                    "surface_guess": surface_now,
+                    "targets": targets,
+                }
+                session.log_event(
+                    {
+                        "event": "explore_embed_skipped",
+                        "reason": "surface_gate",
+                        "surface_guess": surface_now,
+                        "targets": targets,
+                        "step": step,
+                    }
+                )
             if need_explore:
                 explore_embedded = True  # noqa: PLW2901 — flag for this run
                 t_ex0 = time.perf_counter()
