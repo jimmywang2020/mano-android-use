@@ -143,18 +143,35 @@ def build_task_patch(
     screen_digest: dict[str, Any] | None = None,
     resume: dict[str, Any] | None = None,
     plan_id: str = "",
+    tree_hints: list[str] | None = None,
+    success_check: dict[str, Any] | None = None,
+    ui_dirty: bool = False,
+    package: str = "",
+    summary: str = "",
 ) -> dict[str, Any]:
     """Stable Host merge blob — mau does not persist TaskState for the Host.
 
     Host OR-merges ``progress`` / ``plan_progress``, replaces ``resume`` /
     ``screen_digest`` / ``status``, and on the next short ``android_run`` passes
     progress back via ``progress_json`` / ``initial_progress``.
+
+    Phase W: also emits ``context={ui,task,stage}`` (roles contract).
     """
+    from .context_contract import build_context_buckets
+
     prog = or_merge_progress(progress, plan_progress)
     digest = screen_digest if isinstance(screen_digest, dict) else None
     if digest is None and isinstance(resume, dict):
         maybe = resume.get("screen_digest")
         digest = maybe if isinstance(maybe, dict) else None
+    stage_hints = tree_hints
+    stage_check = success_check
+    if isinstance(resume, dict):
+        do = resume.get("do") if isinstance(resume.get("do"), dict) else {}
+        if stage_hints is None and isinstance(do.get("tree_hints"), list):
+            stage_hints = list(do.get("tree_hints") or [])
+        if stage_check is None and isinstance(do.get("success_check"), dict):
+            stage_check = dict(do.get("success_check") or {})
     patch: dict[str, Any] = {
         "schema": TASK_PATCH_SCHEMA,
         "status": status,
@@ -162,6 +179,16 @@ def build_task_patch(
         "run_id": run_id or "",
         "run_dir": run_dir or "",
         "progress": prog,
+        "context": build_context_buckets(
+            progress=prog,
+            screen_digest=digest,
+            goal=goal or "",
+            tree_hints=stage_hints,
+            success_check=stage_check,
+            ui_dirty=ui_dirty,
+            package=package,
+            summary=summary,
+        ),
     }
     if plan_progress is not None:
         patch["plan_progress"] = dict(plan_progress)
@@ -181,7 +208,12 @@ def merge_task_state(
     state: dict[str, Any] | None,
     patch: dict[str, Any] | None,
 ) -> dict[str, Any]:
-    """Host-side helper: OR-merge progress; replace resume/digest/status from patch."""
+    """Host-side helper: OR-merge progress; replace resume/digest/status from patch.
+
+    Phase W: OR-merge ``context.task``; replace ``context.ui`` / ``context.stage``.
+    """
+    from .context_contract import build_task_bucket
+
     out: dict[str, Any] = dict(state or {})
     if not patch:
         return out
@@ -196,6 +228,23 @@ def merge_task_state(
     for key in ("status", "goal", "run_id", "run_dir", "plan_id", "resume", "screen_digest", "evidence_refs"):
         if key in patch and patch[key] is not None:
             out[key] = patch[key]
+    # Phase W context buckets
+    prev_ctx = out.get("context") if isinstance(out.get("context"), dict) else {}
+    patch_ctx = patch.get("context") if isinstance(patch.get("context"), dict) else {}
+    if patch_ctx or prev_ctx:
+        merged_ctx: dict[str, Any] = dict(prev_ctx)
+        if isinstance(patch_ctx.get("ui"), dict):
+            merged_ctx["ui"] = dict(patch_ctx["ui"])
+        if isinstance(patch_ctx.get("stage"), dict):
+            merged_ctx["stage"] = dict(patch_ctx["stage"])
+        prev_task = prev_ctx.get("task") if isinstance(prev_ctx.get("task"), dict) else {}
+        patch_task = patch_ctx.get("task") if isinstance(patch_ctx.get("task"), dict) else {}
+        # Prefer progress-derived task bucket after OR-merge.
+        merged_ctx["task"] = build_task_bucket(prog) if prog else {
+            **prev_task,
+            **patch_task,
+        }
+        out["context"] = merged_ctx
     out["schema"] = TASK_PATCH_SCHEMA
     return out
 
@@ -383,6 +432,7 @@ class RunResult:
             out["progress"] = self.progress
         if self.screen_digest is not None:
             out["screen_digest"] = self.screen_digest
+        digest = self.screen_digest if isinstance(self.screen_digest, dict) else {}
         out["task_patch"] = build_task_patch(
             status=self.status,
             goal=self.goal,
@@ -391,6 +441,8 @@ class RunResult:
             progress=self.progress,
             screen_digest=self.screen_digest,
             resume=self.continue_hint,
+            package=str(digest.get("package") or self.package or ""),
+            summary=str(self.last_summary or ""),
         )
         return out
 

@@ -88,6 +88,8 @@ Acceptance targets: dual-drink wall **≲3min** when Q + R5/R6 followed; still `
 
 **Explore + verify APIs (Phase V):** Before asserting a row is missing, call MCP/CLI **`explore_list`** (`FOUND` / `ABSENT_AFTER_EXPLORE` + `seen_labels`). `android_run` embeds explore once when SKU-like `tree_hints` miss on screen (no IME BACK). On ABSENT: **do not** rewrite the goal to a near-miss/`forbid` SKU — change `targets`/query or ask the human. Before celebrating cart done, call **`verify_cart`** (`sku_keys`, `forbid`, optional `min_count`) → `VERIFIED` / `MISMATCH`. Example: dual coffee `verify_cart(sku_keys=标准美式,全冰经典拿铁, forbid=生椰拿铁, min_count=2)`.
 
+**Context roles (Phase W):** Working memory pipes (`task_patch` / `progress_json` / journal) already exist; Host must treat **three buckets** as first-class: **`ui`** (live screen — package/digest/evidence/`dirty`/`surface_guess`; mau refreshes after observe/explore/BACK), **`task`** (Host-authoritative slots/world/policy; only continues if you pass `progress_json`), **`stage`** (this gun’s goal/hints/success_check — **replace every slot**). Grounder/L0 never write `task`. After enter-store, **find SKUs via in-store search `android_run`** (U5 path); use `explore_list` only to justify ABSENT — default **`dismiss_ime=false`** (do not BACK out of the menu). If explore returns `ui.dirty` / `surface_guess` like list/home chrome（综合排序/起送）, **do not** treat as in-store ABSENT — recover in-store, do not cold re-enter. Empty `progress_json` + fresh cold goal after a prior stage = Host footgun.
+
 ### MCP soft budget + ResumeSpec (avoid Host `-32001`)
 
 MCP `android_run` defaults to **short** calls (`max_steps=10`, wall soft-budget ~**90s**). When the

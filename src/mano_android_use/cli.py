@@ -218,9 +218,14 @@ def main(argv: list[str] | None = None) -> int:
     )
     p_explore.add_argument("--max-swipes", type=int, default=5)
     p_explore.add_argument(
+        "--dismiss-ime",
+        action="store_true",
+        help="Press BACK to dismiss keyboard first (Phase W default: off; can leave store menus)",
+    )
+    p_explore.add_argument(
         "--no-dismiss-ime",
         action="store_true",
-        help="Do not press BACK to dismiss keyboard first",
+        help="Deprecated alias: default is already no BACK (Phase W)",
     )
     p_verify = sub.add_parser(
         "verify-cart",
@@ -361,7 +366,7 @@ def main(argv: list[str] | None = None) -> int:
             targets=_split(args.targets),
             forbid=_split(args.forbid),
             max_swipes=int(args.max_swipes),
-            dismiss_ime=not bool(args.no_dismiss_ime),
+            dismiss_ime=bool(getattr(args, "dismiss_ime", False)),
             via="explore_list",
         )
         _print(out)

@@ -1024,13 +1024,26 @@ def test_build_and_merge_task_patch():
     )
     assert patch["schema"] == "mau.task_patch.v1"
     assert patch["evidence_refs"]["screenshot"].endswith("s.png")
+    # Phase W: context buckets
+    assert "context" in patch
+    assert patch["context"]["ui"]["package"] == "com.demo"
+    assert patch["context"]["ui"]["surface_guess"] in {"unknown", "cart", "menu", "list", "home"}
+    assert "task" in patch["context"] and "stage" in patch["context"]
     state = merge_task_state({"progress": {"opened_app": True}}, patch)
     state = merge_task_state(state, {"progress": {"fare_seen": True}, "status": "GOAL_REACHED"})
     assert state["progress"]["opened_app"] is True
     assert state["progress"]["fare_seen"] is True
     assert state["status"] == "GOAL_REACHED"
+    assert isinstance(state.get("context"), dict)
     assert parse_progress_json('{"fare_seen": true}')["fare_seen"] is True
     assert parse_progress_json({"opened_app": True})["opened_app"] is True
+
+
+def test_context_guess_surface_list_chrome():
+    from mano_android_use.context_contract import guess_surface
+
+    assert guess_surface("labels=[综合排序, 0元起送, 丽雅苑]") == "list"
+    assert guess_surface("labels=[选规格, 点菜]") == "menu"
 
 
 def test_initial_progress_seeds_run(monkeypatch, tmp_path: Path):

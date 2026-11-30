@@ -236,7 +236,23 @@ See [`docs/plan-next.md`](plan-next.md) Phase V. 探表/验车 API + 短跑内�
 | Check | Date | Result | Notes |
 |-------|------|--------|-------|
 | V0–V4 | 2026-11-30 | PASS | `explore_list`/`verify_cart` + embed；`tests/test_explore_verify.py` |
-| V5 live | — | — | 错 SKU → MISMATCH；未见目标 → ABSENT 而非盲换近义 |
+| V5 live | 2026-11-30 | FAIL* | 瑞幸：A2 GOAL 选规格；Host `explore_list` 默认 BACK→出店「综合排序」；未到 verify。见 Phase W |
+
+## Phase W — Context Roles (ui / task / stage)
+
+See [`docs/plan-next.md`](plan-next.md) Phase W. 工作记忆管道已有；本 Phase 钉死上下文角色与三桶。
+
+- [x] **W0** Contract: plan-next + this table + playbook/tips/rule
+- [x] **W1** `task_patch.context={ui,task,stage}` + merge unit
+- [x] **W2** `explore_list` 默认 `dismiss_ime=false`；返回 ui/dirty/surface_guess
+- [x] **W3** 品牌/店名不进 embed explore targets
+- [x] **W4** 空 progress 冷开 + 店内搜优先于 explore（tips/rule）
+- [ ] **W5** Live 瑞幸双杯（Host reload MCP 后）
+
+| Check | Date | Result | Notes |
+|-------|------|--------|-------|
+| W0–W4 | 2026-11-30 | PASS | `context_contract` + explore default no BACK；unit |
+| W5 live | — | — | explore 出店=0；双杯+去结算；墙钟 ≤ T4 ~8.8min |
 
 ## Phase 6 — B-path `android_run(goal)` (no LangGraph)
 

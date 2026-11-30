@@ -27,7 +27,8 @@
 | **S In-loop wrong-context early stop** | **Done*** — S0–S4；见 acceptance |
 | **T Enter-once + gap compress (enforce)** | **Done*** — T0–T4；MCP dual-drink PASS* 墙钟~8.8min（&lt;S4 12；未达 ≲3）；见 acceptance |
 | **U World-state loop（对齐 CU 手感）** | **Done*** — U0–U4 + U5 live（粿条 PASS* / 瑞幸 FAIL*）；见 acceptance |
-| **V Explore + Verify APIs** | **Next** — `explore_list` + `verify_cart` + 短跑内嵌探表；禁近义 fallback |
+| **V Explore + Verify APIs** | **Done*** — V0–V4；V5 live 部分（进店 OK，explore 出店）；见 acceptance |
+| **W Context Roles（三桶合同）** | **Active** — W0–W4 done；W5 live 待 MCP reload |
 
 ## Phase M — Anti-redo (closed)
 
@@ -268,7 +269,71 @@
 - T3 过严误杀合法 A → 仅 recipe/双针 labels_all，勿全局改 success 语义。
 - S BACK 仍可能出店 → T2 `dont` + T4 跑法必须覆盖。
 
-## Phase V — Explore + Verify + Embed (product cut)
+## Phase W — Context Roles (working memory has pipes; roles were unset)
+
+**Why (2026-11-30 瑞幸 V5):** Phase I/J/O 已有显式、可合并、可 checkpoint 的工作记忆编排（`task_patch` / `progress_json` / journal），但 **没把「记什么」与角色说死**。V5：`155309` A2 已 `GOAL「选规格」` → Host `explore_list(冰美式)`（默认 BACK）→ UI「综合排序」出店，Host 叙事仍当店内。管道有了，**ui / task / stage 未分权**。
+
+**不回撤** R/S/T/U/V；**不做** 美团 FSM / 第五执行 Agent / Session 全自动 TaskStore（仍 O deferred）。
+
+### Roles
+
+| 层 | 上下文角色 |
+|----|------------|
+| **Host** | **`task` 唯一权威**；切槽前读 `ui.evidence`；空 `progress_json` 冷开 = 违规 |
+| **mau** | 发 `task_patch.context`；改 UI 的工具必须刷新 `ui` + `dirty` |
+| **Grounder** | 只读当步 `ui` + `stage`；不写 task |
+| **L0** | 无语义记忆；执行后 mau observe 更新 `ui` |
+| **Context 合同** | 三桶横切（非第五 Agent） |
+
+### 三桶
+
+| 桶 | 内容 | TTL | 谁写 |
+|----|------|-----|------|
+| **`ui`** | package / digest / evidence / `surface_guess` / `dirty` | observe/explore/BACK 后重采 | mau |
+| **`task`** | slots / world / policy | 跨短跑；仅 `progress_json` 续 | Host 权威 |
+| **`stage`** | goal / tree_hints / success_check | 单枪；下槽 replace | Host 命题 |
+
+硬规则：改 UI → 更新 `ui`；宣称完成 → 只改 `task` 且先对 evidence；店内找 SKU **优先店内搜 `android_run`**，`explore_list` 仅断言 ABSENT 前；进店后默认 `dismiss_ime=false`。
+
+### Success metrics（三目标）
+
+| # | 目标 | 衡量 | 本 Phase |
+|---|------|------|----------|
+| 1 | 完成任务 | 双杯 verify + 去结算停支付；explore 出店假 ABSENT=0 | **主升** |
+| 2 | 减少时长 | 墙钟 A→D；&lt; U5 B ~20min；≤ T4 ~8.8min，冲 ≲6min | **主升** |
+| 3 | 泛化 | 三桶合同不绑瑞幸；店内搜 vs explore 规则可搬 | **强** |
+
+### Sub-phases
+
+| ID | Scope | Exit | 对三目标 |
+|----|--------|------|----------|
+| **W0** | 本节 + acceptance + playbook/tips/rule | Docs | — |
+| **W1** | `task_patch.context={ui,task,stage}` + merge unit | Code | 3↑ |
+| **W2** | explore 默认 `dismiss_ime=false`；返回 `ui`/`dirty`/`surface_guess` | Code | **1+2** |
+| **W3** | 品牌/店名不进 embed `explore_targets_from_hints` | Code | 2↑ |
+| **W4** | 空 progress 冷开 tip；店内找货≠explore 主路径 | Docs | 1↑ 2↑ |
+| **W5** | Live 瑞幸双杯 | acceptance | **1+2** |
+
+**Order:** W0 → W1 ∥ W2 → W3 → W4 → W5。  
+**禁止：** 第五 Agent；ABSENT 后自动改买 forbid；加长单次 run 代切槽。
+
+### 瑞幸反事实（V5 日志）
+
+| 节点 | 无 W | 有 W |
+|------|------|------|
+| A embed「瑞幸」 | 首页刷品牌 | W3 店名不 explore |
+| A2 GOAL 选规格 | 已进菜单 | `ui.surface≈menu`；立刻下一枪 |
+| Host explore+BACK | 出店综合排序 | W2 不 BACK；`ui.dirty` → 改店内搜 |
+| 找冰美式 | 错探取消 | 对齐 U5 `140653` 店内搜 |
+
+### Acceptance sketch
+
+| Check | Pass |
+|-------|------|
+| W0–W4 | 三桶文档；explore 默认不 BACK；品牌不 embed；unit 绿 |
+| W5 | 双杯+去结算；explore 出店=0（或 dirty 后店内恢复）；墙钟 ≤ T4 |
+
+## Phase V — Explore + Verify + Embed (done*)
 
 **Why (U5 B):** 首屏未下滑就换目标；Host 允许生椰 fallback；宽「拿铁」验车假完成。U 软门不够 → **API 硬化**。
 

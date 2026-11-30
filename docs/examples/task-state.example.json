@@ -31,6 +31,36 @@
       "xml": "runs/20261124-example/step-06.xml"
     }
   },
+  "context": {
+    "ui": {
+      "package": "com.sankuai.meituan",
+      "summary": "labels=[去结算, 鸭屎香柠檬茶]",
+      "labels": ["去结算", "鸭屎香柠檬茶【招牌】", "购物车，已添加1件商品，点击查看"],
+      "evidence_refs": {
+        "screenshot": "runs/20261124-example/step-06.png",
+        "xml": "runs/20261124-example/step-06.xml"
+      },
+      "dirty": false,
+      "surface_guess": "cart"
+    },
+    "task": {
+      "completed_slots": ["A_enter_store", "B_add_single_cup", "C_verify_cart"],
+      "world": { "cart_count": 1, "sku_keys": ["鸭屎香柠檬茶"] },
+      "policy": {
+        "banned_act_classes": ["add_same_sku"],
+        "banned_hint_labels": ["已添加", "去结算", "马上抢"]
+      }
+    },
+    "stage": {
+      "goal": "在店内选规格加入购物车后停在可见「去结算」。不要支付。",
+      "tree_hints": [],
+      "success_check": {
+        "package": "com.sankuai.meituan",
+        "labels_all": ["去结算"],
+        "labels_any": ["柠檬茶"]
+      }
+    }
+  },
   "resume": {
     "next_actor": "done",
     "do": {

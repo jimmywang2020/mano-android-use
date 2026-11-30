@@ -104,14 +104,17 @@ def explore_list(
     targets: str,
     forbid: str = "",
     max_swipes: int = 5,
-    dismiss_ime: bool = True,
+    dismiss_ime: bool = False,
 ) -> str:
-    """Phase V: swipe a list/search sheet until a target row is FOUND (or ABSENT).
+    """Phase V/W: swipe a list/search sheet until a target row is FOUND (or ABSENT).
 
     targets/forbid: comma-separated. Call before claiming「没有」or rewriting the
-    goal to a near-miss SKU. ABSENT_AFTER_EXPLORE includes seen_labels + evidence_refs.
-    android_run may embed explore when SKU tree_hints miss on screen (dismiss_ime=false).
-    Prefer this over L0 swipe chains. Do not treat ABSENT as license to add forbid items.
+    goal to a near-miss SKU. ABSENT_AFTER_EXPLORE includes seen_labels + evidence_refs
+    + ui{dirty,surface_guess}. Phase W: default dismiss_ime=false (BACK often leaves
+    Meituan store menus). After enter-store, prefer in-store search android_run to
+    find SKUs; use explore only to justify ABSENT. If ui.dirty / surface=list|home,
+    recover in-store — do not treat as true menu ABSENT. Do not treat ABSENT as
+    license to add forbid items.
     """
     from .explore_list import explore_list as _explore
 

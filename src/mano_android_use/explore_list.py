@@ -36,6 +36,31 @@ DULL_EXPLORE_HINTS: frozenset[str] = frozenset(
     }
 )
 
+# Brand / store / channel names — OK as tree_hints for tap, NOT embed explore targets.
+# Phase W3: enter-store「瑞幸」must not trigger homepage explore_list FOUND.
+NON_SKU_EXPLORE_HINTS: frozenset[str] = frozenset(
+    {
+        "瑞幸",
+        "瑞幸咖啡",
+        "美团",
+        "美团外卖",
+        "霸王茶姬",
+        "喜茶",
+        "奈雪",
+        "星巴克",
+        "麦当劳",
+        "肯德基",
+        "LINLEE",
+        "林里",
+        "茶百道",
+        "古茗",
+        "蜜雪冰城",
+        "库迪",
+        "Manner",
+        "MANNER",
+    }
+)
+
 
 def normalize_needles(raw: list[str] | None) -> list[str]:
     out: list[str] = []
@@ -50,10 +75,12 @@ def normalize_needles(raw: list[str] | None) -> list[str]:
 
 
 def explore_targets_from_hints(hints: list[str] | None) -> list[str]:
-    """SKU-like needles for embed: drop dull CTA/chrome hints."""
+    """SKU-like needles for embed: drop dull CTA/chrome and brand/store names."""
     out: list[str] = []
     for h in normalize_needles(hints):
         if h in DULL_EXPLORE_HINTS:
+            continue
+        if h in NON_SKU_EXPLORE_HINTS:
             continue
         if h.startswith("已添加"):
             continue
@@ -61,6 +88,33 @@ def explore_targets_from_hints(hints: list[str] | None) -> list[str]:
             continue
         out.append(h)
     return out
+
+
+def _ui_payload(
+    session: Any,
+    *,
+    obs: dict[str, Any] | None,
+    summary: str,
+    seen: list[str],
+    dirty: bool,
+) -> dict[str, Any]:
+    from .context_contract import build_ui_bucket, guess_surface
+
+    refs = _evidence(session, obs)
+    pkg = str(getattr(session, "last_package", "") or "")
+    surface = guess_surface(summary, seen)
+    return build_ui_bucket(
+        screen_digest={
+            "package": pkg,
+            "labels": seen[:32],
+            "summary": (summary or "")[:400],
+            "evidence_refs": refs,
+        },
+        package=pkg,
+        summary=summary,
+        dirty=dirty,
+        surface_guess=surface,
+    )
 
 
 def _hit_blob(hit: dict[str, Any]) -> str:
@@ -141,13 +195,16 @@ def explore_list(
     targets: list[str],
     forbid: list[str] | None = None,
     max_swipes: int = 5,
-    dismiss_ime: bool = True,
+    dismiss_ime: bool = False,
     via: str = VIA_ANDROID_RUN,
 ) -> dict[str, Any]:
     """Swipe a list/search sheet until a target row is found or budget ends.
 
     Returns ``status`` FOUND | ABSENT_AFTER_EXPLORE. Does **not** rewrite goals
     or pick near-miss SKUs from ``forbid``.
+
+    Phase W: default ``dismiss_ime=False`` — BACK often pops Meituan store menus.
+    Every return includes ``ui`` (dirty/surface_guess) for Host context roles.
     """
     targets = normalize_needles(targets)
     forbid = normalize_needles(forbid)
@@ -163,40 +220,81 @@ def explore_list(
             "swipes": 0,
             "seen_labels": [],
             "evidence_refs": {},
+            "ui": {
+                "package": "",
+                "summary": "",
+                "labels": [],
+                "evidence_refs": {},
+                "dirty": False,
+                "surface_guess": "unknown",
+            },
         }
 
     obs = session.observe(detail="both")
     summary = str(obs.get("summary") or "")
     seen = _gather_seen(session, summary=summary)
     actions: list[dict[str, Any]] = []
+    dirty = False
 
     if dismiss_ime:
-        # Best-effort IME dismiss; may no-op if no keyboard.
+        # Best-effort IME dismiss; may no-op if no keyboard — can also leave store.
         press = session.press("BACK", via=via)
         actions.append({"action": "press_BACK_ime", "result": press})
+        dirty = True
         obs = session.observe(detail="both")
         summary = str(obs.get("summary") or "")
         for lab in _gather_seen(session, summary=summary):
             if lab not in seen:
                 seen.append(lab)
 
-    hit = _find_valid_hit(session, targets, forbid)
-    if hit is not None:
-        target, node = hit
-        out = {
+    def _finish(
+        *,
+        status: str,
+        hit: str | None,
+        node: dict[str, Any] | None,
+        swipes: int,
+        reason: str | None = None,
+        dirty_flag: bool,
+    ) -> dict[str, Any]:
+        ui = _ui_payload(
+            session,
+            obs=obs,
+            summary=summary,
+            seen=seen,
+            dirty=dirty_flag,
+        )
+        out: dict[str, Any] = {
             "ok": True,
-            "status": STATUS_FOUND,
-            "hit": target,
+            "status": status,
+            "hit": hit,
             "node": node,
             "targets": targets,
             "forbid": forbid,
-            "swipes": 0,
+            "swipes": swipes,
             "seen_labels": seen[:48],
-            "evidence_refs": _evidence(session, obs),
+            "evidence_refs": ui.get("evidence_refs") or _evidence(session, obs),
             "actions": actions,
+            "ui": ui,
+            "dirty": bool(dirty_flag),
+            "surface_guess": ui.get("surface_guess") or "unknown",
         }
-        session.log_event({"event": "explore_list", **{k: out[k] for k in out if k != "actions"}})
+        if reason:
+            out["reason"] = reason
+        session.log_event(
+            {"event": "explore_list", **{k: out[k] for k in out if k != "actions"}}
+        )
         return out
+
+    hit = _find_valid_hit(session, targets, forbid)
+    if hit is not None:
+        target, node = hit
+        return _finish(
+            status=STATUS_FOUND,
+            hit=target,
+            node=node,
+            swipes=0,
+            dirty_flag=dirty,
+        )
 
     w, h = _screen_size(session)
     # Upward list scroll: finger moves up (content moves down → reveals lower rows).
@@ -215,6 +313,7 @@ def explore_list(
             via=via,
         )
         swipes_done = i + 1
+        dirty = True
         actions.append({"action": "swipe", "i": i, "result": swipe})
         obs = session.observe(detail="both")
         summary = str(obs.get("summary") or "")
@@ -224,35 +323,19 @@ def explore_list(
         hit = _find_valid_hit(session, targets, forbid)
         if hit is not None:
             target, node = hit
-            out = {
-                "ok": True,
-                "status": STATUS_FOUND,
-                "hit": target,
-                "node": node,
-                "targets": targets,
-                "forbid": forbid,
-                "swipes": swipes_done,
-                "seen_labels": seen[:48],
-                "evidence_refs": _evidence(session, obs),
-                "actions": actions,
-            }
-            session.log_event(
-                {"event": "explore_list", **{k: out[k] for k in out if k != "actions"}}
+            return _finish(
+                status=STATUS_FOUND,
+                hit=target,
+                node=node,
+                swipes=swipes_done,
+                dirty_flag=dirty,
             )
-            return out
 
-    out = {
-        "ok": True,
-        "status": STATUS_ABSENT,
-        "hit": None,
-        "node": None,
-        "targets": targets,
-        "forbid": forbid,
-        "swipes": swipes_done,
-        "seen_labels": seen[:48],
-        "evidence_refs": _evidence(session, obs),
-        "actions": actions,
-        "reason": "targets not found after explore",
-    }
-    session.log_event({"event": "explore_list", **{k: out[k] for k in out if k != "actions"}})
-    return out
+    return _finish(
+        status=STATUS_ABSENT,
+        hit=None,
+        node=None,
+        swipes=swipes_done,
+        reason="targets not found after explore",
+        dirty_flag=dirty or swipes_done > 0,
+    )

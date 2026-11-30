@@ -73,6 +73,12 @@ def test_explore_targets_from_hints_drops_dull():
     ]
 
 
+def test_explore_targets_from_hints_drops_brand_store():
+    # Phase W3: enter-store brand must not embed-explore on home.
+    assert explore_targets_from_hints(["外卖", "搜索", "瑞幸", "冰美式"]) == ["冰美式"]
+    assert explore_targets_from_hints(["瑞幸咖啡", "选规格"]) == []
+
+
 def test_explore_list_found_after_swipe():
     pages = [
         {
@@ -97,6 +103,23 @@ def test_explore_list_found_after_swipe():
     assert out["status"] == STATUS_FOUND
     assert out["hit"] == "全冰经典拿铁"
     assert out["swipes"] >= 1
+    assert out["ui"]["dirty"] is True
+    assert "surface_guess" in out["ui"]
+
+
+def test_explore_list_default_no_back_ime():
+    pages = [
+        {
+            "summary": "labels=[选规格, 标准美式]",
+            "xml": '<node text="标准美式"/><node text="选规格"/>',
+            "hits": [{"text": "标准美式"}],
+        }
+    ]
+    s = _FakeSession(pages=pages)
+    out = explore_list(s, targets=["标准美式"], max_swipes=1)
+    assert out["status"] == STATUS_FOUND
+    assert not any(a.get("action") == "press_BACK_ime" for a in out.get("actions") or [])
+    assert out["dirty"] is False
 
 
 def test_explore_list_absent_and_forbid_skips_near_miss():

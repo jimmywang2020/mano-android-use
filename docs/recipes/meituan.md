@@ -54,6 +54,8 @@ verify_cart(sku_keys=标准美式,全冰经典拿铁, forbid=生椰拿铁, min_c
 
 `ABSENT_AFTER_EXPLORE` / `MISMATCH` → 换查询或人确认；**不要**把生椰写进 goal fallback。
 
+**Phase W：** 进店后找 SKU **优先店内搜 `android_run`**（见 U5 `140653` 路径）；`explore_list` 仅用于断言 ABSENT（默认不 BACK）。若返回 `ui.dirty` / `surface_guess=list|home`（综合排序/起送），先回店内再探——勿当店内无货。进店 hints 里的品牌名（瑞幸）**不会**触发 embed explore。续跑务必带 `progress_json`（`task` 桶）。
+
 ## Stages（双杯）
 
 A 进店（**须「选规格」**）→ **A2_open_menu**（外送/上滑露规格；`find` 已见选规格则跳过）→ B 第一杯（`已添加1件`；关弹层）→ C 第二杯（**换** SKU-first hints，`已添加2件`）→ D verify（`labels_all: 去结算+已添加2件`）。
