@@ -202,6 +202,42 @@ def main(argv: list[str] | None = None) -> int:
         default="",
         help="Optional next-slot goal to embed in resume.do",
     )
+    p_explore = sub.add_parser(
+        "explore-list",
+        help="Phase V: swipe list until target FOUND or ABSENT_AFTER_EXPLORE",
+    )
+    p_explore.add_argument(
+        "--targets",
+        required=True,
+        help="Comma-separated target substrings (priority order)",
+    )
+    p_explore.add_argument(
+        "--forbid",
+        default="",
+        help="Comma-separated near-miss rows to skip",
+    )
+    p_explore.add_argument("--max-swipes", type=int, default=5)
+    p_explore.add_argument(
+        "--no-dismiss-ime",
+        action="store_true",
+        help="Do not press BACK to dismiss keyboard first",
+    )
+    p_verify = sub.add_parser(
+        "verify-cart",
+        help="Phase V: verify cart sku_keys / forbid / min_count",
+    )
+    p_verify.add_argument(
+        "--sku-keys",
+        default="",
+        help="Comma-separated required SKU substrings",
+    )
+    p_verify.add_argument("--forbid", default="", help="Comma-separated forbidden substrings")
+    p_verify.add_argument(
+        "--min-count",
+        type=int,
+        default=-1,
+        help="Require 已添加N件 count >= this (-1=omit)",
+    )
     p_slot = sub.add_parser(
         "slot-next",
         help="Phase P4/O3: peek next SlotSpec args + suggested find needles (no device)",
@@ -314,6 +350,37 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "find":
         _print(session.find(args.query))
         return 0
+    if args.cmd == "explore-list":
+        from .explore_list import explore_list as _explore
+
+        def _split(raw: str) -> list[str]:
+            return [p.strip() for p in (raw or "").split(",") if p.strip()]
+
+        out = _explore(
+            session,
+            targets=_split(args.targets),
+            forbid=_split(args.forbid),
+            max_swipes=int(args.max_swipes),
+            dismiss_ime=not bool(args.no_dismiss_ime),
+            via="explore_list",
+        )
+        _print(out)
+        return 0 if out.get("status") == "FOUND" else 1
+    if args.cmd == "verify-cart":
+        from .verify_cart import verify_cart as _verify
+
+        def _split(raw: str) -> list[str]:
+            return [p.strip() for p in (raw or "").split(",") if p.strip()]
+
+        mc = None if int(args.min_count) < 0 else int(args.min_count)
+        out = _verify(
+            session,
+            sku_keys=_split(args.sku_keys),
+            forbid=_split(args.forbid),
+            min_count=mc,
+        )
+        _print(out)
+        return 0 if out.get("ok") else 1
     if args.cmd == "tap":
         from .apply_action import VIA_L0_DIRECT
 

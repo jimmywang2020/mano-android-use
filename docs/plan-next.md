@@ -26,7 +26,8 @@
 | **R Orchestration hard gate + wall leftovers** | **Done*** — R0–R5 + R4 smoke + Q4r3 live 2026-11-27（完成 OK；墙钟~6.7min 未达 ≲3min，见 acceptance） |
 | **S In-loop wrong-context early stop** | **Done*** — S0–S4；见 acceptance |
 | **T Enter-once + gap compress (enforce)** | **Done*** — T0–T4；MCP dual-drink PASS* 墙钟~8.8min（&lt;S4 12；未达 ≲3）；见 acceptance |
-| **U World-state loop（对齐 CU 手感）** | **Next** — 成功看车内世界态；阶段界截图回 Host；少假短跑；保留短 MCP+R/S/T |
+| **U World-state loop（对齐 CU 手感）** | **Done*** — U0–U4 + U5 live（粿条 PASS* / 瑞幸 FAIL*）；见 acceptance |
+| **V Explore + Verify APIs** | **Next** — `explore_list` + `verify_cart` + 短跑内嵌探表；禁近义 fallback |
 
 ## Phase M — Anti-redo (closed)
 
@@ -267,7 +268,38 @@
 - T3 过严误杀合法 A → 仅 recipe/双针 labels_all，勿全局改 success 语义。
 - S BACK 仍可能出店 → T2 `dont` + T4 跑法必须覆盖。
 
-## Phase U — World-state loop (Computer-Use feel without thinning mau) (U0–U4 done; U5 after MCP reload)
+## Phase V — Explore + Verify + Embed (product cut)
+
+**Why (U5 B):** 首屏未下滑就换目标；Host 允许生椰 fallback；宽「拿铁」验车假完成。U 软门不够 → **API 硬化**。
+
+### Success metrics（三目标）
+
+| # | 目标 | 本 Phase |
+|---|------|----------|
+| 1 | 完成任务 | ABSENT/MISMATCH 硬码挡住盲换与近义假完成 |
+| 2 | 墙钟 | 少纠偏长尾；探表 K 有界；**不**默认长环 CUA |
+| 3 | 泛化 | targets/forbid/sku 参数化 |
+
+### API
+
+- `explore_list(targets[], forbid?, max_swipes)` → `FOUND` \| `ABSENT_AFTER_EXPLORE`
+- `verify_cart(sku_keys[], forbid?, min_count?)` → `VERIFIED` \| `MISMATCH`
+- `android_run`：SKU-like `tree_hints` 首屏未命中时内嵌 explore（`dismiss_ime=false`）；ABSENT → STUCK + ResumeSpec
+
+### Sub-phases
+
+| ID | Scope | Exit |
+|----|--------|------|
+| **V0** Contract docs/tips/rule | Docs |
+| **V1** explore_list MCP/CLI + unit | Code |
+| **V2** verify_cart MCP/CLI + unit | Code |
+| **V3** run_loop embed | Code |
+| **V4** recipe/slots 示例 | Docs |
+| **V5** Live 可选 | acceptance |
+
+**禁止：** 美团 FSM；ABSENT 后自动改买 forbid；默认加长单槽。
+
+## Phase U — World-state loop (Computer-Use feel without thinning mau) (done*)
 
 **Why (2026-11-30 粿条 live + vs CU):** ChatGPT/Claude Computer Use 手感来自**同上下文看屏闭环**。mau 不及预期主因不是缺 tap，而是：
 

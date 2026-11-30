@@ -100,6 +100,66 @@ def find(query: str, limit: int = 10) -> str:
 
 
 @mcp.tool()
+def explore_list(
+    targets: str,
+    forbid: str = "",
+    max_swipes: int = 5,
+    dismiss_ime: bool = True,
+) -> str:
+    """Phase V: swipe a list/search sheet until a target row is FOUND (or ABSENT).
+
+    targets/forbid: comma-separated. Call before claiming「没有」or rewriting the
+    goal to a near-miss SKU. ABSENT_AFTER_EXPLORE includes seen_labels + evidence_refs.
+    android_run may embed explore when SKU tree_hints miss on screen (dismiss_ime=false).
+    Prefer this over L0 swipe chains. Do not treat ABSENT as license to add forbid items.
+    """
+    from .explore_list import explore_list as _explore
+
+    def _split(raw: str) -> list[str]:
+        return [p.strip() for p in (raw or "").split(",") if p.strip()]
+
+    # via≠l0_direct so Phase R STUCK gate does not block Host explore.
+    return _dumps(
+        _explore(
+            _session(),
+            targets=_split(targets),
+            forbid=_split(forbid),
+            max_swipes=int(max_swipes),
+            dismiss_ime=bool(dismiss_ime),
+            via="explore_list",
+        )
+    )
+
+
+@mcp.tool()
+def verify_cart(
+    sku_keys: str,
+    forbid: str = "",
+    min_count: int = -1,
+) -> str:
+    """Phase V: verify cart/world-state SKUs (and optional count) — not bare 已添加.
+
+    sku_keys/forbid: comma-separated substrings. min_count=-1 means omit.
+    Returns VERIFIED or MISMATCH (missing / forbidden_hits / cart_count). Call before
+    advancing completed_slots or celebrating dual-SKU done. Prefer over wide labels_any.
+    """
+    from .verify_cart import verify_cart as _verify
+
+    def _split(raw: str) -> list[str]:
+        return [p.strip() for p in (raw or "").split(",") if p.strip()]
+
+    mc = None if int(min_count) < 0 else int(min_count)
+    return _dumps(
+        _verify(
+            _session(),
+            sku_keys=_split(sku_keys),
+            forbid=_split(forbid),
+            min_count=mc,
+        )
+    )
+
+
+@mcp.tool()
 def launch_app(package: str) -> str:
     """Cold-start an Android package (force-stop then launch).
 

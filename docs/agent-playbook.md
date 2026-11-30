@@ -86,6 +86,8 @@ Acceptance targets: dual-drink wall **≲3min** when Q + R5/R6 followed; still `
 
 **World-state loop (Phase U):** Acquire/verify DONE = **sku in cart** (or counted「已添加N件」), not bare「已添加/去结算」残车 chrome (mau soft-gate `cart_chrome_alone`). Before advancing `completed_slots`, open `task_patch.evidence_refs.screenshot` (or `observe detail=screenshot`) and confirm world-state / price — do not blind-cut slots. On「未点必选品」, `find` 餐具/无需餐具 first — never treat 加量牛肉 as the required option. After `package=` launch, wrong foreground (e.g. SMS) → mau early `STUCK wrong_package`; Host BACK / re-open target, then short resume `cold_start=false`. 粿条≤25 template: [`meituan-guotiao-under25-cart.json`](examples/plans/meituan-guotiao-under25-cart.json) + [`meituan-guotiao-under25.slots.json`](examples/slots/meituan-guotiao-under25.slots.json). Keep short MCP; optional longer single-slot only if Host wants CU stickiness (not default).
 
+**Explore + verify APIs (Phase V):** Before asserting a row is missing, call MCP/CLI **`explore_list`** (`FOUND` / `ABSENT_AFTER_EXPLORE` + `seen_labels`). `android_run` embeds explore once when SKU-like `tree_hints` miss on screen (no IME BACK). On ABSENT: **do not** rewrite the goal to a near-miss/`forbid` SKU — change `targets`/query or ask the human. Before celebrating cart done, call **`verify_cart`** (`sku_keys`, `forbid`, optional `min_count`) → `VERIFIED` / `MISMATCH`. Example: dual coffee `verify_cart(sku_keys=标准美式,全冰经典拿铁, forbid=生椰拿铁, min_count=2)`.
+
 ### MCP soft budget + ResumeSpec (avoid Host `-32001`)
 
 MCP `android_run` defaults to **short** calls (`max_steps=10`, wall soft-budget ~**90s**). When the

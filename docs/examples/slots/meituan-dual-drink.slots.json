@@ -67,7 +67,8 @@
       "host_notes": {
         "context_expect_any": null,
         "context_forbid_labels_optional": ["商品评价", "本店推荐"],
-        "before_run": "find visible second drink; replace tree_hints; close prior detail sheet"
+        "before_run": "explore_list or find visible second drink; replace tree_hints SKU-first; close prior detail sheet; on ABSENT do not near-miss fallback",
+        "phase_v": "explore_list(targets=<second sku>, forbid=optional near-miss)"
       }
     },
     {
@@ -75,12 +76,15 @@
       "depends_on": ["C_add_second_drink"],
       "max_steps": 6,
       "hints": [],
-      "goal": "只核对购物车：可见「去结算」与「已添加2件」，且能看到柠檬茶与第二杯饮品相关品名。不要再点选规格或加入购物车，不要点去结算进入支付。",
+      "goal": "只核对购物车：可见「去结算」与「已添加2件」，且能看到柠檬茶与第二杯饮品相关品名。不要再点选规格或加入购物车，不要点去结算进入支付。Host：优先 verify_cart(sku_keys=…, min_count=2)。",
       "done_when": {
         "package": "com.sankuai.meituan",
         "labels_all": ["去结算", "已添加2件"],
         "labels_any": ["柠檬茶", "奶茶", "手打柠檬"],
         "forbid_labels": ["立即支付", "确认支付"]
+      },
+      "host_notes": {
+        "phase_v": "verify_cart(sku_keys=柠檬茶|<second>, min_count=2) before completed_slots"
       },
       "forbid_when_done": {
         "banned_act_classes": ["open_spec", "confirm_add", "checkout"],

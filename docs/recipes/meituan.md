@@ -20,6 +20,8 @@ Host TaskState for「点饮品/粿条进购物车、停支付前」— mau 不�
 | 价带 | Host/人眼分 stage（粿条 `price_ceil_cny=25`）；**不做** mau UNSAT 硬门禁 |
 | 切槽 | 每段 GOAL/STUCK 后 **打开** `evidence_refs.screenshot` 再 `completed_slots` |
 | 必选品 | 「未点必选品」→ `find` 餐具/无需餐具；**禁止**把「加量牛肉」当必选 |
+| 探表 (V) | 言「没有」前 `explore_list(targets, forbid)`；`ABSENT` **禁止**改买近义 |
+| 验车 (V) | 终态 `verify_cart(sku_keys, forbid, min_count)`；宽族名「拿铁」不够 |
 
 mau 会从「已添加N件」类 a11y **建议** `progress.world.cart_count`（见
 `world_evidence`）；`sku_keys` 仍由 Host 在 stage 成功后写入。
@@ -35,6 +37,22 @@ mau 会从「已添加N件」类 a11y **建议** `progress.world.cart_count`（�
 可选 **A0_clear_foreign_cart** → A 进店（选规格）→ A2 露菜单 → **B_add_guotiao**（`已添加1件` + `labels_all:粿条`；hints 禁加量牛肉）→ **C_required_utensil**（餐具/无需餐具；禁把加量牛肉当必选）→ **D_verify**（`去结算`+`粿条`；Host 看图确认到手菜价≤25；`forbid:加量牛肉`）。
 
 Slots：[`../examples/slots/meituan-guotiao-under25.slots.json`](../examples/slots/meituan-guotiao-under25.slots.json)。墙钟目标 ≲6min（对标 2026-11-30 残车假 GOAL ≈16.7min）。
+
+## Phase V 示例（瑞幸双杯针，泛化写法）
+
+加第二杯前：
+
+```text
+explore_list(targets=全冰经典拿铁,标准拿铁, forbid=生椰拿铁, max_swipes=5)
+```
+
+验车（停支付前）：
+
+```text
+verify_cart(sku_keys=标准美式,全冰经典拿铁, forbid=生椰拿铁, min_count=2)
+```
+
+`ABSENT_AFTER_EXPLORE` / `MISMATCH` → 换查询或人确认；**不要**把生椰写进 goal fallback。
 
 ## Stages（双杯）
 

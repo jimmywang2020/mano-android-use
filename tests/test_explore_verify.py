@@ -1,0 +1,181 @@
+"""Phase V: explore_list + verify_cart units."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from mano_android_use.explore_list import (
+    STATUS_ABSENT,
+    STATUS_FOUND,
+    explore_list,
+    explore_targets_from_hints,
+)
+from mano_android_use.run_loop import continue_hint_for_run
+from mano_android_use.verify_cart import STATUS_MISMATCH, STATUS_VERIFIED, verify_cart
+
+
+class _FakeSession:
+    def __init__(self, *, pages: list[dict]):
+        self.run_id = "t"
+        self.run_dir = Path("/tmp/mau-explore-test")
+        self.run_dir.mkdir(parents=True, exist_ok=True)
+        self.last_size = (1080, 2400)
+        self.last_xml = ""
+        self.last_package = "com.sankuai.meituan"
+        self._pages = pages
+        self._i = 0
+        self._events: list[dict] = []
+        self._swipes = 0
+
+    def log_event(self, row):
+        self._events.append(row)
+
+    def _page(self) -> dict:
+        return self._pages[min(self._i, len(self._pages) - 1)]
+
+    def observe(self, detail="both", max_nodes=80, bump_step=True, capture_mode=None):
+        p = self._page()
+        self.last_xml = p.get("xml", "")
+        self.last_package = p.get("package", "com.sankuai.meituan")
+        return {
+            "summary": p.get("summary", ""),
+            "package": self.last_package,
+            "screenshot_path": str(self.run_dir / "shot.png"),
+            "xml_path": str(self.run_dir / "x.xml"),
+        }
+
+    def find(self, query, limit: int = 10):
+        p = self._page()
+        hits = []
+        for h in p.get("hits", []):
+            blob = " ".join(
+                str(x) for x in (h.get("text"), h.get("desc"), h.get("resource_id")) if x
+            )
+            if query in blob:
+                hits.append(h)
+            if len(hits) >= limit:
+                break
+        return {"query": query, "count": len(hits), "hits": hits}
+
+    def press(self, button, *, via=None, force_l0=False):
+        return {"ok": True, "button": button, "via": via}
+
+    def swipe(self, x1, y1, x2, y2, *, duration_ms=700, semantic_hint="", via=None, force_l0=False):
+        self._swipes += 1
+        if self._i < len(self._pages) - 1:
+            self._i += 1
+        return {"ok": True, "via": via}
+
+
+def test_explore_targets_from_hints_drops_dull():
+    assert explore_targets_from_hints(["选规格", "全冰经典拿铁", "加入购物车"]) == [
+        "全冰经典拿铁"
+    ]
+
+
+def test_explore_list_found_after_swipe():
+    pages = [
+        {
+            "summary": "labels=[生椰拿铁（原创）, 小黄油拿铁]",
+            "xml": '<node text="生椰拿铁（原创）"/><node text="小黄油拿铁"/>',
+            "hits": [{"text": "生椰拿铁（原创）"}],
+        },
+        {
+            "summary": "labels=[全冰经典拿铁, 选规格]",
+            "xml": '<node text="全冰经典拿铁"/><node text="选规格"/>',
+            "hits": [{"text": "全冰经典拿铁", "bounds": [1, 2, 3, 4]}],
+        },
+    ]
+    s = _FakeSession(pages=pages)
+    out = explore_list(
+        s,
+        targets=["全冰经典拿铁", "标准拿铁"],
+        forbid=["生椰拿铁"],
+        max_swipes=3,
+        dismiss_ime=False,
+    )
+    assert out["status"] == STATUS_FOUND
+    assert out["hit"] == "全冰经典拿铁"
+    assert out["swipes"] >= 1
+
+
+def test_explore_list_absent_and_forbid_skips_near_miss():
+    pages = [
+        {
+            "summary": "labels=[生椰拿铁（原创）]",
+            "xml": '<node text="生椰拿铁（原创）"/>',
+            "hits": [{"text": "生椰拿铁（原创）"}],
+        }
+    ]
+    s = _FakeSession(pages=pages)
+    # Searching broad 拿铁 would hit 生椰; forbid must skip → ABSENT.
+    out = explore_list(
+        s,
+        targets=["拿铁"],
+        forbid=["生椰拿铁"],
+        max_swipes=2,
+        dismiss_ime=False,
+    )
+    assert out["status"] == STATUS_ABSENT
+    assert s._swipes == 2
+
+
+def test_verify_cart_mismatch_forbidden_and_verified():
+    class _S(_FakeSession):
+        def __init__(self):
+            super().__init__(
+                pages=[
+                    {
+                        "summary": (
+                            "labels=[去结算, 购物车，已添加2件商品, 标准美式, 生椰拿铁（原创）]"
+                        ),
+                        "xml": (
+                            '<node text="标准美式"/><node text="生椰拿铁（原创）"/>'
+                            '<node content-desc="购物车，已添加2件商品，点击查看"/>'
+                        ),
+                    }
+                ]
+            )
+
+    bad = verify_cart(
+        _S(),
+        sku_keys=["标准美式", "全冰经典拿铁"],
+        forbid=["生椰拿铁"],
+        min_count=2,
+    )
+    assert bad["status"] == STATUS_MISMATCH
+    assert "生椰拿铁" in ",".join(bad["forbidden_hits"])
+    assert "全冰经典拿铁" in bad["missing"]
+
+    class _Ok(_FakeSession):
+        def __init__(self):
+            super().__init__(
+                pages=[
+                    {
+                        "summary": "labels=[去结算, 已添加2件, 标准美式, 全冰经典拿铁]",
+                        "xml": (
+                            '<node text="标准美式"/><node text="全冰经典拿铁"/>'
+                            '<node content-desc="已添加2件"/>'
+                        ),
+                    }
+                ]
+            )
+
+    good = verify_cart(
+        _Ok(),
+        sku_keys=["标准美式", "全冰经典拿铁"],
+        forbid=["生椰拿铁"],
+        min_count=2,
+    )
+    assert good["status"] == STATUS_VERIFIED
+    assert good["ok"] is True
+
+
+def test_resume_hint_absent_after_explore():
+    hint = continue_hint_for_run(
+        goal="加冰拿铁",
+        status="STUCK",
+        reason="absent_after_explore targets='全冰经典拿铁'",
+    )
+    assert "ABSENT_AFTER_EXPLORE" in hint["suggestion"] or "near-miss" in hint["suggestion"]
+    assert hint["next_actor"] == "host"

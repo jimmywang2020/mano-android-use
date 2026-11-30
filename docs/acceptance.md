@@ -222,6 +222,22 @@ See [`docs/plan-next.md`](plan-next.md) Phase U. 成功看车内世界态；阶�
 | U5 粿条≤25 | 2026-11-30 | PASS* | 潮巷万科云城：主品「汕头鱼饺墨鱼丸粿条」+「无需餐具」（无加量牛肉）；菜价第1件约¥23。墙钟 A≈**4.1min**（≪16.7 baseline；≲6）。*溢出入结算页见「立即支付」→`BLOCKED_BY_POLICY`（停支付前门禁未守住）。runs `135647`→`140014` |
 | U5 dual-drink smoke | 2026-11-30 | FAIL* | 瑞幸创智云城 A4：峰值「已添加2件」+「去结算」停支付（`141336`），但是 **标准美式 + 生椰拿铁**，非目标「冰拿铁」。随后换杯纠偏空转→终局 STUCK 搜框（`142340`），车态回退。墙钟 B≈**20.7min**（峰到验车≈10.3；差于 T4≈8.8）。runs `140415`→`142340` |
 
+## Phase V — Explore + Verify + Embed
+
+See [`docs/plan-next.md`](plan-next.md) Phase V. 探表/验车 API + 短跑内嵌；禁近义 fallback。
+
+- [x] **V0** Contract: plan-next + this table + playbook/tips/rule
+- [x] **V1** `explore_list` MCP/CLI + unit
+- [x] **V2** `verify_cart` MCP/CLI + unit
+- [x] **V3** `android_run` embed explore on SKU-hint miss
+- [x] **V4** recipe/slots 正负例示例
+- [ ] **V5** Live 冒烟（Host reload MCP 后）
+
+| Check | Date | Result | Notes |
+|-------|------|--------|-------|
+| V0–V4 | 2026-11-30 | PASS | `explore_list`/`verify_cart` + embed；`tests/test_explore_verify.py` |
+| V5 live | — | — | 错 SKU → MISMATCH；未见目标 → ABSENT 而非盲换近义 |
+
 ## Phase 6 — B-path `android_run(goal)` (no LangGraph)
 
 ```bash

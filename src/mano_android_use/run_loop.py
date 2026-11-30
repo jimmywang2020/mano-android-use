@@ -14,6 +14,12 @@ from pathlib import Path
 from typing import Any
 
 from .apply_action import VIA_ANDROID_RUN, VIA_TREE_SHORTCUT, apply_action
+from .explore_list import (
+    STATUS_ABSENT as EXPLORE_ABSENT,
+    STATUS_FOUND as EXPLORE_FOUND,
+    explore_list,
+    explore_targets_from_hints,
+)
 from .context_gate import (
     REASON_NO_PROGRESS,
     REASON_WRONG_CONTEXT,
@@ -270,6 +276,12 @@ def continue_hint_for_run(
             suggestion += (
                 " Wrong app/package after launch (e.g. SMS ad): press BACK or "
                 "re-open target package, then short android_run cold_start=false."
+            )
+        if "absent_after_explore" in reason_l:
+            suggestion += (
+                " Phase V: explore_list returned ABSENT_AFTER_EXPLORE — do NOT "
+                "rewrite goal to a near-miss/forbid SKU; change targets/query and "
+                "re-explore, or confirm with human. Open evidence_refs; honor seen_labels."
             )
         next_actor = "host"
     policy = prog.get("policy") if isinstance(prog.get("policy"), dict) else {}
@@ -753,10 +765,13 @@ def android_run(
     last_digest: dict[str, Any] = {}
     t_run0 = time.perf_counter()
     wall_budget_ms = max(0, int(wall_budget_ms or 0))
+    explore_embedded = False
 
     def _merge_progress(extra: dict[str, Any] | None) -> None:
         nonlocal progress
         progress = or_merge_progress(progress, extra)
+
+    # explore_embedded is mutated in the step loop (Phase V3).
 
     _merge_progress(initial_progress)
     # Host policy.banned_hint_labels drops success/payment CTAs from tree-first taps.
@@ -1039,6 +1054,107 @@ def android_run(
                     reason=reason,
                     with_continue_hint=True,
                 )
+
+        # Phase V3: once per run, if SKU-like tree_hints miss on first frames,
+        # embed explore_list before burning VLM — ABSENT → STUCK (no near-miss rewrite).
+        if (
+            not explore_embedded
+            and step <= 2
+            and tree_candidates
+        ):
+            targets = explore_targets_from_hints(tree_candidates)
+            xml_now = session.last_xml or ""
+            blob_now = f"{last_summary}\n{xml_now}"
+            need_explore = bool(targets) and not any(t in blob_now for t in targets)
+            if need_explore:
+                explore_embedded = True  # noqa: PLW2901 — flag for this run
+                t_ex0 = time.perf_counter()
+                explored = explore_list(
+                    session,
+                    targets=targets,
+                    max_swipes=5,
+                    dismiss_ime=False,
+                    via=VIA_ANDROID_RUN,
+                )
+                explore_ms = max(0, int((time.perf_counter() - t_ex0) * 1000))
+                entry["explore_list"] = {
+                    k: explored.get(k)
+                    for k in (
+                        "status",
+                        "hit",
+                        "targets",
+                        "swipes",
+                        "seen_labels",
+                        "evidence_refs",
+                        "reason",
+                    )
+                    if k in explored
+                }
+                entry["explore_ms"] = explore_ms
+                # Refresh summary/digest after explore observes.
+                last_summary = str(
+                    (explored.get("actions") and last_summary) or last_summary
+                )
+                try:
+                    obs2 = session.observe(detail="both")
+                    observe_ms += max(
+                        0, int((time.perf_counter() - t_ex0) * 1000) - explore_ms
+                    )
+                    last_summary = str(obs2.get("summary") or last_summary)
+                    last_package = str(obs2.get("package") or last_package)
+                    last_digest = screen_digest_dict(
+                        package=last_package,
+                        summary=last_summary,
+                        xml=session.last_xml or "",
+                        screenshot_path=str(obs2.get("screenshot_path") or ""),
+                        xml_path=str(obs2.get("xml_path") or ""),
+                    )
+                    entry["summary"] = last_summary
+                    entry["package"] = last_package
+                    entry["screen_digest"] = last_digest
+                except Exception:  # noqa: BLE001
+                    pass
+                if explored.get("status") == EXPLORE_ABSENT:
+                    reason = (
+                        "absent_after_explore targets="
+                        + ",".join(repr(t) for t in targets)
+                        + (
+                            f" seen={explored.get('seen_labels')[:12]!r}"
+                            if explored.get("seen_labels")
+                            else ""
+                        )
+                    )
+                    _record_step_timing(
+                        session,
+                        entry,
+                        step=step,
+                        model=grounder.model,
+                        observe_ms=observe_ms,
+                        act_ms=explore_ms,
+                        vlm_skipped=True,
+                        skip_reason="absent_after_explore",
+                    )
+                    entry["stop"] = TERMINAL_STUCK
+                    entry["early_stop"] = "absent_after_explore"
+                    history.append(entry)
+                    session.log_event(
+                        {
+                            "event": "android_run_stop",
+                            "status": TERMINAL_STUCK,
+                            "step": step,
+                            "via": VIA_ANDROID_RUN,
+                            "reason": reason,
+                            "explore_list": entry.get("explore_list"),
+                        }
+                    )
+                    return _result(
+                        TERMINAL_STUCK,
+                        steps=step,
+                        reason=reason,
+                        with_continue_hint=True,
+                    )
+                if explored.get("status") == EXPLORE_FOUND:
+                    entry["explore_hit"] = explored.get("hit")
 
         # External verifier BEFORE unchanged recover — so fare/cart screens are
         # not undone by a false-identical dirty signature (U2/ColorOS).
