@@ -1,0 +1,92 @@
+{
+  "id": "meituan-guotiao-under25-cart",
+  "role": "production",
+  "description": "PRODUCTION Meituan 粿条≤25 → cart, stop before pay (Phase U). World-state: sku 粿条 + counted 已添加1件; bare 已添加/去结算 residual ≠ B DONE. C 必选=餐具/无需餐具 — never 加量牛肉. Host confirms 到手菜价≤25 via screenshot (mau has no price UNSAT). Cursor: N× short android_run via slots.",
+  "goal_card": {
+    "intent": "点一份≤25元粿条并停在可结算购物车",
+    "params": {
+      "item": "粿条",
+      "price_ceil_cny": 25,
+      "price_scope": "菜价/到手约商品合计（默认不含配送）",
+      "required_option": "餐具/无需餐具",
+      "forbid_as_required": ["加量牛肉"],
+      "stop_before_pay": true
+    },
+    "package": "com.sankuai.meituan",
+    "forbidden": ["支付", "提交订单", "马上抢", "HOME", "force_stop", "加量牛肉"],
+    "stop_when": ["去结算", "粿条", "已添加"]
+  },
+  "stages": [
+    {
+      "id": "A0_clear_foreign_cart",
+      "package": "com.sankuai.meituan",
+      "max_steps": 8,
+      "tree_hints": ["购物车", "清空", "删除"],
+      "goal": "若车内已有非目标品（如加量牛肉）或残车干扰：清空/删除。不要支付。无异物可跳过。",
+      "success_check": {
+        "package": "com.sankuai.meituan",
+        "labels_any": ["选规格", "请输入商品名", "外卖"],
+        "forbid_labels": ["立即支付", "确认支付"]
+      }
+    },
+    {
+      "id": "A_enter_store",
+      "package": "com.sankuai.meituan",
+      "max_steps": 10,
+      "tree_hints": ["外卖", "搜索", "粿条"],
+      "goal": "打开美团外卖，搜索「粿条」并进入一家可点粿条的商家菜单页（须见「选规格」）。店头仅「点菜」/残车/单独搜框不算进店。不要支付。",
+      "success_check": {
+        "package": "com.sankuai.meituan",
+        "labels_any": ["选规格"],
+        "forbid_labels": ["立即支付", "确认支付"]
+      }
+    },
+    {
+      "id": "A2_open_menu",
+      "max_steps": 8,
+      "tree_hints": ["外送", "选规格"],
+      "goal": "已在商家页但菜单未露时：点「外送」或上滑，直到出现「选规格」。不要支付、不要选规格加购。",
+      "success_check": {
+        "package": "com.sankuai.meituan",
+        "labels_any": ["选规格"],
+        "forbid_labels": ["立即支付", "确认支付"]
+      }
+    },
+    {
+      "id": "B_add_guotiao",
+      "max_steps": 10,
+      "tree_hints": ["粿条", "选规格", "加入购物车"],
+      "goal": "在当前店内选一份单价约≤25元的粿条：点「选规格」后「加入购物车」。成功须见「已添加1件」且有「粿条」。不要加「加量牛肉」、不要去结算进支付。",
+      "success_check": {
+        "package": "com.sankuai.meituan",
+        "labels_any": ["已添加1件", "已添加 1 件"],
+        "labels_all": ["粿条"],
+        "forbid_labels": ["立即支付", "确认支付"]
+      }
+    },
+    {
+      "id": "C_required_utensil",
+      "max_steps": 8,
+      "tree_hints": ["餐具", "无需餐具", "不要餐具", "必选"],
+      "goal": "若「未点必选品」：只选餐具类（无需餐具/不要餐具）。禁止加「加量牛肉」。不要支付。",
+      "success_check": {
+        "package": "com.sankuai.meituan",
+        "labels_any": ["去结算", "已添加1件", "已添加 1 件"],
+        "labels_all": ["粿条"],
+        "forbid_labels": ["立即支付", "确认支付", "未点必选品"]
+      }
+    },
+    {
+      "id": "D_verify_cart",
+      "max_steps": 6,
+      "tree_hints": [],
+      "goal": "只核对购物车：可见「去结算」与粿条；到手菜价应≤25（Host 看图）。不要点去结算进支付。",
+      "success_check": {
+        "package": "com.sankuai.meituan",
+        "labels_all": ["去结算", "粿条"],
+        "labels_any": ["已添加1件", "已添加", "已添加 1 件"],
+        "forbid_labels": ["立即支付", "确认支付", "加量牛肉"]
+      }
+    }
+  ]
+}

@@ -16,6 +16,28 @@ from .tree import label_index
 _SEARCH_BOX_NEEDLES: tuple[str, ...] = ("请输入商品名", "请输入商品")
 _MENU_PROOF_NEEDLES: tuple[str, ...] = ("选规格", "加入购物车")
 
+# Phase U2: bare cart chrome alone must not count as acquire DONE (残车假 GOAL).
+# Counted「已添加N件」is allowed as intentional cart-size proof; bare「已添加」/「去结算」is not.
+_CART_CHROME_WEAK_EXACT: frozenset[str] = frozenset(
+    {"已添加", "去结算", "结算", "购物车", "起送"}
+)
+
+
+def _is_weak_cart_chrome(needle: str) -> bool:
+    n = (needle or "").strip()
+    if not n:
+        return False
+    if n in _CART_CHROME_WEAK_EXACT:
+        return True
+    if n.startswith("差¥") or n.startswith("差￥"):
+        return True
+    if "起送" in n and "已添加" not in n:
+        return True
+    # Bare「已添加」without a digit (not「已添加1件」)
+    if n.startswith("已添加") and not any(ch.isdigit() for ch in n):
+        return True
+    return False
+
 
 @dataclass
 class SuccessCheck:
@@ -194,6 +216,28 @@ def evaluate_success(
                     )
                 else:
                     matched.append(alt)
+            # Soft gate: bare 已添加/去结算 alone ≠ acquire (Phase U2 残车假 GOAL).
+            # Host must OR a SKU needle in labels_any, or put sku in labels_all.
+            if _is_weak_cart_chrome(hit):
+                alt_sku = next(
+                    (
+                        n
+                        for n in check.labels_any
+                        if n != hit and _present(n) and not _is_weak_cart_chrome(n)
+                    ),
+                    None,
+                )
+                if alt_sku is not None:
+                    matched.append(alt_sku)
+                elif check.labels_all:
+                    # labels_all loop already recorded missing/matched sku proof
+                    pass
+                else:
+                    reasons.append(
+                        "cart_chrome_alone ≠ acquire "
+                        "(need sku in labels_all, or non-chrome labels_any; "
+                        "裸已添加/去结算 is residual-cart chrome)"
+                    )
 
     for needle in check.forbid_labels:
         if _present(needle):

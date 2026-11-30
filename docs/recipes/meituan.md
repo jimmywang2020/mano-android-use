@@ -1,22 +1,25 @@
 # Recipe: 美团外卖加购（GoalCard / plan）
 
-Host TaskState for「点饮品进购物车、停支付前」— mau 不写死美团状态机；差异只在 plan
+Host TaskState for「点饮品/粿条进购物车、停支付前」— mau 不写死美团状态机；差异只在 plan
 数据。配对：[`../examples/plans/meituan-lemon-tea-cart.json`](../examples/plans/meituan-lemon-tea-cart.json)、
-[`../examples/plans/meituan-dual-drink-cart.json`](../examples/plans/meituan-dual-drink-cart.json)。
+[`../examples/plans/meituan-dual-drink-cart.json`](../examples/plans/meituan-dual-drink-cart.json)、
+[`../examples/plans/meituan-guotiao-under25-cart.json`](../examples/plans/meituan-guotiao-under25-cart.json)。
 
-## DONE 证据（M4 世界态门禁）
+## DONE 证据（M4 / Phase U 世界态门禁）
 
-**记忆管接着干；门禁管算不算干完。** 假 GOAL 常来自「搜页/菜单只见品名」。
+**记忆管接着干；门禁管算不算干完。** 假 GOAL 常来自「搜页/菜单只见品名」或「残车 chrome」。
 
 | 规则 | 生产要求 |
 |------|----------|
-| 终态 stage | **`labels_all` 含世界态**：单杯 `去结算`+`已添加`；**双杯**必须 `去结算`+`已添加2件`（裸「已添加」会在 1 件上假 GOAL） |
-| 品名 | 用 **`labels_any`** 表达 SKU 族（柠檬茶 / 手打柠檬…），不要单靠品名 `labels_all` |
-| 加购 stage | 单杯/第一杯看 `已添加1件`；第二杯必须 `已添加2件`；**不要**用菜单「到手约」或裸「已添加」/`去结算` OR 当第二杯 DONE |
-| 反例 | 搜索列表仅「柠檬茶」→ 不得 GOAL；须进店且车内证据 |
+| 终态 stage | **`labels_all` 含世界态**：单杯 `去结算`+`已添加`；**双杯**必须 `去结算`+`已添加2件`；**粿条** `去结算`+`粿条`（+ 件数/已添加） |
+| 品名 | 用 **`labels_any`/`labels_all`** 表达目标 SKU（柠檬茶 / 粿条…）；禁止单独 `labels_any:已添加\|去结算` |
+| 加购 stage | 单杯/第一杯看 `已添加1件`（或 SKU+chrome）；第二杯必须 `已添加2件`；**不要**用菜单「到手约」或裸「已添加」/`去结算` OR 当 DONE（mau `cart_chrome_alone` 软门） |
+| 反例 | 搜索列表仅「柠檬茶」→ 不得 GOAL；残车「已添加」但车内是「加量牛肉」→ 不得 GOAL 粿条槽 |
 | hints | **禁止**把 `已添加` / `去结算` / `马上抢` / `支付` 放进 `tree_hints` |
 | 多 SKU | 每段 **替换** hints；完成后 Host 写 `world.sku_keys` + Guard bans |
-| 价带 | Host/人眼分 stage；**不做** mau UNSAT 硬门禁 |
+| 价带 | Host/人眼分 stage（粿条 `price_ceil_cny=25`）；**不做** mau UNSAT 硬门禁 |
+| 切槽 | 每段 GOAL/STUCK 后 **打开** `evidence_refs.screenshot` 再 `completed_slots` |
+| 必选品 | 「未点必选品」→ `find` 餐具/无需餐具；**禁止**把「加量牛肉」当必选 |
 
 mau 会从「已添加N件」类 a11y **建议** `progress.world.cart_count`（见
 `world_evidence`）；`sku_keys` 仍由 Host 在 stage 成功后写入。
@@ -24,8 +27,14 @@ mau 会从「已添加N件」类 a11y **建议** `progress.world.cart_count`（�
 ## Stages（单杯）
 
 1. **A_enter_store** — 外卖搜索进店；DONE = **`选规格`**（明确菜单列表+规格按钮亦可）。**不要**裸「点菜」；**不要**仅凭残车 / 单独「请输入商品名」搜框判进店（Phase R5/T）。
-2. **B_add_*** — hints **SKU-first** → 选规格 → 加入购物车；`labels_any: [已添加, 去结算]`
+2. **B_add_*** — hints **SKU-first** → 选规格 → 加入购物车；`labels_any: [已添加1件, …]` 或 SKU+chrome（**禁止**裸 `已添加|去结算`）
 3. **C_verify_*** — 空 hints；`labels_all: [去结算, 已添加]` + 品名 `labels_any`
+
+## Stages（粿条≤25，Phase U）
+
+可选 **A0_clear_foreign_cart** → A 进店（选规格）→ A2 露菜单 → **B_add_guotiao**（`已添加1件` + `labels_all:粿条`；hints 禁加量牛肉）→ **C_required_utensil**（餐具/无需餐具；禁把加量牛肉当必选）→ **D_verify**（`去结算`+`粿条`；Host 看图确认到手菜价≤25；`forbid:加量牛肉`）。
+
+Slots：[`../examples/slots/meituan-guotiao-under25.slots.json`](../examples/slots/meituan-guotiao-under25.slots.json)。墙钟目标 ≲6min（对标 2026-11-30 残车假 GOAL ≈16.7min）。
 
 ## Stages（双杯）
 
@@ -51,10 +60,12 @@ A 进店（**须「选规格」**）→ **A2_open_menu**（外送/上滑露规�
 
 ## Host SlotSpec（推荐）
 
-用同一套 `next_slot` / `on_done` 驱动双杯编排（与滴滴 SlotSpec API 相同）：
+用同一套 `next_slot` / `on_done` 驱动编排（与滴滴 SlotSpec API 相同）：
 
-[`../examples/slots/meituan-dual-drink.slots.json`](../examples/slots/meituan-dual-drink.slots.json)
-— 见 [`../examples/slots/README.md`](../examples/slots/README.md)。
+- 双杯：[`../examples/slots/meituan-dual-drink.slots.json`](../examples/slots/meituan-dual-drink.slots.json)
+- 粿条≤25：[`../examples/slots/meituan-guotiao-under25.slots.json`](../examples/slots/meituan-guotiao-under25.slots.json)
+
+见 [`../examples/slots/README.md`](../examples/slots/README.md)。
 
 ## Host `progress_json` 示例（B 完成后）
 

@@ -245,22 +245,31 @@ def continue_hint_for_run(
     )
     if done:
         suggestion = (
-            "Goal reached. Carry progress/screen_digest in Host TaskState; "
-            "do not HOME/force-stop. Optional follow-up: short android_run with "
-            "omit_package= and cold_start=false only if refining the same screen."
+            "Goal reached. Before advancing the next slot, open "
+            "evidence_refs.screenshot (or observe detail=screenshot) and confirm "
+            "world-state (SKU in cart / price), not bare 已添加. Carry "
+            "progress/screen_digest; do not HOME/force-stop. Optional follow-up: "
+            "short android_run with omit_package= and cold_start=false only if "
+            "refining the same screen."
         )
         next_actor = "done"
     else:
         suggestion = (
             "Resume with a short android_run from the current screen; "
             "omit package= (or cold_start=false) so mau does not force-stop; "
-            "avoid L0 as the main loop. Prefer resume.do fields; honor dont[]."
+            "avoid L0 as the main loop. Prefer resume.do fields; honor dont[]. "
+            "Phase U: open evidence_refs.screenshot before rewriting the goal."
         )
         if early_stuck:
             suggestion += (
                 " Phase T: find → replace tree_hints → in-store short run; "
                 "do NOT reopen_search_enter (search results → re-enter store) "
                 "unless find shows you left the store package/chrome."
+            )
+        if "wrong_package" in reason_l or "package want" in reason_l:
+            suggestion += (
+                " Wrong app/package after launch (e.g. SMS ad): press BACK or "
+                "re-open target package, then short android_run cold_start=false."
             )
         next_actor = "host"
     policy = prog.get("policy") if isinstance(prog.get("policy"), dict) else {}
@@ -993,6 +1002,43 @@ def android_run(
                 steps=step,
                 reason=str(safety.get("reason") or "payment/submit UI"),
             )
+
+        # Phase U3: after package= launch, first frame in another app (SMS ad,
+        # etc.) → STUCK immediately — do not burn BUDGET grounding the wrong UI.
+        if package and step == 1:
+            want_pkg = str(package).strip()
+            got_pkg = (last_package or "").strip()
+            if want_pkg and got_pkg and got_pkg != want_pkg:
+                reason = (
+                    f"wrong_package after launch: want={want_pkg!r} got={got_pkg!r}"
+                )
+                _record_step_timing(
+                    session,
+                    entry,
+                    step=step,
+                    model=grounder.model,
+                    observe_ms=observe_ms,
+                )
+                entry["stop"] = TERMINAL_STUCK
+                entry["early_stop"] = "wrong_package"
+                history.append(entry)
+                session.log_event(
+                    {
+                        "event": "android_run_stop",
+                        "status": TERMINAL_STUCK,
+                        "step": step,
+                        "via": VIA_ANDROID_RUN,
+                        "reason": reason,
+                        "want_package": want_pkg,
+                        "got_package": got_pkg,
+                    }
+                )
+                return _result(
+                    TERMINAL_STUCK,
+                    steps=step,
+                    reason=reason,
+                    with_continue_hint=True,
+                )
 
         # External verifier BEFORE unchanged recover — so fare/cart screens are
         # not undone by a false-identical dirty signature (U2/ColorOS).

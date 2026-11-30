@@ -84,6 +84,8 @@ and dump thrash — **measure wall clock, not tokens**.
 
 Acceptance targets: dual-drink wall **≲3min** when Q + R5/R6 followed; still `已添加2件`+stop-before-pay. Gate alone is anti-regression, not the ≲3min lever.
 
+**World-state loop (Phase U):** Acquire/verify DONE = **sku in cart** (or counted「已添加N件」), not bare「已添加/去结算」残车 chrome (mau soft-gate `cart_chrome_alone`). Before advancing `completed_slots`, open `task_patch.evidence_refs.screenshot` (or `observe detail=screenshot`) and confirm world-state / price — do not blind-cut slots. On「未点必选品」, `find` 餐具/无需餐具 first — never treat 加量牛肉 as the required option. After `package=` launch, wrong foreground (e.g. SMS) → mau early `STUCK wrong_package`; Host BACK / re-open target, then short resume `cold_start=false`. 粿条≤25 template: [`meituan-guotiao-under25-cart.json`](examples/plans/meituan-guotiao-under25-cart.json) + [`meituan-guotiao-under25.slots.json`](examples/slots/meituan-guotiao-under25.slots.json). Keep short MCP; optional longer single-slot only if Host wants CU stickiness (not default).
+
 ### MCP soft budget + ResumeSpec (avoid Host `-32001`)
 
 MCP `android_run` defaults to **short** calls (`max_steps=10`, wall soft-budget ~**90s**). When the
@@ -422,7 +424,8 @@ Runner: `mau run-plan <plan.json>` or MCP `android_run_plan`.
 | App | Plan JSON |
 |-----|-----------|
 | 携程北京民宿 | [examples/plans/ctrip-beijing-homestay.json](examples/plans/ctrip-beijing-homestay.json) |
-| 美团粿条外卖 | [examples/plans/meituan-guotiao-takeout.json](examples/plans/meituan-guotiao-takeout.json) |
+| 美团粿条≤25 加购 | [examples/plans/meituan-guotiao-under25-cart.json](examples/plans/meituan-guotiao-under25-cart.json) + [slots](examples/slots/meituan-guotiao-under25.slots.json) |
+| 美团粿条外卖（旧 loose） | [examples/plans/meituan-guotiao-takeout.json](examples/plans/meituan-guotiao-takeout.json) |
 
 Same code path; only package / labels / goals change. Host can also call `android_run` three times by hand.
 Latency / dump baseline: [`docs/eval-latency.md`](eval-latency.md).

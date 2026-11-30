@@ -91,6 +91,23 @@ def test_production_plans_terminal_have_world_state_labels_all():
         assert "去结算" not in hints
 
 
+def test_guotiao_under25_plan_world_state_terminal():
+    """Phase U1: terminal needs 去结算+粿条; B needs counted add + sku; C utensil hints."""
+    plan = json.loads((PLANS / "meituan-guotiao-under25-cart.json").read_text(encoding="utf-8"))
+    assert plan.get("role") == "production"
+    stages = {s["id"]: s for s in plan["stages"]}
+    b = stages["B_add_guotiao"]["success_check"]
+    assert "粿条" in (b.get("labels_all") or [])
+    assert any("已添加1件" in str(x) for x in (b.get("labels_any") or []))
+    c_hints = stages["C_required_utensil"].get("tree_hints") or []
+    assert any(h in c_hints for h in ("餐具", "无需餐具", "不要餐具"))
+    d = stages["D_verify_cart"]["success_check"]
+    assert "去结算" in (d.get("labels_all") or [])
+    assert "粿条" in (d.get("labels_all") or [])
+    assert "加量牛肉" in (d.get("forbid_labels") or [])
+    assert not (stages["D_verify_cart"].get("tree_hints") or [])
+
+
 def test_dual_drink_store_header_diancai_not_a_done():
     """Phase P1: bare「点菜」tab selected must not GOAL A_enter_store."""
     plan = json.loads((PLANS / "meituan-dual-drink-cart.json").read_text(encoding="utf-8"))

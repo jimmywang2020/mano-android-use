@@ -20,6 +20,7 @@ while True:
 | File | App |
 |------|-----|
 | [`meituan-dual-drink.slots.json`](meituan-dual-drink.slots.json) | Meituan dual cart |
+| [`meituan-guotiao-under25.slots.json`](meituan-guotiao-under25.slots.json) | Meituan 粿条≤25 cart (Phase U) |
 | [`didi-airport-fare.slots.json`](didi-airport-fare.slots.json) | DiDi airport fare |
 
 You can also `load_slot_graph("docs/examples/plans/*.json")` — stages become slots with linear `depends_on`.

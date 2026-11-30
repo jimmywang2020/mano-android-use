@@ -68,6 +68,10 @@ class _FakeSession:
     def launch(self, package: str, *, cold: bool = False):
         self._launches = getattr(self, "_launches", [])
         self._launches.append({"package": package, "cold": cold})
+        # Mirror device: after launch, observe package tracks the target app.
+        self._package = package
+        self.last_package = package
+        self._summary = f"package={package}; labels=[设置]"
         return {"ok": True, "package": package, "mode": "cold" if cold else "warm"}
 
     def observe(
@@ -850,6 +854,53 @@ def test_package_defaults_to_warm_launch(monkeypatch, tmp_path: Path):
     )
     assert res2.status == TERMINAL_OK
     assert session2._launches == [{"package": "com.sankuai.meituan", "cold": True}]
+
+
+def test_wrong_package_after_launch_early_stuck(monkeypatch, tmp_path: Path):
+    """Phase U3: cold launch landing on SMS must STUCK before burning BUDGET."""
+    session = _FakeSession(run_dir=tmp_path)
+
+    def _launch_wrong(package: str, *, cold: bool = False):
+        session._launches = getattr(session, "_launches", [])
+        session._launches.append({"package": package, "cold": cold})
+        # Simulate SMS/ad hijack: launch reports ok but observe stays on mms.
+        session._package = "com.android.mms"
+        session.last_package = "com.android.mms"
+        session._summary = "package=com.android.mms; labels=[短信, 广告]"
+        return {"ok": True, "package": package, "mode": "cold" if cold else "warm"}
+
+    session.launch = _launch_wrong  # type: ignore[method-assign]
+    propose_n = {"n": 0}
+
+    class _G:
+        model = "fake"
+
+        def propose(self, image, instruction):
+            propose_n["n"] += 1
+            from mano_android_use.grounder import GrounderResult
+
+            return GrounderResult(
+                True,
+                "fake",
+                {"action": "terminate", "status": "success"},
+                "{}",
+            )
+
+    monkeypatch.setattr("mano_android_use.run_loop.Grounder", lambda model=None: _G())
+    res = android_run(
+        session,
+        "打开美团搜粿条",
+        max_steps=10,
+        package="com.sankuai.meituan",
+        cold_start=True,
+        stuck_same_summary=0,
+    )
+    assert res.status == TERMINAL_STUCK
+    assert "wrong_package" in (res.reason or "")
+    assert propose_n["n"] == 0
+    assert res.steps == 1
+    sug = (res.continue_hint or {}).get("suggestion") or ""
+    assert "Wrong app" in sug or "package" in sug.lower()
 
 
 def test_click_missing_pixel_skips_not_error(monkeypatch, tmp_path: Path):

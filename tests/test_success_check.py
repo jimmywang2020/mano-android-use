@@ -120,9 +120,9 @@ def test_didi_fare_check_despite_dirty_summary():
 
 
 def test_meituan_deep_header_cart_bar_via_label_index():
-    """Bottom 去结算/已添加 must pass without use_xml (Phase N)."""
+    """Bottom cart chrome is findable via label_index (Phase N); bare chrome ≠ GOAL (U2)."""
     xml = (FIXTURES / "meituan_store_deep_header.xml").read_text(encoding="utf-8")
-    v = evaluate_success(
+    bare = evaluate_success(
         SuccessCheck(
             package="com.sankuai.meituan",
             labels_any=["已添加", "去结算"],
@@ -132,8 +132,50 @@ def test_meituan_deep_header_cart_bar_via_label_index():
         summary="package=com.sankuai.meituan; labels=[头图区0, 头图区1]",
         xml=xml,
     )
-    assert v.ok
-    assert any(m in {"已添加", "去结算"} or "已添加" in m or "去结算" in m for m in v.matched) or v.ok
+    assert not bare.ok
+    assert any("cart_chrome_alone" in r for r in bare.reasons)
+
+    # Counted 已添加N件 still counts as intentional cart-size proof (not weak chrome).
+    counted = evaluate_success(
+        SuccessCheck(
+            package="com.sankuai.meituan",
+            labels_any=["已添加1件", "去结算"],
+            forbid_labels=["立即支付"],
+        ),
+        package="com.sankuai.meituan",
+        summary="package=com.sankuai.meituan; labels=[头图区0, 购物车，已添加1件商品，点击查看, 去结算]",
+        xml="",
+    )
+    assert counted.ok
+
+
+def test_cart_chrome_alone_not_acquire_goal():
+    """Phase U2: residual 已添加/去结算 without sku must not GOAL acquire."""
+    alone = evaluate_success(
+        SuccessCheck(labels_any=["已添加", "去结算"]),
+        package="com.sankuai.meituan",
+        summary="labels=[已添加, 去结算, 差¥12起送, 加量牛肉]",
+        xml="",
+    )
+    assert not alone.ok
+    assert any("cart_chrome_alone" in r for r in alone.reasons)
+
+    with_sku = evaluate_success(
+        SuccessCheck(labels_any=["已添加", "去结算", "粿条"]),
+        package="com.sankuai.meituan",
+        summary="labels=[已添加, 去结算, 汕头鱼饺墨鱼丸粿条]",
+        xml="",
+    )
+    assert with_sku.ok
+    assert "粿条" in with_sku.matched
+
+    counted = evaluate_success(
+        SuccessCheck(labels_any=["已添加1件", "已添加 1 件"]),
+        package="com.sankuai.meituan",
+        summary="labels=[购物车，已添加1件商品，点击查看, 去结算]",
+        xml="",
+    )
+    assert counted.ok
 
 
 def test_didi_carpool_overlay_unfinished_via_label_index():
@@ -205,8 +247,21 @@ def test_resume_spec_done_on_goal_reached():
     )
     assert hint["next_actor"] == "done"
     assert "Goal reached" in hint["suggestion"]
+    assert "screenshot" in hint["suggestion"].lower() or "evidence_refs" in hint["suggestion"]
     assert hint["progress"]["fare_seen"] is True
     assert "reopen_search_enter" not in hint["dont"]
+
+
+def test_resume_spec_wrong_package_hint():
+    hint = continue_hint_for_run(
+        goal="打开美团",
+        status="STUCK",
+        reason="wrong_package after launch: want='com.sankuai.meituan' got='com.android.mms'",
+        package="com.android.mms",
+    )
+    assert hint["next_actor"] == "host"
+    assert "Wrong app" in hint["suggestion"] or "wrong" in hint["suggestion"].lower()
+    assert "screenshot" in hint["suggestion"].lower() or "Phase U" in hint["suggestion"]
 
 
 def test_search_box_alone_not_menu_goal():

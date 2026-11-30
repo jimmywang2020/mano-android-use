@@ -20,6 +20,21 @@ SLOTS = ROOT / "docs" / "examples" / "slots"
 PLANS = ROOT / "docs" / "examples" / "plans"
 
 
+def test_guotiao_under25_slots_world_state_gates():
+    """Phase U1: 粿条 slots require sku / counted add, utensil C, forbid beef on verify."""
+    graph = load_slot_graph(SLOTS / "meituan-guotiao-under25.slots.json")
+    by_id = {s.id: s for s in graph.slots}
+    assert "B_add_guotiao" in by_id
+    b = by_id["B_add_guotiao"]
+    assert "粿条" in (b.done_when.get("labels_all") or [])
+    assert any("已添加1件" in str(x) for x in (b.done_when.get("labels_any") or []))
+    c = by_id["C_required_utensil"]
+    assert "餐具" in c.hints or "无需餐具" in c.hints
+    d = by_id["D_verify_cart"]
+    assert "粿条" in (d.done_when.get("labels_all") or [])
+    assert "加量牛肉" in (d.done_when.get("forbid_labels") or [])
+
+
 def test_next_slot_linear_and_on_done_replaces_hints():
     graph = load_slot_graph(SLOTS / "meituan-dual-drink.slots.json")
     prog: dict = {}
@@ -56,7 +71,10 @@ def test_next_slot_linear_and_on_done_replaces_hints():
     prog = on_done(prog, b)
     assert "柠檬茶" in prog["world"]["sku_keys"]
     assert prog["world"]["cart_count"] == 1
-    assert "已添加" in prog["policy"]["banned_hint_labels"]
+    # Phase T/U: while still acquiring, do not ban 已添加/去结算 into next progress.
+    assert "马上抢" in prog["policy"]["banned_hint_labels"]
+    assert "已添加" not in prog["policy"]["banned_hint_labels"]
+    assert "去结算" not in prog["policy"]["banned_hint_labels"]
 
     c = next_slot(graph, prog)
     assert c is not None and c.id == "C_add_second_drink"

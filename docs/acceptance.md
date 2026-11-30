@@ -205,6 +205,23 @@ See [`docs/plan-next.md`](plan-next.md) Phase T. R5/R6 docs → **Host 兑现 + 
 | T0–T3 docs+unit | 2026-11-27 | PASS | slots/plan/recipe/tips/rule/playbook；`test_success_check` search_box + resume dont |
 | T4 dual-drink wall | 2026-11-27 | PASS* | MCP N×短跑+slots：`已添加2件`+`去结算` stop-before-pay（LINLEE 西丽旺棠；第二杯「爆香鲜橙冰柠茶」）。墙钟 A→D ≈**8.8min**（&lt;S4 12；未达 Q4r3 6.7 / ≲3）。ResumeSpec 含 `dont: reopen_search_enter`。途中：拼单宝错漏斗→一次 cold 重开外卖进店；B STUCK/`no_progress` 误出店后 find→回店（非「回搜重进」主路径）；B 借残车「已添加1件」起跑。C tree_shortcut 加购≈16s。 |
 
+## Phase U — World-state loop (Computer-Use feel)
+
+See [`docs/plan-next.md`](plan-next.md) Phase U. 成功看车内世界态；阶段界截图回 Host；少假短跑。保留 R/S/T 与短 MCP。
+
+- [x] **U0** Contract: plan-next Phase U + this table + playbook
+- [x] **U1** 粿条≤25 slots/recipe（sku+价；必选=餐具；forbid 加量牛肉）
+- [x] **U2** 假 GOAL 软门 unit（残车无目标 sku ≠ 加购 DONE）
+- [x] **U3** 冷启非目标 package 早停
+- [x] **U4** tips/rule：切槽看图；必选先 find 餐具
+- [x] **U5** Live 粿条 + 双杯冒烟（Host 另窗；本表记验收结论）
+
+| Check | Date | Result | Notes |
+|-------|------|--------|-------|
+| U0–U4 | 2026-11-30 | PASS | playbook/tips/rule；`meituan-guotiao-under25` plan+slots+recipe；`cart_chrome_alone` + `wrong_package` unit；ResumeSpec 切槽看图 |
+| U5 粿条≤25 | 2026-11-30 | PASS* | 潮巷万科云城：主品「汕头鱼饺墨鱼丸粿条」+「无需餐具」（无加量牛肉）；菜价第1件约¥23。墙钟 A≈**4.1min**（≪16.7 baseline；≲6）。*溢出入结算页见「立即支付」→`BLOCKED_BY_POLICY`（停支付前门禁未守住）。runs `135647`→`140014` |
+| U5 dual-drink smoke | 2026-11-30 | FAIL* | 瑞幸创智云城 A4：峰值「已添加2件」+「去结算」停支付（`141336`），但是 **标准美式 + 生椰拿铁**，非目标「冰拿铁」。随后换杯纠偏空转→终局 STUCK 搜框（`142340`），车态回退。墙钟 B≈**20.7min**（峰到验车≈10.3；差于 T4≈8.8）。runs `140415`→`142340` |
+
 ## Phase 6 — B-path `android_run(goal)` (no LangGraph)
 
 ```bash

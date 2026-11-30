@@ -24,8 +24,9 @@
 | **P Cut spin (wrong-page / soft-gate / dull hints)** | **Done*** — P0–P5; live PASS* 2026-11-26 (~3.7min mau vs O6 5.5) |
 | **Q Wall-clock hygiene (no STUCK→L0; dump137; dynamic C hints)** | **Done*** — Q0–Q3 + Q4/Q4r2 live 2026-11-26（completion OK；墙钟≲3min 未达，见 acceptance） |
 | **R Orchestration hard gate + wall leftovers** | **Done*** — R0–R5 + R4 smoke + Q4r3 live 2026-11-27（完成 OK；墙钟~6.7min 未达 ≲3min，见 acceptance） |
-| **S In-loop wrong-context early stop** | **Landed (S0–S4)** — unit PASS；CLI+MCP live 双杯完成；MCP 复测打到 `no_progress`/`wrong_context`；墙钟仍差目标 |
+| **S In-loop wrong-context early stop** | **Done*** — S0–S4；见 acceptance |
 | **T Enter-once + gap compress (enforce)** | **Done*** — T0–T4；MCP dual-drink PASS* 墙钟~8.8min（&lt;S4 12；未达 ≲3）；见 acceptance |
+| **U World-state loop（对齐 CU 手感）** | **Next** — 成功看车内世界态；阶段界截图回 Host；少假短跑；保留短 MCP+R/S/T |
 
 ## Phase M — Anti-redo (closed)
 
@@ -207,7 +208,7 @@
 
 **Non-goals:** VLM 判错页；美团 FSM；加长 max_steps。
 
-## Phase T — Enter-once + gap compress (enforce) (next)
+## Phase T — Enter-once + gap compress (enforce) (done)
 
 **Why (S4 MCP ~12min / Q4r3 ~6.7min):** R 硬闸防 STUCK→L0；S 早停砍 BUDGET 空转。墙钟大头仍是 **假进店 / 回搜重进 / Host find·L0 空转 / 回合 gap**。R5/R6 已在 recipe/playbook/rule 落 docs，但 S4 复测未兑现 → 本 Phase **兑现 + 可测加固**，不新开美团 FSM，不回撤 R/S。
 
@@ -265,6 +266,96 @@
 - Host（Cursor）仍忽略 tips → T4 墙钟不降（记 FAIL*，不归咎 R/S）。
 - T3 过严误杀合法 A → 仅 recipe/双针 labels_all，勿全局改 success 语义。
 - S BACK 仍可能出店 → T2 `dont` + T4 跑法必须覆盖。
+
+## Phase U — World-state loop (Computer-Use feel without thinning mau) (U0–U4 done; U5 after MCP reload)
+
+**Why (2026-11-30 粿条 live + vs CU):** ChatGPT/Claude Computer Use 手感来自**同上下文看屏闭环**。mau 不及预期主因不是缺 tap，而是：
+
+| 桶 | 粿条日志（`110405`→`111917`，墙钟≈**16.7min**） |
+|----|--------------------------------------------------|
+| **假 GOAL** | `110629`：`success_labels_any=已添加/去结算` + **残车** → GOAL，车内实为「加量牛肉」非粿条 |
+| **Host 盲切槽** | 未强制看 `evidence_refs` 截图就开清空/加购空转（`110930`–`111414`） |
+| **世界态错** | 「未点必选品」被当成加「加量牛肉」；终局车内粿条+牛肉 **到手约¥31**，且再卡必选 |
+| **曾接近达标** | `111541`：仅「汕头鱼饺墨鱼丸粿条」第1件 **¥23** +「未点必选品」——正确下一刀是 **餐具/无需餐具**，不是加肉 |
+
+**不回退 R/S/T；不把 mau 收成纯 L0。** 对齐的是回路：世界态验收 + 阶段界证据回 Host + 切槽纪律。
+
+### Roles (unchanged)
+
+| 层 | 本 Phase |
+|----|----------|
+| **Host** | 写 SKU/价针；切槽前看截图；禁残车当加购 DONE |
+| **mau** | 按 Host 针做世界态 `success_check`；`task_patch` 带齐证据；冷启后 package 不符早停 |
+| **Grounder** | 仍只提议本帧动作 |
+| **L0** | 仍唯一执行 |
+
+### Success metrics（三目标）
+
+| # | 目标 | 衡量 | 本 Phase 预期 |
+|---|------|------|----------------|
+| 1 | **完成任务** | 粿条：车内主品为粿条、**到手菜价≤25**（默认不含配送；打包是否计入由 recipe 声明）、停支付前「去结算」；无错误配菜当主品 | **主升**（消假 GOAL / 错必选） |
+| 2 | **减少任务时长** | 墙钟；对标粿条 16.7min → 目标 **≲6min**（理想最短路径 4–6 短跑）；双杯回归不差于 T4 | **主升**（少清空空转与假切槽） |
+| 3 | **泛化** | 世界态针在 SlotSpec/recipe（`sku`/`price_ceil`/forbid 配菜类）；mau 不写死「餐具/加量牛肉」 | **强**（抽象针 + Host 纪律） |
+
+### Locked design
+
+**U1 成功看世界态（非裸标签）**
+
+- 加购/验车阶段：禁止单独 `labels_any=已添加|去结算` 作为 DONE。
+- Host 应提供：目标 `sku` 子串（如「粿条」+具体品名）∈ 车层或 `world.sku_keys`；可选 `price_ceil`（读「到手约」/车行优惠后价——实现选最小可行解析，失败则 `NEED_HUMAN`/`STUCK`+证据，不假 GOAL）。
+- `forbid`：明确非目标主品（Host 填；美团示例「加量牛肉」放 recipe 非 mau 核心）。
+
+**U2 阶段界截图回 Host**
+
+- 每次 `android_run` 终止（含 GOAL/STUCK/BUDGET）：`task_patch.evidence_refs.screenshot` **必须可打开**；tips/`continue_hint` 一句：**切槽前看图**。
+- 可选 MCP：`observe(detail=screenshot)` 在 Host 续跑默认路径写进 playbook（不强制每步回传，避免税爆炸）。
+
+**U3 少假短跑**
+
+- 残车 `cart_seen` + 目标 `sku` 未命中 → **不得** GOAL 加购槽（软门或 recipe `labels_all`）。
+- cold_start/`launch` 后首帧 `package` ∉ 目标 App（如 `com.android.mms`）→ 早停 STUCK/`NEED_HUMAN` + resume 提示 BACK，禁止当进店 BUDGET 烧满。
+- Host：`completed_slots` 仅在世界态针满足后 OR-merge。
+
+**U4 取舍（文档冻结）**
+
+- 默认仍短 MCP；不靠加长 `max_steps` 对齐 CU。
+- 若 Host 要 CU 粘性：允许单槽 `max_steps` 上调或「加购+必选」合并为一短跑——**写 playbook 可选**，不作本 Phase 默认。
+
+### Sub-phases
+
+| ID | Scope | Exit | 对三目标 |
+|----|--------|------|----------|
+| **U0 Contract** | 本节 + acceptance Phase U 表 + playbook「世界态 DONE / 切槽看图」 | Docs | — |
+| **U1 Recipe/slots 粿条** | `meituan` 粿条≤25 示例：A 选规格；B sku+价；C 必选=餐具类 hints；forbid 加量牛肉；禁裸已添加 | slots/plan/recipe | 1↑ 2↑ 3→ |
+| **U2 假 GOAL 软门** | unit：残车已添加但无目标 sku → 加购槽失败；可选 price 解析 fixture | unit | 1↑ 2↑ 3↑ |
+| **U3 冷启 package 闸** | 非目标 package 早停 + tip | 小代码 + unit | 1↑ 2↑ 3↑ |
+| **U4 Host tips/rule** | 切槽前看 screenshot；必选品先 find 餐具/无需餐具；禁残车当 B | docs/rule | 1↑ 2↑ 3↑ |
+| **U5 Live** | 同机「25元以内粿条」+ 双杯冒烟；记墙钟/假 GOAL 次数/终局车内容 | acceptance | **1+2 验收** |
+
+**Order:** U0 → U1 ∥ U4 → U2 → U3 → U5。禁止美团 FSM；禁止回撤 R/S/T。
+
+### 粿条反事实（日志推演）
+
+| 若已有 U | 原失败 | 期望 |
+|----------|--------|------|
+| U2 残车≠加购 GOAL | `110629` 假成功 | 仍 STUCK/未完成 → Host 先清空再 B |
+| U3 mms 早停 | `110405` 烧满短信页 | 秒级 BACK 回美团 |
+| U1 sku+价 + U4 必选=餐具 | `111541` 后加牛肉 → ¥31 | `111541` 后只加「无需餐具」→「去结算」、到手约≤25 |
+| 最短路径 | 16.7min / 13 轮 | **清空→¥23 粿条→无需餐具→停**（约 4–6 短跑） |
+
+### Acceptance sketch
+
+| Check | Pass |
+|-------|------|
+| U1–U4 docs/unit | 裸已添加不能过加购槽；非目标 package 早停；tips 含切槽看图 |
+| U5 粿条 live | 终局车内粿条主品、到手菜价≤25、可「去结算」、停支付；**无**加量牛肉当必选；墙钟 **≲6min**（冲 ≲4） |
+| 双杯回归 | 不差于 T4 PASS* 门禁（2件+去结算停支付） |
+
+### Risks
+
+- 到手价解析不稳 → 价针失败时宁可 STUCK+截图，不假 GOAL（保①伤一点②）。
+- Host 仍不看图 → U5 FAIL*，记 Host 纪律非 U2 无效。
+- 价含配送歧义 → recipe 默认「菜价/到手约商品合计」，配送单列声明。
 
 ## Env flags
 
