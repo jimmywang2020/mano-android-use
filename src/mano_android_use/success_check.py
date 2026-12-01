@@ -25,15 +25,33 @@ _INSTORE_PROOF_NEEDLES: tuple[str, ...] = (
     "点菜",
     "加入购物车",
 )
-# Phase AA: store-arrive needles (search-acquire A DONE without 选规格).
-_STORE_ARRIVE_STRONG: tuple[str, ...] = ("商家背景墙", "堂食店", "请输入商品名", "请输入商品")
+# Phase AB: strong store-arrive only (AA weak「堂食店」list badge removed).
 _STORE_TAB_NEEDLES: tuple[str, ...] = ("外送", "自取")
+_ARRIVE_ORIENTED_NEEDLES: tuple[str, ...] = (
+    "请输入商品名",
+    "请输入商品",
+    "商家背景墙",
+    "堂食店",
+    "外送",
+    "自取",
+)
+_WEAK_STORE_BADGES: tuple[str, ...] = ("堂食店",)
 
 # Phase U2: bare cart chrome alone must not count as acquire DONE (残车假 GOAL).
 # Counted「已添加N件」is allowed as intentional cart-size proof; bare「已添加」/「去结算」is not.
 _CART_CHROME_WEAK_EXACT: frozenset[str] = frozenset(
     {"已添加", "去结算", "结算", "购物车", "起送"}
 )
+
+
+def arrive_proof_ok(blob: str) -> bool:
+    """Strong store-arrive: in-store search box OR header wall + 外送/自取."""
+    b = blob or ""
+    if "请输入商品名" in b or "请输入商品" in b:
+        return True
+    if "商家背景墙" in b and ("外送" in b or "自取" in b):
+        return True
+    return False
 
 
 def _is_weak_cart_chrome(needle: str) -> bool:
@@ -208,10 +226,7 @@ def evaluate_success(
             )
         else:
             matched.append(hit)
-            # Phase AA: 请输入商品名 alone is valid store-arrive for search-acquire.
-            # (Phase T search_box_alone veto removed for this path.)
             # Soft gate: bare 已添加/去结算 alone ≠ acquire (Phase U2 残车假 GOAL).
-            # Host must OR a SKU needle in labels_any, or put sku in labels_all.
             if _is_weak_cart_chrome(hit):
                 alt_sku = next(
                     (
@@ -224,7 +239,6 @@ def evaluate_success(
                 if alt_sku is not None:
                     matched.append(alt_sku)
                 elif check.labels_all:
-                    # labels_all loop already recorded missing/matched sku proof
                     pass
                 else:
                     reasons.append(
@@ -242,15 +256,38 @@ def evaluate_success(
                         "(need 请输入商品名/点菜/加入购物车; "
                         "外卖列表卡片选规格 alone is not menu)"
                     )
-            # Soft gate Phase AA: 外送/自取 alone (esp. on list) ≠ store-arrive.
+            # Soft gate Phase AB: list badge「堂食店」alone ≠ arrive (AA5 regression).
+            if any(hit == b or b in hit for b in _WEAK_STORE_BADGES):
+                if not arrive_proof_ok(blob):
+                    reasons.append(
+                        "weak_store_badge ≠ arrive "
+                        "(堂食店 on waimai list cards is not store-arrive; "
+                        "need 请输入商品名 or 商家背景墙+(外送|自取))"
+                    )
+            # Soft gate: 外送/自取 alone ≠ arrive.
             if any(hit == t or t in hit for t in _STORE_TAB_NEEDLES):
-                strong = any(_present(m) for m in _STORE_ARRIVE_STRONG)
-                list_chrome = any(_present(m) for m in _LIST_CHROME_NEEDLES)
-                if list_chrome or not strong:
+                if not arrive_proof_ok(blob):
                     reasons.append(
                         "store_tab_alone ≠ arrive "
-                        "(need 商家背景墙/堂食店/请输入商品名; list chrome veto)"
+                        "(need 商家背景墙+(外送|自取) or 请输入商品名)"
                     )
+
+    # Phase AB1: arrive-oriented checks must pass strong proof even if a weak
+    # needle matched first (e.g. Host OR'd 堂食店 with stronger labels).
+    arrive_oriented = any(
+        any(n == x or n in x for n in _ARRIVE_ORIENTED_NEEDLES)
+        for x in (check.labels_any or [])
+    ) or any(
+        any(n == x or n in x for n in _ARRIVE_ORIENTED_NEEDLES)
+        for x in (check.labels_all or [])
+    )
+    if arrive_oriented and not arrive_proof_ok(blob):
+        # Avoid duplicate reasons when weak_badge already fired.
+        if not any("≠ arrive" in r for r in reasons):
+            reasons.append(
+                "arrive_proof_weak ≠ store-arrive "
+                "(need 请输入商品名 or 商家背景墙+(外送|自取))"
+            )
 
     for needle in check.forbid_labels:
         if _present(needle):

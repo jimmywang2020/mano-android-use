@@ -109,12 +109,13 @@ def test_guotiao_under25_plan_world_state_terminal():
 
 
 def test_dual_drink_store_header_diancai_not_a_done():
-    """Phase AA: bare「点菜」alone ≠ A; store-arrive / 请输入商品名 OK."""
+    """Phase AB: bare「点菜」/「堂食店」≠ A; strong arrive / 请输入商品名 OK."""
     plan = json.loads((PLANS / "meituan-dual-drink-cart.json").read_text(encoding="utf-8"))
     stages = {s["id"]: s for s in plan["stages"]}
     a_check = SuccessCheck.from_mapping(stages["A_enter_store"]["success_check"])
     assert a_check is not None
     assert "点菜" not in (a_check.labels_any or [])
+    assert "堂食店" not in (a_check.labels_any or [])
     header_diancai_only = (
         "package=com.sankuai.meituan; labels=[点菜 已选中, 评价, 商家, "
         "LINLEE林里·手打柠檬茶, 收藏]"
@@ -123,6 +124,12 @@ def test_dual_drink_store_header_diancai_not_a_done():
         a_check, package="com.sankuai.meituan", summary=header_diancai_only, xml=""
     )
     assert not bad.ok, "点菜 alone must fail A"
+    badge_only = (
+        "package=com.sankuai.meituan; labels=[综合排序, 堂食店, 瑞幸咖啡]"
+    )
+    assert not evaluate_success(
+        a_check, package="com.sankuai.meituan", summary=badge_only, xml=""
+    ).ok
     store_arrive = (
         "package=com.sankuai.meituan; labels=[商家背景墙, 外送, 堂食店, "
         "瑞幸咖啡]"

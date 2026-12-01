@@ -94,7 +94,7 @@ Acceptance targets: dual-drink wall **≲3min** when Q + R5/R6 followed; still `
 
 **Enter-once + type-in-run (Phase Y):** Put re-search inside the acquire `android_run` goal (type-in-run); do **not** L0 clear/type as the main path. mau strips newlines/C0 from type payloads.
 
-**Wall ≤100s + arrive→search (Phase Z/AA):** Soft-gate vetoes「选规格」on **list chrome** without in-store proof; bare「外送」on list ≠ arrive. **Search-acquire A DONE = store-arrive**（`请输入商品名` or 店头 `商家背景墙`/`堂食店`+`外送`）— **not** menu「选规格」. On store header (before or after add): ResumeSpec → **type-in-run** via「请输入商品名」— honor `dont: tap_外送_before_search` / `tap_外送_after_add` / `l0_swipe_menu`. **Do not** A2 露菜单 before B. Shortest: **A → B → C → `verify_cart`** (≤3×`android_run`); A2 **default skip**; A hints `外卖,搜索,<品牌>` (**never**「选规格」); B→C **0×find**; L0=0. Live gate: wall **≤100s**.
+**Wall ≤100s + strong arrive (Phase Z/AA/AB):** Soft-gate vetoes「选规格」on **list chrome** without in-store proof; bare「外送」on list ≠ arrive. **Search-acquire A DONE = strong arrive**（`请输入商品名` **or** `商家背景墙+(外送|自取)`）— **not** menu「选规格」, **not** list badge「堂食店」alone. mau `task_patch` cross-checks task↔ui before Host adopts `world.store`. Embed explore stops under remaining `wall_budget_ms`. On store header: ResumeSpec → **type-in-run** via「请输入商品名」— honor `dont: tap_外送_before_search` / `tap_外送_after_add` / `l0_swipe_menu`. **Do not** A2 露菜单 before B. Shortest: **A → B → C → `verify_cart`** (≤3×`android_run`); A2 **default skip**; A hints `外卖,搜索,<品牌>` (**never**「选规格」/「堂食店」); B→C **0×find**; L0=0. Live gate: wall **≤100s**.
 
 ### MCP soft budget + ResumeSpec (avoid Host `-32001`)
 

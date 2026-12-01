@@ -32,7 +32,8 @@
 | **X Surface-gated explore** | **Done*** — X0–X4；X5 live PASS*（完成~5.2min，explore=0；未达 ≲3min） |
 | **Y Enter-once + type-in-run** | **Done*** — Y0–Y4 + Y5 live PASS*（完成~3.3min；未达 ≲3min；A′/L0 纠偏税） |
 | **Z Wall ≤100s** | **Done*** — Z0–Z4 PASS；Z5 live FAIL*/PASS*混（进店 A2 税；未达 ≤100s） |
-| **AA Arrive→search-add** | **Active** — AA0–AA4；AA5 live 待另一窗口验收 |
+| **AA Arrive→search-add** | **Done*** — AA0–AA4 PASS；AA5 live FAIL*（堂食店假到店→explore→-32001） |
+| **AB Strong arrive + task↔ui** | **Active** — AB0–AB5；AB6 live 待另一窗口验收 |
 
 ## Phase M — Anti-redo (closed)
 
@@ -273,39 +274,49 @@
 - T3 过严误杀合法 A → 仅 recipe/双针 labels_all，勿全局改 success 语义。
 - S BACK 仍可能出店 → T2 `dont` + T4 跑法必须覆盖。
 
-## Phase AA — Arrive-store → search-add (skip menu-expose)
+## Phase AB — Strong arrive + task↔ui (Y backbone)
 
-**Why (Z5 reload ~10:47):** 完成 OK 但墙钟 ~**475s**；A2 外送露菜单对搜索加购无意义。Y type-in-run / Z1 list gate / Z2 加购后禁外送保留；**砍到店先露菜单**。
+**Why (AA5):** 「堂食店」list badge 假到店 → Host 推进 B → embed explore marathon → MCP `-32001` → O-B dirty progress。保留 Y type-in-run + Z1/Z2 + AA A2-skip；**收紧到店证明** + **task↔ui 交叉** + **explore×wall_budget**。
 
-**不回撤** Y/Z1/Z2；**不做** 美团 FSM / 写死 SKU / 加长单槽。
+**不回撤** Y/Z1/Z2/AA A2-skip；**不做** 美团 FSM / 写死 SKU / 加长单槽 / 整包回 Y。
 
 ### Success metrics（三目标）
 
 | # | 目标 | 衡量 | 本 Phase |
 |---|------|------|----------|
-| 1 | 完成任务 | 双杯 verify + 停支付前 | 持平 |
-| 2 | 墙钟 | A→D **≤100s**（对标 Y5 ~219s / Z5 ~475s） | **主升/验收** |
-| 3 | 泛化 | 搜索加购到店即 B；browse 才 A2；SKU 仍 Host | 持平～略升 |
+| 1 | 完成任务 | 双杯 verify + 停支付前 | **升**（减假到店） |
+| 2 | 墙钟 | A→D **≤100s** | **主升** |
+| 3 | 泛化 | 强到店证明 + task↔ui 通用；SKU 仍 Host | **升** |
 
 ### Locked design
 
-- **AA1** A DONE = 店态（`请输入商品名` 或 `商家背景墙`/`堂食店`+`外送`）；不要求「选规格」；Z1 list+选规格 veto 保留；裸外送/列表外送 veto
-- **AA2** 店头 ResumeSpec → `请输入商品名`；`dont: tap_外送_before_search` / `l0_swipe_menu`（不再建议点外送）
-- **AA3** 主路径 A→B→C→verify；A2 **默认 skip**；到店立刻 B
-- **AA4** Live KPI：≤100s / ≤3 runs / L0=0 / A2 未开火
+- **AB1** 强到店：`请输入商品名` **或** `商家背景墙+(外送|自取)`；**禁**「堂食店」alone；arrive-oriented soft-gate
+- **AB2** `task_patch` / progress adopt 前 task↔ui cross：无强证明则剥 `world.store` + `needs_confirm`
+- **AB3** embed `explore_list` 尊重剩余 `wall_budget_ms`（留 8s headroom）
+- **AB4** slots/recipe：labels 去「堂食店」；A2 仍默认 skip
+- **AB5/AB6** acceptance + Live ≤100s
 
 ### Sub-phases
 
 | ID | Scope | Exit | 对三目标 |
 |----|--------|------|----------|
-| **AA0** | 本节 + playbook/tips/rule | Docs | — |
-| **AA1** | 店态 DONE + soft-gate + slots/recipe + unit | Code | **2↑ 1↑** |
-| **AA2** | 店头 ResumeSpec→搜框 + unit | Code | **2↑** |
-| **AA3** | A2 默认 skip；B 店头起搜 | Docs | **2↑** |
-| **AA4** | acceptance KPI | Docs | — |
-| **AA5** | Live 瑞幸双杯 ≤100s | acceptance | **1+2** |
+| **AB0** | 本节 + playbook/tips/rule | Docs | — |
+| **AB1** | strong arrive soft-gate + unit | Code | **1↑ 2↑** |
+| **AB2** | task↔ui gate + unit | Code | **1↑ 3↑** |
+| **AB3** | explore × wall_budget | Code | **2↑** |
+| **AB4** | slots/recipe/plan sync | Docs | **2↑** |
+| **AB5** | acceptance KPI | Docs | — |
+| **AB6** | Live 瑞幸双杯 ≤100s | acceptance | **1+2** |
 
-**Order:** AA0 → AA1 ∥ AA2 → AA3 → AA4 → AA5。
+**Order:** AB0 → AB1 ∥ AB2 ∥ AB3 → AB4 → AB5 → AB6。
+
+## Phase AA — Arrive-store → search-add (skip menu-expose) — Done*
+
+**Why (Z5 reload ~10:47):** 砍到店先露菜单；到店即 B；A2 默认 skip。
+
+**AA5 FAIL*:** 「堂食店」假到店 → explore → `-32001` → **Phase AB**。
+
+Locked: AA A2-skip / ResumeSpec→搜框 / 到店即 B 保留；arrive 证据升级见 **AB1**。
 
 ## Phase Z — Wall ≤100s (kill recovery tax) — Done*
 

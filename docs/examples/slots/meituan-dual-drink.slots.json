@@ -1,23 +1,23 @@
 {
   "id": "meituan-dual-drink-slots",
-  "description": "Host SlotSpec for dual-drink cart. Phase AA: wall ≤100s; A→B→C→verify (≤3 android_run). A DONE=store-arrive (请输入商品名 or 商家背景墙/堂食店+外送), NOT 选规格. A2_open_menu DEFAULT SKIP for search-acquire. Arrive store → immediate B type-in-run. After add on header: type-in-run (dont tap_外送_*). B→C default 0×find; D verify_cart.",
+  "description": "Host SlotSpec for dual-drink cart. Phase AB: wall ≤100s; A→B→C→verify (≤3 android_run). A DONE=strong arrive (请输入商品名 or 商家背景墙+(外送|自取)), NOT 选规格/堂食店 alone. A2 DEFAULT SKIP. Arrive → B type-in-run. B→C 0×find; D verify_cart. task↔ui cross before adopt.",
   "slots": [
     {
       "id": "A_enter_store",
       "package": "com.sankuai.meituan",
       "max_steps": 10,
       "hints": ["外卖", "搜索", "柠檬茶"],
-      "goal": "打开美团外卖，搜索品牌/品类并进入目标店（店头「商家背景墙/堂食店/外送」或店内「请输入商品名」即可）。不要为进店去点「外送」露菜单「选规格」——加购靠下一枪店内搜。外卖列表综合排序上的选规格不算。tree_hints 不要放「选规格」。不要支付。",
+      "goal": "打开美团外卖，搜索品牌/品类并进入目标店（须见「请输入商品名」，或「商家背景墙」且「外送/自取」）。列表「堂食店」徽章不算到店。不要为进店点「外送」露菜单「选规格」。tree_hints 不要放「选规格」。不要支付。",
       "done_when": {
         "package": "com.sankuai.meituan",
-        "labels_any": ["请输入商品名", "商家背景墙", "堂食店", "外送"],
+        "labels_any": ["请输入商品名", "商家背景墙", "外送", "自取"],
         "forbid_labels": ["立即支付", "确认支付"]
       },
       "affordances": ["type_query", "tap_other", "navigate_back"],
       "host_notes": {
         "tree_hints": ["外卖", "搜索", "柠檬茶"],
-        "never_hints": ["选规格"],
-        "phase_aa": "A DONE=store-arrive; next gun B immediately; skip A2"
+        "never_hints": ["选规格", "堂食店"],
+        "phase_ab": "A DONE=strong arrive; next gun B; skip A2; no 堂食店 alone"
       }
     },
     {

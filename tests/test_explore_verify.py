@@ -38,7 +38,7 @@ def test_continue_hint_store_header_type_in_run_not_waimai():
     )
     assert "l0_swipe_menu" in hint["dont"]
     assert "tap_外送_before_search" in hint["dont"]
-    assert "Phase AA" in hint["suggestion"]
+    assert "Phase AB" in hint["suggestion"]
     assert hint["do"]["tree_hints"] == ["请输入商品名"]
 
 
@@ -73,7 +73,7 @@ def test_continue_hint_error_on_store_header_suggests_search():
     )
     assert "l0_swipe_menu" in hint["dont"]
     assert "tap_外送_before_search" in hint["dont"]
-    assert "Phase AA" in hint["suggestion"]
+    assert "Phase AB" in hint["suggestion"]
     assert hint["do"]["tree_hints"] == ["请输入商品名"]
 
 
@@ -195,6 +195,30 @@ def test_explore_list_found_after_swipe():
     assert out["swipes"] >= 1
     assert out["ui"]["dirty"] is True
     assert "surface_guess" in out["ui"]
+
+
+def test_explore_list_respects_wall_budget_ab():
+    """Phase AB3: stop swiping when wall_budget_ms already exhausted."""
+    pages = [
+        {
+            "summary": "labels=[生椰拿铁]",
+            "xml": '<node text="生椰拿铁"/>',
+            "hits": [{"text": "生椰拿铁"}],
+        }
+    ] * 6
+    s = _FakeSession(pages=pages)
+    # t0 in the past so first swipe gate sees elapsed >= budget.
+    out = explore_list(
+        s,
+        targets=["标准美式"],
+        forbid=["生椰拿铁"],
+        max_swipes=5,
+        wall_budget_ms=1,
+        t0=0.0,
+    )
+    assert out["status"] == STATUS_ABSENT
+    assert out["swipes"] == 0
+    assert "wall_budget_ms" in str(out.get("reason") or "")
 
 
 def test_explore_list_default_no_back_ime():

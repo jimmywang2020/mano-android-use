@@ -265,9 +265,9 @@ def test_resume_spec_wrong_package_hint():
 
 
 def test_search_box_alone_is_store_arrive_aa():
-    """Phase AA: 请输入商品名 alone is valid store-arrive for search-acquire."""
+    """Phase AA/AB: 请输入商品名 alone is valid store-arrive for search-acquire."""
     alone = evaluate_success(
-        SuccessCheck(labels_any=["请输入商品名", "商家背景墙", "堂食店", "外送"]),
+        SuccessCheck(labels_any=["请输入商品名", "商家背景墙", "外送", "自取"]),
         package="com.sankuai.meituan",
         summary="labels=[请输入商品名, 热门搜索, 冰美式]",
         xml="",
@@ -281,6 +281,18 @@ def test_search_box_alone_is_store_arrive_aa():
         xml="",
     )
     assert with_menu.ok
+
+
+def test_tangshi_badge_alone_not_arrive_ab():
+    """Phase AB: list badge「堂食店」alone ≠ store-arrive (AA5 regression)."""
+    badge = evaluate_success(
+        SuccessCheck(labels_any=["请输入商品名", "商家背景墙", "堂食店", "外送"]),
+        package="com.sankuai.meituan",
+        summary="labels=[综合排序, 30分钟送达, 瑞幸咖啡, 堂食店]",
+        xml="",
+    )
+    assert not badge.ok
+    assert any("weak_store_badge" in r or "arrive_proof" in r for r in badge.reasons)
 
 
 def test_list_chrome_选规格_not_enter_store():
@@ -304,9 +316,9 @@ def test_list_chrome_选规格_not_enter_store():
 
 
 def test_store_header_arrive_ok_and_tab_alone_veto():
-    """Phase AA: 店头组合 OK；裸外送/列表外送 veto."""
+    """Phase AB: 店头 商家背景墙+外送 OK；裸外送 veto."""
     header = evaluate_success(
-        SuccessCheck(labels_any=["请输入商品名", "商家背景墙", "堂食店", "外送"]),
+        SuccessCheck(labels_any=["请输入商品名", "商家背景墙", "外送", "自取"]),
         package="com.sankuai.meituan",
         summary="labels=[商家背景墙, 瑞幸咖啡, 外送, 堂食店]",
         xml="",
@@ -320,7 +332,7 @@ def test_store_header_arrive_ok_and_tab_alone_veto():
         xml="",
     )
     assert not tab_alone.ok
-    assert any("store_tab_alone" in r for r in tab_alone.reasons)
+    assert any("store_tab_alone" in r or "arrive_proof" in r for r in tab_alone.reasons)
 
 
 def test_early_stop_on_success_check(monkeypatch):

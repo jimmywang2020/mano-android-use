@@ -257,6 +257,8 @@ def explore_list(
     max_swipes: int = 5,
     dismiss_ime: bool = False,
     via: str = VIA_ANDROID_RUN,
+    wall_budget_ms: int = 0,
+    t0: float | None = None,
 ) -> dict[str, Any]:
     """Swipe a list/search sheet until a target row is found or budget ends.
 
@@ -265,10 +267,17 @@ def explore_list(
 
     Phase W: default ``dismiss_ime=False`` — BACK often pops Meituan store menus.
     Every return includes ``ui`` (dirty/surface_guess) for Host context roles.
+
+    Phase AB3: optional ``wall_budget_ms`` + ``t0`` (perf_counter) — stop swiping
+    early so MCP Host does not hit -32001 while explore runs inside one step.
     """
+    import time as _time
+
     targets = normalize_needles(targets)
     forbid = normalize_needles(forbid)
     max_swipes = max(0, min(int(max_swipes), 20))
+    budget = max(0, int(wall_budget_ms or 0))
+    start = float(t0) if t0 is not None else _time.perf_counter()
     if not targets:
         return {
             "ok": False,
@@ -363,6 +372,17 @@ def explore_list(
     y2 = int(h * 0.32)
     swipes_done = 0
     for i in range(max_swipes):
+        if budget > 0:
+            elapsed = int((_time.perf_counter() - start) * 1000)
+            if elapsed >= budget:
+                return _finish(
+                    status=STATUS_ABSENT,
+                    hit=None,
+                    node=None,
+                    swipes=swipes_done,
+                    reason=f"wall_budget_ms during explore elapsed_ms={elapsed}",
+                    dirty_flag=dirty or swipes_done > 0,
+                )
         swipe = session.swipe(
             x,
             y1,

@@ -160,6 +160,7 @@ def build_task_patch(
     Phase W: also emits ``context={ui,task,stage}`` (roles contract).
     """
     from .context_contract import build_context_buckets
+    from .task_ui_gate import cross_check_task_ui
 
     prog = or_merge_progress(progress, plan_progress)
     digest = screen_digest if isinstance(screen_digest, dict) else None
@@ -174,6 +175,22 @@ def build_task_patch(
             stage_hints = list(do.get("tree_hints") or [])
         if stage_check is None and isinstance(do.get("success_check"), dict):
             stage_check = dict(do.get("success_check") or {})
+    # Phase AB2: task ↔ ui cross before Host adopts progress.
+    digest_labels = (
+        list(digest.get("labels") or [])
+        if isinstance(digest, dict) and isinstance(digest.get("labels"), list)
+        else []
+    )
+    surface = None
+    if isinstance(digest, dict):
+        surface = digest.get("surface_guess")
+    prog, gate_warnings = cross_check_task_ui(
+        prog,
+        summary=summary
+        or (str(digest.get("summary") or "") if isinstance(digest, dict) else ""),
+        labels=digest_labels,
+        surface_guess=str(surface) if surface else None,
+    )
     patch: dict[str, Any] = {
         "schema": TASK_PATCH_SCHEMA,
         "status": status,
@@ -192,6 +209,13 @@ def build_task_patch(
             summary=summary,
         ),
     }
+    if gate_warnings:
+        patch["warnings"] = list(gate_warnings)
+        patch["needs_confirm"] = list(
+            dict.fromkeys(
+                list(prog.get("needs_confirm") or []) + ["store_arrive"]
+            )
+        )
     if plan_progress is not None:
         patch["plan_progress"] = dict(plan_progress)
     if plan_id:
@@ -391,7 +415,7 @@ def continue_hint_for_run(
                 )
         if store_header_resume:
             suggestion += (
-                " Phase AA: store header — next gun type-in-run: tap「请输入商品名」"
+                " Phase AB: store header — next gun type-in-run: tap「请输入商品名」"
                 " then search SKU; do NOT tap_外送_before_search / l0_swipe_menu / A2 露菜单."
             )
             if not hints or hints == ["外送", "选规格"]:
@@ -1228,12 +1252,19 @@ def android_run(
             if need_explore:
                 explore_embedded = True  # noqa: PLW2901 — flag for this run
                 t_ex0 = time.perf_counter()
+                # Phase AB3: leave headroom so Host MCP soft timeout is not eaten by swipes.
+                explore_budget = 0
+                if wall_budget_ms > 0:
+                    elapsed0 = int((t_ex0 - t_run0) * 1000)
+                    explore_budget = max(0, wall_budget_ms - elapsed0 - 8_000)
                 explored = explore_list(
                     session,
                     targets=targets,
                     max_swipes=5,
                     dismiss_ime=False,
                     via=VIA_ANDROID_RUN,
+                    wall_budget_ms=explore_budget,
+                    t0=t_ex0 if explore_budget > 0 else None,
                 )
                 explore_ms = max(0, int((time.perf_counter() - t_ex0) * 1000))
                 entry["explore_list"] = {
