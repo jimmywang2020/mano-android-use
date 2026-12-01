@@ -56,15 +56,15 @@ verify_cart(sku_keys=标准美式,全冰经典拿铁, forbid=生椰拿铁, min_c
 
 **Phase W：** 进店后找 SKU **优先店内搜 `android_run`**（见 U5 `140653` 路径）；`explore_list` 仅用于断言 ABSENT（默认不 BACK）。若返回 `ui.dirty` / `surface_guess=list|home`（综合排序/起送），先回店内再探——勿当店内无货。进店 hints 里的品牌名（瑞幸）**不会**触发 embed explore。续跑务必带 `progress_json`（`task` 桶）。
 
-**Phase AD 最短墙钟（冲 ≤100s，≤5 枪含开搜 + verify）：**
+**Phase AF Y-thin（API 强制；闸保留；冲 ≲220s 再 ≤100s，≤5 枪）：**
 
 1. **A** 搜品牌/品类 **强到店**（hints `外卖,搜索,<品牌>` — **禁止**「选规格」/「堂食店」；便利店/超市 ≠ 目标店）→ 须「请输入商品名」或「商家背景墙」+「外送/自取」。**不要** A2。  
 2. **A1** 店头点顶栏「搜索」直到「请输入商品名」— hints **只有** `搜索`（已见搜框则 skip）。  
 3. **B** type-in-run 第一杯 → `已添加1件`  
-4. **C** **关弹层（若开）→ 列表已有第2杯则点选规格加购**；仅 ABSENT 才一枪改搜 → `已添加2件`；B→C **0×find**；禁 L0；同 done_when ≤2 枪  
+4. **C** `pick_affordance`：**关弹层 → list_tap**；仅 `sku2_absent` 才 `type_replace` → `已添加2件`；B→C **0×find**；禁 L0；同 done_when ≤2 枪  
 5. **D** 一次 `verify_cart` → 停支付前  
 
-mau：list+选规格无店内证明 → veto；弹层开时 list/search 假 GOAL → veto（AD3）；便利店/超市 arrive → veto（AD4）；店头无搜框跳过 SKU embed；ResumeSpec `dont: type_query_while_sheet`。收到 task_patch **立刻**下一枪。
+每枪：读 `context.ui` → `host_slots.pick_affordance` → `build_stage_from_ui`；mismatch/`GOAL` 后 **结构 echo `resume.do`**。mau：`P-c:type_while_list_ready` 软拒默认改搜；弹层开时不变屏 **不 BACK**；`dont: L0_main_loop`。Host gap ≪60s。
 
 ## Stages（双杯）
 

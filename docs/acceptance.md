@@ -390,7 +390,7 @@ See [`docs/plan-next.md`](plan-next.md) Phase AD. 对标 AC5 最佳~342s / Y≲2
 
 **AD6 KPI（必记）：** 墙钟；mau Σ；枪数；Host gap（GOAL→下一枪）；C 是否关层+列表点选；是否改搜；`spec_sheet_open` / `wrong_store` 是否开火；verify。
 
-## Phase AE — Stage↔ui preflight（硬闭环）
+## Phase AE — Stage↔ui preflight（硬闭环）— Done*
 
 See [`docs/plan-next.md`](plan-next.md) Phase AE. 对标 Y≲3.5min；修 AD Q1–Q4 失步。
 
@@ -401,14 +401,40 @@ See [`docs/plan-next.md`](plan-next.md) Phase AE. 对标 Y≲3.5min；修 AD Q1�
 - [x] **AE4** P-enter + wrong_store + absent ResumeSpec 句
 - [x] **AE5** tips/rule/playbook + `MCP_REV=phase-ae-preflight`
 - [x] **AE6** acceptance KPI 表
-- [ ] **AE7** Live（另窗）
+- [x] **AE7** Live（另窗）— PASS* → Phase AF
 
 | Check | Date | Result | Notes |
 |-------|------|--------|-------|
 | AE0–AE6 | 2026-12-01 | PASS | preflight 矩阵；mismatch→repair `resume.do`；force_stage bypass；unit |
-| AE7 live | — | — | 墙≲3.5min；错 stage 空转=0；force_stage 罕用；verify 双杯 |
+| AE7 live | 2026-12-01 | PASS* | 瑞幸双杯 verify OK；闸有效（多次 `CONTEXT_MISMATCH`→repair）。墙钟 A→末枪约 **6–7min**（期刊 `173555`→`174221`）；`android_run`~**11**；含 C 改搜、STUCK→L0/dump、Host gap。**未回 Y~219s / ≤5 枪** → **Phase AF** |
 
-**AE7 KPI：** 墙/mau Σ/枪数；`stage_preflight` hit 次数与 code；mismatch→跟 do 次数；同 code 重发次数；force_stage；verify。
+**AE7 KPI（实测）：** 完成✓；preflight 开火✓；墙/枪远超 Y；机制税 = 剧本压 UI + 改搜 + post-L0 + gap。
+
+## Phase AF — API 强制 Y-thin（闸保留）
+
+See [`docs/plan-next.md`](plan-next.md) Phase AF. **正确性闸保留；默认路径必须复现 Y 瘦枪结构**（≤5 枪、C list-first、B→C 0 find、禁 STUCK→L0、Host gap≪60s）。
+
+- [x] **AF0** Contract（plan-next + 本表）
+- [x] **AF1** tips/rule/playbook + `MCP_REV=phase-af-y-thin`
+- [x] **AF2** `pick_affordance` / `build_stage_from_ui` + slots candidates + unit
+- [x] **AF3** `P-c:type_while_list_ready` + B→C list_tap ResumeSpec + sheet 禁 BACK + wrong_store FP
+- [x] **AF4** STUCK/`dont: L0_main_loop` 强化（dump 连环仍靠 Host 纪律 + R 闸；post_stop 见 KPI）
+- [x] **AF5** acceptance KPI 表
+- [ ] **AF6** Live×3（另窗）
+
+| Check | Date | Result | Notes |
+|-------|------|--------|-------|
+| AF0 docs | 2026-12-02 | PASS | API 强制 Y-thin 合同；AE7→AF |
+| AF1 tips/rule/playbook | 2026-12-02 | PASS | echo do；合流；MCP_REV=phase-af-y-thin |
+| AF2 pick_affordance | 2026-12-02 | PASS | host_slots + dual-drink candidates；unit |
+| AF3 mau wire | 2026-12-02 | PASS | P-c；sheet wait-not-BACK；wrong_store FP；list_tap do |
+| AF4 STUCK/L0 | 2026-12-02 | PASS* | dont L0 强化；连环 dump 靠 R 闸+Host；live 验 AF6 |
+| AF5 KPI | 2026-12-02 | PASS | 见下表 |
+| AF6 live×3 | — | — | 墙≲220s≥2/3；≤5 枪；C list-first；L0=0；gap≪60s；verify |
+
+**AF 墙三分 KPI（记法）：** `wall = mau_run_Σ + post_stop_Σ + host_gap_Σ`（AE7 口径）。幸福路径：mau_run 主导；post_stop≈0；host_gap≪60s。
+
+**AF6 KPI（必记）：** 墙；mau Σ；枪数（≤5）；host_gap；post_stop；C 是否改搜（目标 0 若 SKU2 可见）；SKU2 是否可见；preflight bypass；L0 主环；verify；vs Y219。
 
 
 ## Phase 6 — B-path `android_run(goal)` (no LangGraph)

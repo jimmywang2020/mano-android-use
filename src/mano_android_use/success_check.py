@@ -66,11 +66,17 @@ def is_spec_sheet_open(blob: str) -> bool:
 
 
 def wrong_store_chrome(blob: str) -> bool:
-    """便利店/超市 chrome without strong cafe/in-store arrive proof."""
+    """便利店/超市 chrome without strong cafe/in-store arrive proof.
+
+    Phase AF: home tiles / ads mentioning 超市 must not veto when in-store
+    chrome（选规格/点菜/加入购物车）is already visible.
+    """
     b = blob or ""
     if not any(m in b for m in _WRONG_STORE_CHROME):
         return False
     if arrive_proof_ok(b):
+        return False
+    if any(m in b for m in ("选规格", "点菜", "加入购物车", "份量", "杯型")):
         return False
     return True
 

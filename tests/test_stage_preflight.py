@@ -15,6 +15,7 @@ from mano_android_use.stage_preflight import (
     CODE_SEARCHBOX_VS_OPEN_SEARCH,
     CODE_SHEET_VS_OPEN_SPEC,
     CODE_SHEET_VS_TYPE,
+    CODE_TYPE_WHILE_LIST,
     CODE_WRONG_STORE,
     INTENT_CONFIRM_ADD,
     INTENT_ENTER_STORE,
@@ -99,6 +100,28 @@ def test_p_enter_wrong_store():
     assert v.intent == INTENT_ENTER_STORE
     assert not v.ok
     assert v.code == CODE_WRONG_STORE
+
+
+def test_wrong_store_fp_skips_when_instore_chrome():
+    """Phase AF: tile text 超市 + in-store 选规格 must not fire wrong_store."""
+    from mano_android_use.success_check import wrong_store_chrome
+
+    assert not wrong_store_chrome("超市优惠 选规格 加入购物车 已添加1件")
+
+
+def test_p_c_type_while_list_ready():
+    v = preflight_stage(
+        goal="仅当第2杯 ABSENT 才改搜「生椰拿铁」并点选规格加入购物车，直到已添加2件。",
+        tree_hints=["生椰拿铁", "选规格"],
+        success_check={"labels_any": ["已添加2件"]},
+        summary="labels=[生椰拿铁, 选规格, 已添加1件, 去结算]",
+        labels=["生椰拿铁", "选规格", "已添加1件", "去结算"],
+        progress={"world": {"cart_count": 1}},
+    )
+    assert v.intent == INTENT_TYPE_SEARCH
+    assert not v.ok
+    assert v.code == CODE_TYPE_WHILE_LIST
+    assert "不要改搜" in v.repair_goal
 
 
 def test_p_enter_shop_list_tap_card():

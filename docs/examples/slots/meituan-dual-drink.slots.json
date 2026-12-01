@@ -1,6 +1,6 @@
 {
   "id": "meituan-dual-drink-slots",
-  "description": "Host SlotSpec dual-drink. Phase AD: wall ≤100s; A→A1→B→C→verify (≤5 android_run). C=dismiss sheet then list-tap 2nd SKU (type-replace only if ABSENT). A DONE=strong arrive. A1=顶栏搜索. B→C 0×find; L0=0; immediate next run after task_patch.",
+  "description": "Host SlotSpec dual-drink. Phase AF Y-thin: wall ≲220s then ≤100s; A→A1→B→C→verify (≤5 android_run). pick_affordance: C=dismiss/list_tap first; type_replace only if sku2_absent. A DONE=strong arrive. A1=顶栏搜索. B→C 0×find; L0=0; echo resume.do; immediate next run.",
   "slots": [
     {
       "id": "A_enter_store",
@@ -106,17 +106,39 @@
         "banned_act_classes": ["open_spec", "confirm_add"],
         "banned_hint_labels": ["马上抢", "选规格", "加入购物车"]
       },
-      "affordances": ["open_spec", "confirm_add", "type_query"],
+      "affordances": ["dismiss_sheet", "list_tap", "confirm_add", "type_replace"],
+      "candidates": [
+        {
+          "id": "dismiss_sheet",
+          "goal": "规格弹层仍开：关掉弹层（勿点去结算），露出店内列表。不要改搜、不要支付。",
+          "hints": ["关闭", "选规格"]
+        },
+        {
+          "id": "list_tap",
+          "goal": "同一店内列表已见第2杯品名：直接点其「选规格」→「加入购物车」。不要改搜。成功须「已添加2件」。不要支付。",
+          "hints": ["奶茶", "选规格", "加入购物车"]
+        },
+        {
+          "id": "confirm_add",
+          "goal": "规格弹层已开：只点「加入购物车/选好了」，直到「已添加2件」。不要改搜。",
+          "hints": ["加入购物车", "选好了"]
+        },
+        {
+          "id": "type_replace",
+          "goal": "仅当第2杯 ABSENT：一枪改搜「奶茶」→「选规格」→「加入购物车」。成功须「已添加2件」。不要支付。",
+          "hints": ["奶茶", "请输入商品名", "选规格", "加入购物车"]
+        }
+      ],
       "host_notes": {
         "context_expect_any": null,
-        "before_run": "sheet/list-first: dismiss → SKU2,选规格,加入购物车; ban prior SKU in hints; type-replace only if ABSENT; 0×find default",
+        "before_run": "pick_affordance(C, ui): dismiss→list_tap; type_replace only if sku2_absent; B→C 0×find when digest has SKU2/sheet",
         "dont": [
           "type_query_while_sheet",
           "reopen_search_enter",
           "tap_外送_after_add",
           "L0_main_loop"
         ],
-        "phase_ad": "wall ≤100s; ≤5 android_run incl A1; C≠默认改搜"
+        "phase_af": "Y-thin; ≤5 android_run; C≠默认改搜"
       }
     },
     {

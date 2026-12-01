@@ -36,9 +36,102 @@
 | **AB Strong arrive + task↔ui** | **Done*** — AB0–AB5 PASS；AB6 live PASS* 墙钟~523s（完成；店头 SKU explore 税） |
 | **AC Open-search handoff** | **Done*** — AC0–AC4 PASS；AC5×5 FAIL* 墙钟（最佳~342s；中位~9min）→ **Phase AD** |
 | **AD Sheet-aware 2nd SKU + gap/stage cap** | **Done*** — AD0–AD5；AD6 live 可与 AE 并行另窗（AD 合同保留） |
-| **AE Stage↔ui preflight（硬闭环）** | **Active** — AE0–AE6 已落地；**AE7 live 待另窗** |
+| **AE Stage↔ui preflight（硬闭环）** | **Done*** — AE0–AE6 PASS；AE7 live PASS*（完成+闸有效；墙~6–7min / ~11 枪，未回 Y）→ **Phase AF** |
+| **AF API 强制 Y-thin（闸保留）** | **Active** — AF0 合同；默认路径必须复现 Y 瘦枪结构 |
 
-## Phase AE — Stage↔ui preflight (hard Context closed loop)
+## Phase AF — API / 标准交换强制 Y-thin（闸保留）
+
+**Why (AE7)：** AE 闸关住了错 stage，但 **Wire 标准化 ≠ Host 闭环**。AE7 完成 OK、墙~**6–7min** / ~**11×**`android_run`（对标 Y5~219s / ~4 枪）。主税 = Host 不 echo `resume.do`、可见 SKU2 仍改搜、STUCK→L0/dump、gap≫60s。需要的不是再加业务 FSM，而是 **用 API/合同把默认路径压回 Y**。
+
+**North star 不变。** 不回撤 W…AE。不做美团 FSM / 第五 Agent / 加长单槽。
+
+**一句话：** 正确性闸（AB/AC/AD/AE）继续托底；**默认路径 = Y 瘦路径**，靠 `pick_affordance` + MCP/ResumeSpec **强制**，tips 只辅。
+
+### Success metrics（三目标）
+
+| # | 目标 | 衡量 | 基线 | 本 Phase 期望 | 评估 |
+|---|------|------|------|---------------|------|
+| 1 | 完成 | 双杯 verify + 停支付；mismatch 后跟 `resume.do` | AE7 PASS* | 不降 | 持平 |
+| 2 | 墙钟 | A→verify | Y~219；AE7~410+ | **≲220s≥2/3 live**；**≤5 枪**；C 在 SKU2 可见时 **0×type_replace**；STUCK 后 **L0 主环=0**；真 Host gap Σ **≪60s**（目标 20–45s） | **主升** |
+| 3 | 泛化 | chrome / affordance id | AE 针 | pick 表通用；**零新 SKU 进 mau**；闸集不扩（仅 FP + 一条 C 软闸） | 升 |
+
+### Locked design
+
+#### Y 瘦路径（默认枪结构，冻结）
+
+| # | 槽 | affordance | 成功 |
+|---|-----|------------|------|
+| 1 | A | `enter_store` | 强 arrive |
+| 2 | A1 | `open_search`（可 skip） | 请输入商品名 |
+| 3 | B | `acquire_sku1`（type+spec+add；STUCK 才拆） | 已添加1件 |
+| 4 | C | `list_tap_sku2` / 先 `dismiss_sheet`；**禁止默认 `type_replace`** | 已添加2件 |
+| 5 | D | `verify_cart`（工具；理想不计第 6 次 android_run） | VERIFIED |
+
+`type_replace`：**仅** ui 断言 SKU2 **ABSENT**（find/explore ≤1）。
+
+#### API / 标准交换（强制瘦路径）
+
+| 方向 | 合同 | AF 强制点 |
+|------|------|-----------|
+| Host→mau | MCP `android_run` | 下一枪优先 **结构 echo `resume.do`**；或 `pick_affordance`→`build_stage` 产出的窄 goal/hints（禁槽位默认改搜话术直出） |
+| mau→Host | `task_patch.v1` | 每枪 `context{ui,task,stage}` + `resume.do`；B GOAL 且 ui 见 SKU2 → do=**list_tap**；C 违例 type_replace∧SKU2 可见 → **软闸**（preflight `P-c` 或等价） |
+| 三桶合流 | `pick_affordance(task, ui)→stage` | `host_slots` 纯函数；**B→C 默认 0×find**（digest 够用） |
+| STUCK | ResumeSpec `dont` | 硬写 `L0_main_loop`；连续 `ui_refresh_error` 早停，禁 force_l0 连环 |
+| gap | 纪律+KPI | GOAL/MISMATCH 后 **立即**下一 MCP；验收记 host_gap |
+
+C 决策表（pick 唯一出口）：sheet+未加本杯→`confirm_add`；sheet+残层→`dismiss_sheet`；无 sheet+SKU2 可见→`list_tap`；ABSENT→`type_replace`；不确定→find≤1 且不发 run。
+
+#### 正确性闸（保留）
+
+AB 强到店 / AC A1+header / AD sheet 假 GOAL / AE preflight+`force_stage` —— **全部保留**；收紧 wrong_store 首页瓷片 FP；sheet+confirm 时 recover **禁 BACK 拆层**。
+
+#### 非目标
+
+取消 AE/AD 换墙钟；美团 FSM；SKU 硬编码进 mau；加长单槽；第五 Agent。
+
+### Sub-phases
+
+| ID | Scope | Exit | ① | ② | ③ |
+|----|--------|------|---|---|---|
+| **AF0** | 本节 + acceptance AE7/AF 骨架；AE→Done* | Docs **Done** | — | — | — |
+| **AF1** | tips/rule/playbook：echo do + Y 枪表 + 合流 4 步；`MCP_REV=phase-af-y-thin` | Docs **Done** | → | ↑ | ↑ |
+| **AF2** | slots `candidates` + `pick_affordance`/`build_stage_from_ui` + unit | Code **Done** | ↑ | ↑↑ | ↑ |
+| **AF3** | mau：`P-c`；B→C list_tap do；sheet 禁 BACK；wrong_store FP | Code **Done** | ↑ | ↑↑ | ↑ |
+| **AF4** | STUCK/`dont: L0_main_loop`；post_stop KPI | Code **Done*** | → | ↑ | → |
+| **AF5** | acceptance KPI：墙三分、枪结构、改搜/L0/gap | Docs **Done** | — | — | — |
+| **AF6** | Live×3（另窗）≲220s≥2/3 | acceptance | 验① | 验② | 验③ |
+
+**Order:** AF0–AF5 **Done** → **停** →（另窗 AF6）。
+
+### 文件落点（预期）
+
+| 路径 | 变更 |
+|------|------|
+| `docs/plan-next.md` / `acceptance.md` / playbook / tips / rule | AF 合同 |
+| `docs/examples/slots/meituan-dual-drink.slots.json` + plan/recipe | candidates / list-first 默认 |
+| `src/mano_android_use/host_slots.py` + tests | pick/build API |
+| `stage_preflight.py` / `run_loop.py` | P-c 软闸；sheet 禁 BACK；FP |
+| `examples/mcp.cursor.json` | `MCP_REV=phase-af-y-thin` |
+
+### Risks
+
+| 风险 | 缓解 |
+|------|------|
+| 新针变暗 FSM | 只加一条 chrome 针；intent=`other` 仍放行 |
+| Host 仍忽略 do | AF6 机制 FAIL*；rule 硬句 |
+| gap 仍大 | KPI 曝光；不把思考写进 mau |
+| 禁 BACK 卡死 | K 次后 STUCK + confirm_add repair |
+
+### AE7 反事实 → AF 杠杆
+
+| AE7 税 | AF 手段 |
+|--------|---------|
+| ~11 枪 / 改搜 C | pick + list-first 默认 + P-c |
+| STUCK 后 L0/OpenATX | `dont: L0_main_loop` + dump 早停 |
+| Host gap ≫60s | echo do + 即时续跑 KPI |
+| wrong_store / 小象 FP | 收紧 P-enter 条件 |
+
+## Phase AE — Stage↔ui preflight (hard Context closed loop) — Done*
 
 **Why (AD live 复盘 Q1–Q4)：** 1–4 同源——**Host 用过期/臆造 stage 覆盖 live ui**。W 已建三桶 + tips「切槽看图」；AD 已 **否决假 GOAL**（弹层下 list/search）与 ResumeSpec dont；仍缺 **开跑闸门**：错误 stage 会被跑到 STUCK/BUDGET。墙钟相对 Y5~219s 变差的主因之一是失步空转 + Host gap，不是 Grounder 变慢。
 
@@ -142,9 +235,9 @@ else:
 | **AE4** | P-enter + wrong_store + absent ResumeSpec | Code **Done** | ↑ | ↑ | ↑ |
 | **AE5** | tips / rule / playbook；`MCP_REV=phase-ae-preflight` | Docs **Done** | → | ↑ | ↑ |
 | **AE6** | acceptance KPI 表 | Docs **Done** | — | — | — |
-| **AE7** | Live（另窗） | acceptance | 验① | 验② | 验③ |
+| **AE7** | Live（另窗） | acceptance **Done*** | 验①✓ | 验②✗（墙未回 Y） | 验③✓ |
 
-**Order:** AE0–AE6 **Done** → **停** →（另窗 AE7）。
+**Order:** AE0–AE7 **Done*** → **Phase AF**（闸保留；瘦路径用 API 强制）。
 
 ### 文件落点（预期）
 

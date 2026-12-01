@@ -1,8 +1,12 @@
-"""Host-side SlotSpec thin lib (Phase M3).
+"""Host-side SlotSpec thin lib (Phase M3 + AF pick_affordance).
 
 Orchestration stays on the Host: pick the next unfinished slot, build
 ``android_run`` args, and on DONE merge ``completed_slots`` / ``world`` /
 ``policy`` (hints replacement is implicit — each slot carries its own hints).
+
+Phase AF: ``pick_affordance`` / ``build_stage_from_ui`` force Y-thin default
+(list-first C; type_replace only when SKU2 ABSENT) via chrome predicates —
+no Meituan FSM / SKU literals inside mau core.
 
 App-agnostic: Meituan vs DiDi differ only by SlotSpec / plan data — no
 ``if package == meituan`` branches here. mau Guard still enforces ``policy``.
@@ -13,11 +17,23 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Sequence
 
 from .progress import normalize_progress, or_merge_progress
+from .success_check import is_spec_sheet_open
 
 DEFAULT_BANNED_HINTS_ON_ACQUIRE_DONE = ("已添加", "去结算", "马上抢", "支付", "提交订单")
+
+# Phase AF affordance ids (chrome-level; Host supplies SKU needles).
+AFF_ENTER_STORE = "enter_store"
+AFF_OPEN_SEARCH = "open_search"
+AFF_ACQUIRE_SKU = "acquire_sku"
+AFF_DISMISS_SHEET = "dismiss_sheet"
+AFF_CONFIRM_ADD = "confirm_add"
+AFF_LIST_TAP = "list_tap"
+AFF_TYPE_REPLACE = "type_replace"
+AFF_NEED_FIND = "need_find"
+AFF_VERIFY_CART = "verify_cart"
 
 
 @dataclass
@@ -31,6 +47,7 @@ class SlotSpec:
     hints: list[str] = field(default_factory=list)
     forbid_when_done: dict[str, Any] = field(default_factory=dict)
     affordances: list[str] = field(default_factory=list)
+    candidates: list[dict[str, Any]] = field(default_factory=list)
     package: str | None = None
     max_steps: int = 10
     cold_start: bool = False
@@ -51,6 +68,8 @@ class SlotSpec:
             out["forbid_when_done"] = dict(self.forbid_when_done)
         if self.affordances:
             out["affordances"] = list(self.affordances)
+        if self.candidates:
+            out["candidates"] = [dict(c) for c in self.candidates]
         if self.package:
             out["package"] = self.package
         if self.cold_start:
@@ -78,6 +97,9 @@ class SlotSpec:
         afford = raw.get("affordances") or []
         if isinstance(afford, str):
             afford = [p.strip() for p in afford.split(",") if p.strip()]
+        cands = raw.get("candidates") or []
+        if not isinstance(cands, list):
+            cands = []
         pkg = raw.get("package")
         return cls(
             id=sid,
@@ -87,6 +109,7 @@ class SlotSpec:
             hints=[str(x).strip() for x in hints if str(x).strip()],
             forbid_when_done=dict(forbid),
             affordances=[str(x).strip() for x in afford if str(x).strip()],
+            candidates=[dict(x) for x in cands if isinstance(x, dict)],
             package=str(pkg).strip() if pkg else None,
             max_steps=max(1, int(raw.get("max_steps") or 10)),
             cold_start=bool(raw.get("cold_start")),
@@ -262,6 +285,277 @@ def build_android_run_args(
         omit_package=not use_package,
         slot_id=slot.id,
     )
+
+
+def _ui_blob(ui: dict[str, Any] | str | None) -> str:
+    if ui is None:
+        return ""
+    if isinstance(ui, str):
+        return ui
+    for key in ("blob", "screen_digest", "digest", "summary"):
+        val = ui.get(key)
+        if isinstance(val, str) and val.strip():
+            return val
+    labels = ui.get("labels") or ui.get("label_index") or []
+    if isinstance(labels, list):
+        parts: list[str] = []
+        for item in labels:
+            if isinstance(item, str):
+                parts.append(item)
+            elif isinstance(item, dict):
+                t = item.get("text") or item.get("label") or ""
+                if t:
+                    parts.append(str(t))
+        if parts:
+            return "\n".join(parts)
+    return ""
+
+
+def normalize_ui_snapshot(ui: dict[str, Any] | str | None) -> dict[str, Any]:
+    """Chrome predicates for ``pick_affordance`` (Host or mau digest)."""
+    blob = _ui_blob(ui)
+    sheet = False
+    searchbox = False
+    sku2_visible: bool | None = None
+    sku2_absent = False
+    if isinstance(ui, dict):
+        if "sheet_open" in ui:
+            sheet = bool(ui.get("sheet_open"))
+        else:
+            sheet = is_spec_sheet_open(blob)
+        if "searchbox_open" in ui:
+            searchbox = bool(ui.get("searchbox_open"))
+        else:
+            searchbox = "请输入商品名" in blob
+        if "sku2_visible" in ui:
+            raw = ui.get("sku2_visible")
+            if raw is None:
+                sku2_visible = None
+            else:
+                sku2_visible = bool(raw)
+        if ui.get("sku2_absent") is True:
+            sku2_absent = True
+            sku2_visible = False
+    else:
+        sheet = is_spec_sheet_open(blob)
+        searchbox = "请输入商品名" in blob
+    return {
+        "blob": blob,
+        "sheet_open": sheet,
+        "searchbox_open": searchbox,
+        "sku2_visible": sku2_visible,
+        "sku2_absent": sku2_absent,
+    }
+
+
+def _needles_visible(blob: str, needles: Sequence[str]) -> bool:
+    b = blob or ""
+    for n in needles:
+        lab = str(n).strip()
+        if lab and lab in b:
+            return True
+    return False
+
+
+def _slot_kind(slot: SlotSpec) -> str:
+    sid = (slot.id or "").lower()
+    goal = slot.goal or ""
+    if sid.startswith("a1") or "open_search" in sid or (
+        "顶栏" in goal and "搜索" in goal
+    ):
+        return "a1"
+    if sid.startswith("a") and ("enter" in sid or "打开" in goal[:12]):
+        return "a"
+    if sid.startswith("c") or "第2" in goal or "第二" in goal:
+        return "c"
+    if sid.startswith("d") or "verify" in sid:
+        return "d"
+    if sid.startswith("b"):
+        return "b"
+    return "other"
+
+
+def _candidate_by_id(slot: SlotSpec, aff: str) -> dict[str, Any] | None:
+    for c in slot.candidates:
+        cid = str(c.get("id") or c.get("affordance") or "").strip()
+        if cid == aff:
+            return c
+    return None
+
+
+def pick_affordance(
+    slot: SlotSpec,
+    ui: dict[str, Any] | str | None = None,
+    *,
+    sku2_needles: Sequence[str] | None = None,
+) -> str:
+    """Pick the single default affordance for this gun (Phase AF Y-thin).
+
+    C decision table (chrome only; needles from Host):
+    sheet → dismiss_sheet (or confirm_add if candidate says so);
+    SKU2 visible → list_tap;
+    SKU2 absent → type_replace;
+    unknown → need_find (Host must find, not fire android_run).
+    """
+    snap = normalize_ui_snapshot(ui)
+    kind = _slot_kind(slot)
+    needles = [str(x).strip() for x in (sku2_needles or []) if str(x).strip()]
+    if not needles and kind == "c":
+        # Prefer non-chrome hints as SKU2 needles (Host slot data).
+        chrome = {"选规格", "加入购物车", "选好了", "搜索", "请输入商品名"}
+        needles = [h for h in slot.hints if h and h not in chrome]
+
+    if kind == "a1":
+        if snap["searchbox_open"]:
+            return AFF_OPEN_SEARCH  # skip/early GOAL path
+        return AFF_OPEN_SEARCH
+    if kind == "a":
+        return AFF_ENTER_STORE
+    if kind == "d":
+        return AFF_VERIFY_CART
+    if kind == "b":
+        if snap["sheet_open"] and _candidate_by_id(slot, AFF_CONFIRM_ADD):
+            return AFF_CONFIRM_ADD
+        return AFF_ACQUIRE_SKU
+
+    if kind == "c":
+        if snap["sheet_open"]:
+            # Residual sheet after B: dismiss first (list-first); confirm_add only if no dismiss cand.
+            if _candidate_by_id(slot, AFF_DISMISS_SHEET) or not _candidate_by_id(
+                slot, AFF_CONFIRM_ADD
+            ):
+                return AFF_DISMISS_SHEET
+            return AFF_CONFIRM_ADD
+        visible = snap["sku2_visible"]
+        # Auto-detect only positive hits — miss ≠ ABSENT (avoid AE7 false type_replace).
+        if visible is None and needles and snap["blob"] and _needles_visible(
+            snap["blob"], needles
+        ):
+            visible = True
+        if snap["sku2_absent"] or visible is False:
+            return AFF_TYPE_REPLACE
+        if visible is True:
+            return AFF_LIST_TAP
+        return AFF_NEED_FIND
+
+    if slot.affordances:
+        return str(slot.affordances[0])
+    return AFF_ACQUIRE_SKU
+
+
+def _stage_overrides_for_affordance(
+    slot: SlotSpec,
+    aff: str,
+    *,
+    sku2_needles: Sequence[str] | None = None,
+) -> tuple[str, list[str], dict[str, Any]]:
+    """goal, hints, success_check overrides from candidates or Y-thin templates."""
+    cand = _candidate_by_id(slot, aff)
+    if cand:
+        goal = str(cand.get("goal") or slot.goal)
+        hints = cand.get("hints") or cand.get("tree_hints") or slot.hints
+        if isinstance(hints, str):
+            hints = [p.strip() for p in hints.split(",") if p.strip()]
+        success = cand.get("done_when") or cand.get("success_check") or slot.done_when
+        if not isinstance(success, dict):
+            success = dict(slot.done_when or {})
+        return goal, [str(x).strip() for x in hints if str(x).strip()], dict(success)
+
+    needles = [str(x).strip() for x in (sku2_needles or []) if str(x).strip()]
+    if not needles:
+        chrome = {"选规格", "加入购物车", "选好了", "搜索", "请输入商品名"}
+        needles = [h for h in slot.hints if h and h not in chrome]
+    sku = needles[0] if needles else "目标商品"
+
+    if aff == AFF_DISMISS_SHEET:
+        return (
+            "规格弹层仍开：关掉弹层（勿点去结算/支付），露出店内列表后停。不要改搜。",
+            ["关闭", "选规格"],
+            dict(slot.done_when or {}),
+        )
+    if aff == AFF_LIST_TAP:
+        return (
+            f"同一店内列表已见「{sku}」：直接点其「选规格」→「加入购物车」。"
+            f"不要改搜、不要回搜重进。成功须见「已添加2件」。不要支付。",
+            [sku, "选规格", "加入购物车"],
+            dict(slot.done_when or {}),
+        )
+    if aff == AFF_TYPE_REPLACE:
+        return (
+            f"店内确认「{sku}」ABSENT 后一枪改搜该品 →「选规格」→「加入购物车」。"
+            f"成功须「已添加2件」。不要支付。",
+            [sku, "请输入商品名", "选规格", "加入购物车"],
+            dict(slot.done_when or {}),
+        )
+    if aff == AFF_CONFIRM_ADD:
+        return (
+            "规格弹层已开：只点「加入购物车/选好了」，直到「已添加N件」。不要改搜。",
+            ["加入购物车", "选好了"],
+            dict(slot.done_when or {}),
+        )
+    if aff == AFF_NEED_FIND:
+        return (
+            slot.goal,
+            list(slot.hints),
+            dict(slot.done_when or {}),
+        )
+    return slot.goal, list(slot.hints), dict(slot.done_when or {})
+
+
+def build_stage_from_ui(
+    slot: SlotSpec,
+    ui: dict[str, Any] | str | None = None,
+    progress: dict[str, Any] | None = None,
+    *,
+    sku2_needles: Sequence[str] | None = None,
+    affordance: str | None = None,
+    force_package: bool = False,
+) -> AndroidRunArgs:
+    """Y-thin stage builder: ``pick_affordance`` then narrow goal/hints (replace).
+
+    If affordance is ``need_find``, Host should call ``find`` and **not** fire
+    ``android_run`` until SKU2 visibility is known (args still returned for peek).
+    """
+    aff = affordance or pick_affordance(slot, ui, sku2_needles=sku2_needles)
+    goal, hints, success = _stage_overrides_for_affordance(
+        slot, aff, sku2_needles=sku2_needles
+    )
+    base = build_android_run_args(slot, progress, force_package=force_package)
+    base.goal = goal
+    base.tree_hints = list(hints)
+    base.success_check = dict(success)
+    return base
+
+
+def host_step_from_ui(
+    graph: SlotGraph | list[SlotSpec],
+    progress: dict[str, Any] | None = None,
+    ui: dict[str, Any] | str | None = None,
+    *,
+    sku2_needles: Sequence[str] | None = None,
+) -> dict[str, Any]:
+    """Convenience: next slot + pick_affordance + build_stage_from_ui."""
+    slot = next_slot(graph, progress)
+    if slot is None:
+        return {
+            "done": True,
+            "slot": None,
+            "args": None,
+            "affordance": None,
+            "progress": normalize_progress(progress),
+        }
+    aff = pick_affordance(slot, ui, sku2_needles=sku2_needles)
+    args = build_stage_from_ui(
+        slot, ui, progress, sku2_needles=sku2_needles, affordance=aff
+    )
+    return {
+        "done": False,
+        "slot": slot.to_dict(),
+        "args": args.to_dict(),
+        "affordance": aff,
+        "fire_android_run": aff != AFF_NEED_FIND,
+        "progress": normalize_progress(progress),
+    }
 
 
 def slots_from_plan_stages(

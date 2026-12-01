@@ -377,10 +377,18 @@ def continue_hint_for_run(
         )
         if post_add_sheet:
             suggestion += (
-                " Phase AD: spec sheet still open after add — next gun dismiss "
+                " Phase AD/AF: spec sheet still open after add — next gun dismiss "
                 "sheet (not 去结算), then if 2nd SKU row is already on the list "
                 "tap its「选规格」→「加入购物车」; do NOT type_query_while_sheet / "
                 "reopen_search / L0 main loop. type-replace only if find shows ABSENT."
+            )
+            if not hints or hints == ["外送", "选规格"] or hints == ["请输入商品名"]:
+                hints = ["选规格", "加入购物车"]
+        elif cart_count_ge1 and "选规格" in summary_blob and not sheet_open:
+            suggestion += (
+                " Phase AF Y-thin: after add, list already shows「选规格」— next gun "
+                "list_tap 2nd SKU「选规格」→「加入购物车」; do NOT default type_replace/改搜 "
+                "(P-c); B→C 0×find; honor dont L0_main_loop."
             )
             if not hints or hints == ["外送", "选规格"] or hints == ["请输入商品名"]:
                 hints = ["选规格", "加入购物车"]
@@ -488,6 +496,11 @@ def continue_hint_for_run(
     ]
     if early_stuck:
         dont.append("reopen_search_enter")
+        if "L0_main_loop" not in dont:
+            dont.append("L0_main_loop")
+    if status in {"STUCK", TERMINAL_STUCK, "TIME_BUDGET", "BUDGET_EXCEEDED"}:
+        if "L0_main_loop" not in dont:
+            dont.append("L0_main_loop")
     if "absent_after_explore" in reason_l:
         surface = guess_surface(
             last_summary,
@@ -516,11 +529,34 @@ def continue_hint_for_run(
         for d in ("resend_same_goal", "L0_main_loop"):
             if d not in dont:
                 dont.append(d)
+    # Phase AF: after B-like add with list chrome, bias resume.do toward list_tap
+    # so Host echo does not re-fire type_replace.
+    do_goal = goal
+    if (
+        done
+        and cart_count_ge1
+        and "选规格" in summary_blob
+        and not sheet_open
+        and not post_add_header
+    ):
+        do_goal = (
+            "同一店内列表已见下一杯：直接点其「选规格」→「加入购物车」。"
+            "不要改搜、不要回搜重进。成功须「已添加2件」。不要支付。"
+        )
+        if "L0_main_loop" not in dont:
+            dont.append("L0_main_loop")
+        if "type_replace_while_list" not in dont:
+            dont.append("type_replace_while_list")
+    elif post_add_sheet and done:
+        do_goal = (
+            "规格弹层仍开：先关掉弹层（勿点去结算），再在列表点下一杯「选规格」。"
+            "不要改搜。"
+        )
     return {
         # Legacy keys (compat)
         "action": "android_run",
         "suggestion": suggestion,
-        "goal": goal,
+        "goal": do_goal if done else goal,
         "package": package or "",
         "last_summary": (last_summary or "")[:300],
         "recommended_max_steps": 8,
@@ -530,7 +566,7 @@ def continue_hint_for_run(
         "next_actor": next_actor,
         "do": {
             "tool": "android_run",
-            "goal": goal,
+            "goal": do_goal if (done or post_add_sheet) else goal,
             "omit_package": True,
             "cold_start": False,
             "max_steps": 8,
@@ -1668,8 +1704,13 @@ def android_run(
                         with_continue_hint=True,
                     )
                 # Graded recover: first unchanged → BACK; later → short wait. No VLM.
+                # Phase AF: never BACK-dismiss an open spec sheet while acquiring
+                # (suicide path); wait / STUCK instead so Host can confirm_add.
                 t_act0 = time.perf_counter()
-                if unchanged_streak == 1:
+                from .success_check import is_spec_sheet_open as _sheet_open_af
+
+                sheet_block_back = _sheet_open_af(last_summary or "")
+                if unchanged_streak == 1 and not sheet_block_back:
                     exec_result = session.press("BACK", via=VIA_ANDROID_RUN)
                     recover_action = "system_button"
                     skip_reason = "unchanged_recover"
@@ -1677,7 +1718,11 @@ def android_run(
                     time.sleep(0.4)
                     exec_result = {"ok": True, "waited": True, "via": VIA_ANDROID_RUN}
                     recover_action = "wait"
-                    skip_reason = "unchanged_wait"
+                    skip_reason = (
+                        "unchanged_wait_sheet"
+                        if sheet_block_back
+                        else "unchanged_wait"
+                    )
                 act_ms = max(0, int((time.perf_counter() - t_act0) * 1000))
                 entry["execution"] = exec_result
                 entry["unchanged_recover"] = skip_reason

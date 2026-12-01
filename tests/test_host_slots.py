@@ -5,12 +5,18 @@ from __future__ import annotations
 from pathlib import Path
 
 from mano_android_use.host_slots import (
+    AFF_DISMISS_SHEET,
+    AFF_LIST_TAP,
+    AFF_NEED_FIND,
+    AFF_TYPE_REPLACE,
     SlotSpec,
     build_android_run_args,
+    build_stage_from_ui,
     host_step,
     load_slot_graph,
     next_slot,
     on_done,
+    pick_affordance,
     slot_peek,
     slots_from_plan_stages,
 )
@@ -49,20 +55,25 @@ def test_next_slot_linear_and_on_done_replaces_hints():
     prog = on_done(prog, a)
     assert prog["completed_slots"] == ["A_enter_store"]
 
-    # Phase P1: optional A2_open_menu between enter and first acquire
-    a2 = next_slot(graph, prog)
-    assert a2 is not None and a2.id == "A2_open_menu"
+    # Phase AC/AF: A1 open-search before acquire; A2 skip on search-acquire path
+    a1 = next_slot(graph, prog)
+    assert a1 is not None and a1.id == "A1_open_search"
     peek = slot_peek(graph, prog)
     assert peek["done"] is False
-    assert "选规格" in peek["suggested_find"]
-    prog = on_done(prog, a2)  # Host skip when find already saw menu
+    assert "请输入商品名" in peek["suggested_find"]
+    prog = on_done(prog, a1)
+
+    # A2 is browse-only; search-acquire Host skips it
+    a2 = next_slot(graph, prog)
+    assert a2 is not None and a2.id == "A2_open_menu"
+    prog = on_done(prog, a2)
 
     b = next_slot(graph, prog)
     assert b is not None and b.id == "B_add_lemon_tea"
     args_b = build_android_run_args(b, prog)
     assert args_b.omit_package is True
-    assert args_b.tree_hints[0] == "柠檬茶"  # SKU-first (P2)
-    assert "选规格" in args_b.tree_hints
+    assert "柠檬茶" in args_b.tree_hints  # SKU present (P2)
+    assert "选规格" in args_b.tree_hints or "加入购物车" in args_b.tree_hints
     mcp = args_b.to_mcp_arguments()
     assert "package" not in mcp
     assert "柠檬茶" in mcp["tree_hints"]
@@ -144,3 +155,32 @@ def test_slot_spec_from_mapping_aliases():
     assert s.hints == ["a", "b"]
     assert s.done_when["labels_all"] == ["去结算"]
     assert s.depends_on == ["p"]
+
+
+def test_pick_affordance_c_list_first_y_thin():
+    graph = load_slot_graph(SLOTS / "meituan-dual-drink.slots.json")
+    c = next(s for s in graph.slots if s.id == "C_add_second_drink")
+    assert pick_affordance(c, {"sheet_open": True}) == AFF_DISMISS_SHEET
+    assert (
+        pick_affordance(c, {"sheet_open": False, "sku2_visible": True}, sku2_needles=["奶茶"])
+        == AFF_LIST_TAP
+    )
+    assert (
+        pick_affordance(c, {"sheet_open": False, "sku2_absent": True}, sku2_needles=["奶茶"])
+        == AFF_TYPE_REPLACE
+    )
+    assert pick_affordance(c, None) == AFF_NEED_FIND
+    # Positive digest hit → list_tap without Host flag
+    assert (
+        pick_affordance(
+            c,
+            "列表 生椰拿铁 选规格 加入购物车",
+            sku2_needles=["生椰拿铁"],
+        )
+        == AFF_LIST_TAP
+    )
+    args = build_stage_from_ui(
+        c, {"sku2_visible": True}, {}, sku2_needles=["奶茶"]
+    )
+    assert "不要改搜" in args.goal
+    assert args.tree_hints[0] == "奶茶"

@@ -30,6 +30,8 @@ CODE_SHEET_VS_OPEN_SEARCH = "P-sheet:open_search_while_sheet"
 CODE_SEARCHBOX_VS_OPEN_SEARCH = "P-searchbox:open_search_while_box"
 CODE_ENTER_VS_LIST = "P-enter:search_while_shop_cards"
 CODE_WRONG_STORE = "P-enter:wrong_store_chrome"
+# Phase AF: type_replace / 改搜 while list already shows 选规格 after cart≥1.
+CODE_TYPE_WHILE_LIST = "P-c:type_while_list_ready"
 
 _LIST_SHOP_MARKERS: tuple[str, ...] = (
     "综合排序",
@@ -198,6 +200,32 @@ def _cart_success_from_goal(goal: str, success_check: dict[str, Any] | None) -> 
     return out
 
 
+def _progress_cart_count(progress: dict[str, Any] | None) -> int:
+    if not isinstance(progress, dict):
+        return 0
+    world = progress.get("world") or {}
+    if isinstance(world, dict) and world.get("cart_count") is not None:
+        try:
+            return int(world["cart_count"])
+        except (TypeError, ValueError):
+            pass
+    try:
+        return int(progress.get("cart_count") or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
+def _is_type_replace_goal(goal: str, tree_hints: list[str] | None) -> bool:
+    """True when Host stage is clearly 改搜 / type_replace (not first-cup type-in-run)."""
+    bag = f"{goal or ''} {' '.join(tree_hints or [])}"
+    if any(x in bag for x in ("改搜", "清空搜索", "ABSENT", "仅当", "type_replace")):
+        return True
+    if "第2" in bag or "第二" in bag or "下一杯" in bag:
+        if any(x in bag for x in ("输入", "搜索", "type-in-run", "并搜索")):
+            return True
+    return False
+
+
 def preflight_stage(
     *,
     goal: str = "",
@@ -208,7 +236,6 @@ def preflight_stage(
     progress: dict[str, Any] | None = None,
 ) -> PreflightVerdict:
     """Compare Host stage intent to live UI. ``other`` / unknown → ok."""
-    del progress  # reserved for future needles (sku_keys); keep signature stable
     intent = classify_stage_intent(goal, tree_hints, success_check)
     blob = _blob(summary, labels)
     sheet = is_spec_sheet_open(blob)
@@ -216,6 +243,7 @@ def preflight_stage(
     header = is_store_header_without_search(summary, labels)
     wrong = wrong_store_chrome(blob)
     shop_list = list_shop_cards_visible(blob)
+    cart_n = _progress_cart_count(progress)
 
     if intent == INTENT_OTHER:
         return PreflightVerdict(ok=True, intent=intent)
@@ -271,6 +299,37 @@ def preflight_stage(
             repair_success_check=_cart_success_from_goal(goal, success_check),
             dont=["type_query_while_sheet", "L0_main_loop"],
             suggestion="Phase AE P-sheet: sheet blocks open_search; follow resume.do.",
+        )
+
+    # --- P-c (Phase AF): type_replace while list already ready after ≥1 add ---
+    if (
+        intent == INTENT_TYPE_SEARCH
+        and not sheet
+        and cart_n >= 1
+        and "选规格" in blob
+        and _is_type_replace_goal(goal, tree_hints)
+    ):
+        return PreflightVerdict(
+            ok=False,
+            code=CODE_TYPE_WHILE_LIST,
+            intent=intent,
+            reason="list shows 选规格 after cart≥1 — list_tap, not type_replace",
+            repair_goal=(
+                "店内列表已露出下一杯「选规格」：直接点目标行「选规格」→「加入购物车」。"
+                "不要改搜、不要回搜重进。成功须「已添加2件」。不要支付。"
+            ),
+            repair_hints=["选规格", "加入购物车"],
+            repair_success_check=_cart_success_from_goal(goal, success_check),
+            dont=[
+                "type_query_while_sheet",
+                "reopen_search_enter",
+                "L0_main_loop",
+                "type_replace_while_list",
+            ],
+            suggestion=(
+                "Phase AF P-c: SKU list ready — echo resume.do list_tap; "
+                "do not resend type_replace/改搜."
+            ),
         )
 
     # --- P-searchbox ---
