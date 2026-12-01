@@ -264,16 +264,15 @@ def test_resume_spec_wrong_package_hint():
     assert "screenshot" in hint["suggestion"].lower() or "Phase U" in hint["suggestion"]
 
 
-def test_search_box_alone_not_menu_goal():
-    """Phase T/R5: 请输入商品名 without 选规格 must not GOAL."""
+def test_search_box_alone_is_store_arrive_aa():
+    """Phase AA: 请输入商品名 alone is valid store-arrive for search-acquire."""
     alone = evaluate_success(
-        SuccessCheck(labels_any=["选规格", "请输入商品名"]),
+        SuccessCheck(labels_any=["请输入商品名", "商家背景墙", "堂食店", "外送"]),
         package="com.sankuai.meituan",
-        summary="labels=[请输入商品名, 热门搜索, 手打柠檬茶]",
+        summary="labels=[请输入商品名, 热门搜索, 冰美式]",
         xml="",
     )
-    assert not alone.ok
-    assert any("search_box_alone" in r for r in alone.reasons)
+    assert alone.ok
 
     with_menu = evaluate_success(
         SuccessCheck(labels_any=["选规格", "请输入商品名"]),
@@ -302,6 +301,26 @@ def test_list_chrome_选规格_not_enter_store():
         xml="",
     )
     assert instore.ok
+
+
+def test_store_header_arrive_ok_and_tab_alone_veto():
+    """Phase AA: 店头组合 OK；裸外送/列表外送 veto."""
+    header = evaluate_success(
+        SuccessCheck(labels_any=["请输入商品名", "商家背景墙", "堂食店", "外送"]),
+        package="com.sankuai.meituan",
+        summary="labels=[商家背景墙, 瑞幸咖啡, 外送, 堂食店]",
+        xml="",
+    )
+    assert header.ok
+
+    tab_alone = evaluate_success(
+        SuccessCheck(labels_any=["外送"]),
+        package="com.sankuai.meituan",
+        summary="labels=[外送, 综合排序, 30分钟送达]",
+        xml="",
+    )
+    assert not tab_alone.ok
+    assert any("store_tab_alone" in r for r in tab_alone.reasons)
 
 
 def test_early_stop_on_success_check(monkeypatch):

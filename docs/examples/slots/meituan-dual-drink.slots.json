@@ -1,23 +1,23 @@
 {
   "id": "meituan-dual-drink-slots",
-  "description": "Host SlotSpec overlay for dual-drink cart. Phase Z: wall ≤100s; shortest A→B→C→verify (≤3 android_run). A DONE=选规格 (not list chrome); A hints never 选规格. A2_open_menu ONLY if A ends STUCK/BUDGET on store header — skip when 选规格 already seen. After add on header: type-in-run via 请输入商品名 (dont tap_外送_after_add). B/C type-in-run; B→C default 0×find; D one verify_cart.",
+  "description": "Host SlotSpec for dual-drink cart. Phase AA: wall ≤100s; A→B→C→verify (≤3 android_run). A DONE=store-arrive (请输入商品名 or 商家背景墙/堂食店+外送), NOT 选规格. A2_open_menu DEFAULT SKIP for search-acquire. Arrive store → immediate B type-in-run. After add on header: type-in-run (dont tap_外送_*). B→C default 0×find; D verify_cart.",
   "slots": [
     {
       "id": "A_enter_store",
       "package": "com.sankuai.meituan",
       "max_steps": 10,
       "hints": ["外卖", "搜索", "柠檬茶"],
-      "goal": "打开美团外卖，搜索「柠檬茶」并进入一家可点单杯饮品的商家菜单页（须见「选规格」；外卖列表综合排序/起送卡片上的选规格不算）。店头仅「点菜」/残车「去结算」/单独「请输入商品名」搜框不算进店成功。tree_hints 不要放「选规格」。不要支付。",
+      "goal": "打开美团外卖，搜索品牌/品类并进入目标店（店头「商家背景墙/堂食店/外送」或店内「请输入商品名」即可）。不要为进店去点「外送」露菜单「选规格」——加购靠下一枪店内搜。外卖列表综合排序上的选规格不算。tree_hints 不要放「选规格」。不要支付。",
       "done_when": {
         "package": "com.sankuai.meituan",
-        "labels_any": ["选规格"],
+        "labels_any": ["请输入商品名", "商家背景墙", "堂食店", "外送"],
         "forbid_labels": ["立即支付", "确认支付"]
       },
       "affordances": ["type_query", "tap_other", "navigate_back"],
       "host_notes": {
         "tree_hints": ["外卖", "搜索", "柠檬茶"],
         "never_hints": ["选规格"],
-        "phase_z": "list+选规格 soft-gate; wall path skips A2 when 选规格 already on screen"
+        "phase_aa": "A DONE=store-arrive; next gun B immediately; skip A2"
       }
     },
     {
@@ -25,7 +25,7 @@
       "depends_on": ["A_enter_store"],
       "max_steps": 8,
       "hints": ["外送", "选规格"],
-      "goal": "仅当上一枪以店头 STUCK/BUDGET 结束且未见选规格时：点「外送」直到出现「选规格」。若 find/digest 已见选规格，Host 必须 on_done 跳过本槽。加购成功后掉店头不要走本槽（跟 resume dont tap_外送_after_add，改 type-in-run）。不要支付、不要选规格加购。",
+      "goal": "仅 browse 路径（必须划菜单、搜框不可达且 B 连续 STUCK×2）才启用：点「外送」露「选规格」。搜索加购默认 on_done 跳过。不要支付、不要加购。",
       "done_when": {
         "package": "com.sankuai.meituan",
         "labels_any": ["选规格"],
@@ -33,16 +33,16 @@
       },
       "affordances": ["tap_other", "swipe", "wait"],
       "host_notes": {
-        "skip_when": "A GOAL with 选规格, or post-add header (use type-in-run instead)",
-        "dont": ["l0_swipe_menu", "tap_外送_after_add"]
+        "skip_when": "always_for_search_acquire",
+        "dont": ["l0_swipe_menu", "tap_外送_before_search", "tap_外送_after_add"]
       }
     },
     {
       "id": "B_add_lemon_tea",
       "depends_on": ["A_enter_store"],
       "max_steps": 10,
-      "hints": ["柠檬茶", "手打柠檬", "加入购物车"],
-      "goal": "在当前店内 type-in-run：店内搜第一杯「柠檬茶/手打柠檬」→「选规格」→默认冰/糖→「加入购物车」。成功见「已添加1件」。若停在店头，先点「请输入商品名」再搜（不要点外送）。不要去结算进支付。关弹层后立刻开 C（B→C 默认 0×find）。",
+      "hints": ["请输入商品名", "柠檬茶", "手打柠檬", "加入购物车"],
+      "goal": "到店后立刻 type-in-run：若在店头先点「请输入商品名」（不要点外送），搜第一杯「柠檬茶/手打柠檬」→「选规格」→「加入购物车」。成功见「已添加1件」。不要去结算。关弹层后立刻开 C（0×find）。",
       "done_when": {
         "package": "com.sankuai.meituan",
         "labels_any": ["已添加1件", "已添加 1 件"],
@@ -55,7 +55,7 @@
       },
       "affordances": ["open_spec", "confirm_add", "type_query"],
       "host_notes": {
-        "phase_z": "immediate next gun C; honor dont tap_外送_after_add if header"
+        "phase_aa": "from store header OK; dont tap_外送_before_search"
       }
     },
     {
@@ -63,7 +63,7 @@
       "depends_on": ["B_add_lemon_tea"],
       "max_steps": 10,
       "hints": ["奶茶", "加入购物车"],
-      "goal": "同一店内 type-in-run：把店内搜索改成第二杯「奶茶」或另一单杯具体名（本段 hints SKU-first），本枪完成改搜并「选规格」再「加入购物车」。成功必须见「已添加2件」。若在店头先点「请输入商品名」。不要重做第一杯、不要去结算/支付、禁止 Host L0 清框/type。默认不要传 context_expect_any=选规格。",
+      "goal": "同一店内 type-in-run：改搜第二杯具体名并「选规格」→「加入购物车」。成功须「已添加2件」。店头先点「请输入商品名」。禁 L0 清框/type。默认不要 context_expect_any=选规格。",
       "done_when": {
         "package": "com.sankuai.meituan",
         "labels_any": ["已添加2件", "已添加 2 件"],
@@ -78,11 +78,8 @@
       "affordances": ["open_spec", "confirm_add", "type_query"],
       "host_notes": {
         "context_expect_any": null,
-        "context_forbid_labels_optional": ["商品评价", "本店推荐"],
-        "before_run": "replace tree_hints SKU-first; default 0×find; close prior detail sheet; honor dont tap_外送_after_add / explore_again_same_surface",
-        "phase_v": "explore_list only on list/search sheet to justify ABSENT (Phase X: not on menu/cart)",
-        "phase_x": "skip embed explore on menu; do not put store/address in tree_hints",
-        "phase_z": "wall ≤100s; no L0 open-search"
+        "before_run": "replace tree_hints SKU-first; 0×find; honor dont tap_外送_*",
+        "phase_aa": "wall ≤100s; ≤3 android_run; L0=0"
       }
     },
     {
@@ -90,7 +87,7 @@
       "depends_on": ["C_add_second_drink"],
       "max_steps": 6,
       "hints": [],
-      "goal": "只核对购物车：可见「去结算」与「已添加2件」，且能看到柠檬茶与第二杯饮品相关品名。不要再点选规格或加入购物车，不要点去结算进入支付。Host：优先 verify_cart(sku_keys=…, min_count=2)。",
+      "goal": "只核对购物车：可见「去结算」与「已添加2件」，且能看到两杯品名。不要点去结算进支付。Host：verify_cart(sku_keys=…, min_count=2)。",
       "done_when": {
         "package": "com.sankuai.meituan",
         "labels_all": ["去结算", "已添加2件"],

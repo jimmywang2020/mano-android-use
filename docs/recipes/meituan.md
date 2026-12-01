@@ -56,21 +56,21 @@ verify_cart(sku_keys=标准美式,全冰经典拿铁, forbid=生椰拿铁, min_c
 
 **Phase W：** 进店后找 SKU **优先店内搜 `android_run`**（见 U5 `140653` 路径）；`explore_list` 仅用于断言 ABSENT（默认不 BACK）。若返回 `ui.dirty` / `surface_guess=list|home`（综合排序/起送），先回店内再探——勿当店内无货。进店 hints 里的品牌名（瑞幸）**不会**触发 embed explore。续跑务必带 `progress_json`（`task` 桶）。
 
-**Phase Z 最短墙钟（冲 ≤100s，≤3 枪 + verify）：**
+**Phase AA 最短墙钟（冲 ≤100s，≤3 枪 + verify）：**
 
-1. **A** 搜品牌/品类进店（hints 只用 `外卖,搜索,<品牌>` — **禁止**「选规格」、门店地址）→ 真菜单「选规格」。仅当 A **STUCK/BUDGET 停店头** 才开 A2 点「外送」（`dont: l0_swipe_menu`）。  
-2. **B** 店内搜第一杯 → 选规格 → `已添加1件`（**type-in-run**）。若加购后掉店头：下一枪跟 ResumeSpec 点「请输入商品名」（`dont: tap_外送_after_add`），**不要**再开 A2。  
-3. **C** **同一枪内**改搜第二杯具体名并加购 → `已添加2件`；B→C 默认 **0×find**；禁 L0  
+1. **A** 搜品牌/品类 **到店**（hints `外卖,搜索,<品牌>` — **禁止**「选规格」）→ 店头或「请输入商品名」即可。**不要** A2 点「外送」露菜单。  
+2. **B** 立刻 type-in-run（店头先点「请输入商品名」）→ 第一杯 → `已添加1件`（`dont: tap_外送_before_search`）  
+3. **C** 同枪改搜第二杯 → `已添加2件`；B→C **0×find**；禁 L0  
 4. **D** 一次 `verify_cart` → 停支付前  
 
-mau：list chrome+选规格无店内证明 → veto；`menu`/`cart`/`home` 跳过 embed explore；type 去换行。
+mau：list+选规格无店内证明 → veto；裸外送/列表外送 ≠ 到店；店头 ResumeSpec → 搜框；type 去换行。
 
 ## Stages（双杯）
 
-**主路径：** A 进店（**须「选规格」**）→ B 第一杯（`已添加1件`）→ C 第二杯（`已添加2件`）→ D verify。  
-**A2_open_menu** 仅 A 店头未 DONE 时启用；`find` 已见选规格或加购后掉店头 → **跳过 A2**。
+**主路径：** A 到店 → B 第一杯 → C 第二杯 → D verify。  
+**A2_open_menu**：**搜索加购默认 skip**（仅 browse / 搜框不可达且 B STUCK×2 例外）。
 
-**进店一次到位（Phase R5/T/Z）：** success_check **优先且默认只要「选规格」**。店头「外送/自取/点菜」、残车 chrome、**单独店内搜框「请输入商品名」**、**外卖列表综合排序/减配送费上的选规格**均不算进店。mau soft-gate：搜框 alone / list+选规格无店内证明 → 否决 GOAL。
+**到店即 B（Phase AA）：** A `done_when` = `请输入商品名` **或** 店头（`商家背景墙`/`堂食店`+`外送`）。**不要**为 A 要求菜单「选规格」。list chrome 上的选规格 / 裸外送仍否决。
 
 **进 C 前（Phase Q3，动态 hint）：**
 

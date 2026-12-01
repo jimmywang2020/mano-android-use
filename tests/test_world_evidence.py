@@ -109,34 +109,44 @@ def test_guotiao_under25_plan_world_state_terminal():
 
 
 def test_dual_drink_store_header_diancai_not_a_done():
-    """Phase P1: bare「点菜」tab selected must not GOAL A_enter_store."""
+    """Phase AA: bare「点菜」alone ≠ A; store-arrive / 请输入商品名 OK."""
     plan = json.loads((PLANS / "meituan-dual-drink-cart.json").read_text(encoding="utf-8"))
     stages = {s["id"]: s for s in plan["stages"]}
     a_check = SuccessCheck.from_mapping(stages["A_enter_store"]["success_check"])
     assert a_check is not None
     assert "点菜" not in (a_check.labels_any or [])
-    header = (
+    header_diancai_only = (
         "package=com.sankuai.meituan; labels=[点菜 已选中, 评价, 商家, "
         "LINLEE林里·手打柠檬茶, 收藏]"
     )
     bad = evaluate_success(
-        a_check, package="com.sankuai.meituan", summary=header, xml=""
+        a_check, package="com.sankuai.meituan", summary=header_diancai_only, xml=""
     )
-    assert not bad.ok, "store-header 点菜 alone must fail A"
-    menu = (
-        "package=com.sankuai.meituan; labels=[选规格, 请输入商品名, "
-        "鸭屎香柠檬茶【招牌】, 点菜]"
+    assert not bad.ok, "点菜 alone must fail A"
+    store_arrive = (
+        "package=com.sankuai.meituan; labels=[商家背景墙, 外送, 堂食店, "
+        "瑞幸咖啡]"
     )
     assert evaluate_success(
-        a_check, package="com.sankuai.meituan", summary=menu, xml=""
+        a_check, package="com.sankuai.meituan", summary=store_arrive, xml=""
     ).ok
-    # A2 exists and also rejects header-only
+    search_arrive = (
+        "package=com.sankuai.meituan; labels=[请输入商品名, 热门搜索, 冰美式]"
+    )
+    assert evaluate_success(
+        a_check, package="com.sankuai.meituan", summary=search_arrive, xml=""
+    ).ok
+    # A2 still requires 选规格 (browse exception only)
     assert "A2_open_menu" in stages
     a2 = SuccessCheck.from_mapping(stages["A2_open_menu"]["success_check"])
     assert a2 is not None
     assert not evaluate_success(
-        a2, package="com.sankuai.meituan", summary=header, xml=""
+        a2, package="com.sankuai.meituan", summary=store_arrive, xml=""
     ).ok
+    menu = (
+        "package=com.sankuai.meituan; labels=[选规格, 请输入商品名, "
+        "鸭屎香柠檬茶【招牌】, 点菜]"
+    )
     assert evaluate_success(
         a2, package="com.sankuai.meituan", summary=menu, xml=""
     ).ok

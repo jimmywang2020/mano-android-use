@@ -26,9 +26,10 @@ def test_continue_hint_absent_menu_adds_dont_explore_again():
     assert "in-store search" in hint["suggestion"] or "Phase X" in hint["suggestion"]
 
 
-def test_continue_hint_store_header_dont_l0_swipe_menu():
+def test_continue_hint_store_header_type_in_run_not_waimai():
+    """Phase AA: store header → 请输入商品名 type-in-run, not 外送."""
     hint = continue_hint_for_run(
-        goal="进瑞幸菜单见选规格",
+        goal="进瑞幸后店内搜加购",
         status="BUDGET_EXCEEDED",
         reason="wall_budget_ms",
         last_summary="labels=[商家背景墙, 瑞幸咖啡, 外送, 堂食店]",
@@ -36,8 +37,9 @@ def test_continue_hint_store_header_dont_l0_swipe_menu():
         tree_hints=[],
     )
     assert "l0_swipe_menu" in hint["dont"]
-    assert "Phase Y" in hint["suggestion"]
-    assert hint["do"]["tree_hints"] == ["外送", "选规格"]
+    assert "tap_外送_before_search" in hint["dont"]
+    assert "Phase AA" in hint["suggestion"]
+    assert hint["do"]["tree_hints"] == ["请输入商品名"]
 
 
 def test_continue_hint_post_add_header_type_in_run_not_waimai():
@@ -59,10 +61,10 @@ def test_continue_hint_post_add_header_type_in_run_not_waimai():
     assert "外送" not in hint["do"]["tree_hints"]
 
 
-def test_continue_hint_error_on_store_header_suggests_waimai():
-    """Phase Z: VLM ERROR while still on store header → 外送 ResumeSpec."""
+def test_continue_hint_error_on_store_header_suggests_search():
+    """Phase AA: VLM ERROR on store header → search ResumeSpec, not 外送."""
     hint = continue_hint_for_run(
-        goal="进瑞幸见选规格",
+        goal="进瑞幸后店内搜",
         status="ERROR",
         reason="VLM unparseable",
         last_summary="labels=[商家背景墙, 外送, 堂食店]",
@@ -70,12 +72,13 @@ def test_continue_hint_error_on_store_header_suggests_waimai():
         tree_hints=[],
     )
     assert "l0_swipe_menu" in hint["dont"]
-    assert "Phase Y" in hint["suggestion"]
-    assert hint["do"]["tree_hints"] == ["外送", "选规格"]
+    assert "tap_外送_before_search" in hint["dont"]
+    assert "Phase AA" in hint["suggestion"]
+    assert hint["do"]["tree_hints"] == ["请输入商品名"]
 
 
 def test_continue_hint_in_menu_diancai_not_header():
-    """「点菜 已选中」is menu, not store-header 外送 resume."""
+    """「点菜 已选中」is menu, not store-header resume."""
     hint = continue_hint_for_run(
         goal="加购",
         status="STUCK",

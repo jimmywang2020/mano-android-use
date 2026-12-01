@@ -306,6 +306,24 @@ See [`docs/plan-next.md`](plan-next.md) Phase Z. list soft-gate；加购后禁�
 
 **Z5 KPI：** 墙钟 ≫100s（未完成）；mau Σ≈167s；`android_run`×6；Host L0=0；中途 find×3（纠偏）；未触发 `tap_外送_after_add`；卡在「身份核实」。
 
+## Phase AA — Arrive-store → search-add (skip menu-expose)
+
+See [`docs/plan-next.md`](plan-next.md) Phase AA. 到店即 B；A2 默认 skip；店头 ResumeSpec→搜框。
+
+- [x] **AA0** Contract: plan-next + playbook/tips/rule
+- [x] **AA1** A DONE=店态 + soft-gate + unit
+- [x] **AA2** 店头 ResumeSpec→请输入商品名 + unit
+- [x] **AA3** A2 默认 skip；B 店头起搜
+- [x] **AA4** acceptance KPI 表
+- [ ] **AA5** Live 瑞幸双杯 ≤100s（另一窗口验收）
+
+| Check | Date | Result | Notes |
+|-------|------|--------|-------|
+| AA0–AA4 | 2026-12-01 | PASS | store-arrive DONE + ResumeSpec→搜框 + A2 skip; unit |
+| AA5 live | — | — | 墙钟≤100s；≤3×android_run；L0=0；A2 未开火；双杯 verify |
+
+**AA5 KPI（必记）：** 墙钟 A→D；mau Σ；`android_run` 次数；Host L0；A2 是否开火；是否出现 `tap_外送_before_search`。
+
 
 ## Phase 6 — B-path `android_run(goal)` (no LangGraph)
 

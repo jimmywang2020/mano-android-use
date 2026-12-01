@@ -391,11 +391,11 @@ def continue_hint_for_run(
                 )
         if store_header_resume:
             suggestion += (
-                " Phase Y: store header without 选规格 — one short android_run "
-                "tap「外送」(tree_hints=外送,选规格); do NOT l0_swipe_menu / L0 swipe chains."
+                " Phase AA: store header — next gun type-in-run: tap「请输入商品名」"
+                " then search SKU; do NOT tap_外送_before_search / l0_swipe_menu / A2 露菜单."
             )
-            if not hints:
-                hints = ["外送", "选规格"]
+            if not hints or hints == ["外送", "选规格"]:
+                hints = ["请输入商品名"]
         next_actor = "host"
     policy = prog.get("policy") if isinstance(prog.get("policy"), dict) else {}
     bans = [str(x) for x in (policy.get("banned_hint_labels") or [])]
@@ -425,6 +425,7 @@ def continue_hint_for_run(
             dont.append("explore_again_same_surface")
     if store_header_resume:
         dont.append("l0_swipe_menu")
+        dont.append("tap_外送_before_search")
     if post_add_header:
         dont.append("l0_swipe_menu")
         dont.append("tap_外送_after_add")

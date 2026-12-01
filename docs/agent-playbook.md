@@ -92,9 +92,9 @@ Acceptance targets: dual-drink wall **≲3min** when Q + R5/R6 followed; still `
 
 **Surface-gated explore (Phase X):** `android_run` **embeds** explore only on `list`/`unknown` (or goal says 上滑/翻页/browse). On `menu`/`cart`/`home`, mau skips embed (`explore_embed_skipped`) — use **in-store search**, not explore. Store/address hints（含「店」/过长门店名）never become embed targets. After `ABSENT_AFTER_EXPLORE` on menu/cart, honor `dont: explore_again_same_surface`.
 
-**Enter-once + type-in-run (Phase Y):** If stuck on store header **before** enter DONE (外送/无选规格), one short `android_run` with hints `外送,选规格` — honor `dont: l0_swipe_menu`. Put re-search inside the acquire `android_run` goal (type-in-run); do **not** L0 clear/type as the main path. mau strips newlines/C0 from type payloads.
+**Enter-once + type-in-run (Phase Y):** Put re-search inside the acquire `android_run` goal (type-in-run); do **not** L0 clear/type as the main path. mau strips newlines/C0 from type payloads.
 
-**Wall ≤100s (Phase Z):** Soft-gate vetoes「选规格」on **list chrome**（综合排序/起送…）without in-store proof（请输入商品名/点菜/加入购物车）. After a successful add, if UI is store header: follow ResumeSpec **type-in-run** via「请输入商品名」— honor `dont: tap_外送_after_add` / `l0_swipe_menu` (do **not** fire A2 外送). Shortest path: **A → B → C → `verify_cart`** (≤3×`android_run`); A2 only when A ends STUCK/BUDGET on header; A `tree_hints` = `外卖,搜索,<品牌>` (**never**「选规格」); B→C default **0×find**. Live gate: wall **≤100s**, mau Σ≤70s, L0=0.
+**Wall ≤100s + arrive→search (Phase Z/AA):** Soft-gate vetoes「选规格」on **list chrome** without in-store proof; bare「外送」on list ≠ arrive. **Search-acquire A DONE = store-arrive**（`请输入商品名` or 店头 `商家背景墙`/`堂食店`+`外送`）— **not** menu「选规格」. On store header (before or after add): ResumeSpec → **type-in-run** via「请输入商品名」— honor `dont: tap_外送_before_search` / `tap_外送_after_add` / `l0_swipe_menu`. **Do not** A2 露菜单 before B. Shortest: **A → B → C → `verify_cart`** (≤3×`android_run`); A2 **default skip**; A hints `外卖,搜索,<品牌>` (**never**「选规格」); B→C **0×find**; L0=0. Live gate: wall **≤100s**.
 
 ### MCP soft budget + ResumeSpec (avoid Host `-32001`)
 
