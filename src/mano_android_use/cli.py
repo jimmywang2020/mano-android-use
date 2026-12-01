@@ -141,6 +141,11 @@ def main(argv: list[str] | None = None) -> int:
         default=-1,
         help="Phase S: cart-stage no-progress streak before recover/STUCK (default 3; 0=off)",
     )
+    p_run.add_argument(
+        "--force-stage",
+        action="store_true",
+        help="Phase AE: bypass stage↔ui preflight once (journaled)",
+    )
     p_plan = sub.add_parser(
         "run-plan",
         help="Run a staged plan JSON (generic A/B/C + per-stage success_check)",
@@ -529,6 +534,7 @@ def main(argv: list[str] | None = None) -> int:
             context_forbid_labels=list(args.context_forbid_labels or []) or None,
             context_expect_any=list(args.context_expect_any or []) or None,
             no_progress_k=npk,
+            force_stage=bool(getattr(args, "force_stage", False)),
         )
         _print(result.to_dict())
         return 0 if result.status == TERMINAL_OK else 1

@@ -412,6 +412,7 @@ def android_run(
     progress_json: str = "",
     context_forbid_labels: str = "",
     context_expect_any: str = "",
+    force_stage: bool = False,
 ) -> str:
     """PRIMARY: bounded observe→propose→act loop toward a natural-language goal.
 
@@ -429,6 +430,8 @@ def android_run(
     Phase S: cart-stage no-progress (default K=3) or Host context_forbid_labels /
     context_expect_any (comma-separated) → BACK once then STUCK (no_progress /
     wrong_context) — do not wait for full BUDGET. Separate from success_forbid_labels.
+    Phase AE: first observe runs stage↔ui preflight. On CONTEXT_MISMATCH follow
+    resume.do (do not resend same goal). force_stage=true bypasses once (journaled).
     Long jobs: multiple short MCP calls or CLI `mau run` / `mau run-plan`.
     Response includes cost_report: total_ms, tokens, by_phase, vlm_skipped, by_via,
     per_step, and narrative — always relay cost_report.narrative (+ dominant_phase) to the user.
@@ -440,7 +443,8 @@ def android_run(
     - Long / multi-stage in Cursor → N× short android_run (slots); android_run_plan mainly CLI.
     - Tries KEYCODE_WAKEUP once if asleep; still off → NEED_HUMAN (unlock manually).
     - Chinese typing needs AdbKeyboard (see ready.tips); install dialogs are not this tool.
-    - Stops on payment/submit (NEED_HUMAN / BLOCKED_BY_POLICY), stuck, budget, TIME_BUDGET, errors.
+    - Stops on payment/submit (NEED_HUMAN / BLOCKED_BY_POLICY), stuck, budget, TIME_BUDGET,
+      CONTEXT_MISMATCH, errors.
     See docs/agent-playbook.md and docs/examples/ctrip-beijing-homestay.md.
     """
     from .run_loop import android_run as _android_run
@@ -475,6 +479,7 @@ def android_run(
         initial_progress=seeded or None,
         context_forbid_labels=_split(context_forbid_labels) or None,
         context_expect_any=_split(context_expect_any) or None,
+        force_stage=bool(force_stage),
     )
     return _dumps(result.to_dict())
 

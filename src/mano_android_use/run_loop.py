@@ -129,6 +129,7 @@ TERMINAL_STUCK = "STUCK"
 TERMINAL_BUDGET = "BUDGET_EXCEEDED"
 TERMINAL_TIME_BUDGET = "TIME_BUDGET"
 TERMINAL_ERROR = "ERROR"
+TERMINAL_CONTEXT_MISMATCH = "CONTEXT_MISMATCH"
 
 
 TASK_PATCH_SCHEMA = "mau.task_patch.v1"
@@ -421,6 +422,19 @@ def continue_hint_for_run(
                 " Phase AD: wrong-store chrome (便利店/超市) — leave shop, "
                 "waimai-search the brand; do NOT explore_list as main recovery / L0."
             )
+        from .stage_preflight import STATUS_CONTEXT_MISMATCH, absent_resume_suggestion
+
+        if status == STATUS_CONTEXT_MISMATCH or status == "CONTEXT_MISMATCH":
+            suggestion = (
+                "Phase AE CONTEXT_MISMATCH: do NOT resend the same goal. "
+                "Call short android_run from resume.do (already repaired for live ui). "
+                "Override only with force_stage=true after checking evidence_refs.screenshot."
+            )
+            next_actor = "host"
+        else:
+            absent_bit = absent_resume_suggestion(reason, last_summary)
+            if absent_bit:
+                suggestion += absent_bit
         if "wrong_package" in reason_l or "package want" in reason_l:
             suggestion += (
                 " Wrong app/package after launch (e.g. SMS ad): press BACK or "
@@ -498,6 +512,10 @@ def continue_hint_for_run(
     if wrong_storeish and not done:
         dont.append("explore_as_main_recovery")
         dont.append("L0_main_loop")
+    if status in {"CONTEXT_MISMATCH", TERMINAL_CONTEXT_MISMATCH}:
+        for d in ("resend_same_goal", "L0_main_loop"):
+            if d not in dont:
+                dont.append(d)
     return {
         # Legacy keys (compat)
         "action": "android_run",
@@ -860,6 +878,7 @@ def android_run(
     context_forbid_labels: list[str] | str | None = None,
     context_expect_any: list[str] | str | None = None,
     no_progress_k: int | None = None,
+    force_stage: bool = False,
 ) -> RunResult:
     """Run a bounded observe→propose→act loop toward ``goal``.
 
@@ -889,6 +908,9 @@ def android_run(
     Phase S: cart-stage no-progress streak (``MAU_NO_PROGRESS_K``, default 3) and
     optional Host ``context_forbid_labels`` / ``context_expect_any`` → one BACK then
     ``STUCK`` (``no_progress`` / ``wrong_context``) instead of burning the budget.
+
+    Phase AE: first-step stage_preflight vs live ui → CONTEXT_MISMATCH + repair
+    resume.do unless ``force_stage=true`` (journal bypass).
     """
     if new_run and hasattr(session, "begin_run"):
         session.begin_run()
@@ -896,6 +918,7 @@ def android_run(
         # Plan stages (new_run=False) still disarm STUCK→L0 gate.
         session.note_android_run_begin()
     goal = (goal or "").strip()
+    force_stage = bool(force_stage)
     stuck_same_summary = resolve_stuck_same_summary(stuck_same_summary)
     tree_candidates = collect_tree_candidates(goal, tree_hints)
     if isinstance(success_check, dict):
@@ -1200,6 +1223,108 @@ def android_run(
         }
         if world_prog:
             entry["world_evidence"] = world_prog
+
+        # Phase AE: stage↔ui preflight on first frame (no extra observe).
+        if step == 1:
+            from .stage_preflight import preflight_stage
+
+            pf = preflight_stage(
+                goal=goal,
+                tree_hints=list(tree_hints or []) or tree_candidates,
+                success_check=check_dict,
+                summary=last_summary,
+                labels=list(last_digest.get("labels") or []),
+                progress=progress,
+            )
+            pf_event = {
+                "event": "stage_preflight",
+                "ok": pf.ok,
+                "code": pf.code,
+                "intent": pf.intent,
+                "early_goal": pf.early_goal,
+                "bypassed": bool(force_stage and not pf.ok and not pf.early_goal),
+                "reason": pf.reason,
+            }
+            session.log_event(pf_event)
+            entry["stage_preflight"] = pf_event
+            if pf.early_goal:
+                _record_step_timing(
+                    session,
+                    entry,
+                    step=step,
+                    model=grounder.model,
+                    observe_ms=observe_ms,
+                    vlm_skipped=True,
+                    skip_reason="stage_preflight_early_goal",
+                )
+                entry["stop"] = TERMINAL_OK
+                history.append(entry)
+                session.log_event(
+                    {
+                        "event": "android_run_stop",
+                        "status": TERMINAL_OK,
+                        "step": step,
+                        "reason": pf.reason or pf.code,
+                    }
+                )
+                return _result(
+                    TERMINAL_OK,
+                    steps=step,
+                    reason=pf.reason or pf.code or "stage_preflight_early_goal",
+                )
+            if not pf.ok:
+                if force_stage:
+                    session.log_event(
+                        {
+                            "event": "stage_preflight_bypassed",
+                            "code": pf.code,
+                            "reason": pf.reason,
+                        }
+                    )
+                else:
+                    _record_step_timing(
+                        session,
+                        entry,
+                        step=step,
+                        model=grounder.model,
+                        observe_ms=observe_ms,
+                        vlm_skipped=True,
+                        skip_reason="stage_preflight_mismatch",
+                    )
+                    entry["stop"] = TERMINAL_CONTEXT_MISMATCH
+                    history.append(entry)
+                    session.log_event(
+                        {
+                            "event": "android_run_stop",
+                            "status": TERMINAL_CONTEXT_MISMATCH,
+                            "step": step,
+                            "reason": pf.code or pf.reason,
+                        }
+                    )
+                    result = _result(
+                        TERMINAL_CONTEXT_MISMATCH,
+                        steps=step,
+                        reason=pf.code or pf.reason or "stage_ui_mismatch",
+                    )
+                    # Overlay repair onto ResumeSpec so Host can one-shot resume.
+                    hint = dict(result.continue_hint or {})
+                    if pf.suggestion:
+                        hint["suggestion"] = pf.suggestion
+                    hint["do"] = pf.repair_do()
+                    hint["goal"] = pf.repair_goal or hint.get("goal") or goal
+                    extra_dont = list(pf.dont or [])
+                    base_dont = list(hint.get("dont") or [])
+                    for d in extra_dont:
+                        if d not in base_dont:
+                            base_dont.append(d)
+                    if "resend_same_goal" not in base_dont:
+                        base_dont.append("resend_same_goal")
+                    hint["dont"] = base_dont
+                    hint["next_actor"] = "host"
+                    hint["reason"] = TERMINAL_CONTEXT_MISMATCH
+                    result.continue_hint = hint
+                    result.reason = pf.code or result.reason
+                    return result
 
         if safety.get("code") == "NEED_HUMAN" or safety.get("allow") is False:
             _record_step_timing(

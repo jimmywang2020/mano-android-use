@@ -390,6 +390,26 @@ See [`docs/plan-next.md`](plan-next.md) Phase AD. 对标 AC5 最佳~342s / Y≲2
 
 **AD6 KPI（必记）：** 墙钟；mau Σ；枪数；Host gap（GOAL→下一枪）；C 是否关层+列表点选；是否改搜；`spec_sheet_open` / `wrong_store` 是否开火；verify。
 
+## Phase AE — Stage↔ui preflight（硬闭环）
+
+See [`docs/plan-next.md`](plan-next.md) Phase AE. 对标 Y≲3.5min；修 AD Q1–Q4 失步。
+
+- [x] **AE0** Contract
+- [x] **AE1** `stage_preflight` 纯函数 + unit
+- [x] **AE2** `android_run`/MCP/CLI 入口闸 + `CONTEXT_MISMATCH` + `force_stage`
+- [x] **AE3** P-sheet / P-searchbox e2e unit
+- [x] **AE4** P-enter + wrong_store + absent ResumeSpec 句
+- [x] **AE5** tips/rule/playbook + `MCP_REV=phase-ae-preflight`
+- [x] **AE6** acceptance KPI 表
+- [ ] **AE7** Live（另窗）
+
+| Check | Date | Result | Notes |
+|-------|------|--------|-------|
+| AE0–AE6 | 2026-12-01 | PASS | preflight 矩阵；mismatch→repair `resume.do`；force_stage bypass；unit |
+| AE7 live | — | — | 墙≲3.5min；错 stage 空转=0；force_stage 罕用；verify 双杯 |
+
+**AE7 KPI：** 墙/mau Σ/枪数；`stage_preflight` hit 次数与 code；mismatch→跟 do 次数；同 code 重发次数；force_stage；verify。
+
 
 ## Phase 6 — B-path `android_run(goal)` (no LangGraph)
 

@@ -35,7 +35,155 @@
 | **AA Arrive→search-add** | **Done*** — AA0–AA4 PASS；AA5 live FAIL*（堂食店假到店→explore→-32001） |
 | **AB Strong arrive + task↔ui** | **Done*** — AB0–AB5 PASS；AB6 live PASS* 墙钟~523s（完成；店头 SKU explore 税） |
 | **AC Open-search handoff** | **Done*** — AC0–AC4 PASS；AC5×5 FAIL* 墙钟（最佳~342s；中位~9min）→ **Phase AD** |
-| **AD Sheet-aware 2nd SKU + gap/stage cap** | **Active** — AD0–AD5 已落地；**AD6 live 待另窗** |
+| **AD Sheet-aware 2nd SKU + gap/stage cap** | **Done*** — AD0–AD5；AD6 live 可与 AE 并行另窗（AD 合同保留） |
+| **AE Stage↔ui preflight（硬闭环）** | **Active** — AE0–AE6 已落地；**AE7 live 待另窗** |
+
+## Phase AE — Stage↔ui preflight (hard Context closed loop)
+
+**Why (AD live 复盘 Q1–Q4)：** 1–4 同源——**Host 用过期/臆造 stage 覆盖 live ui**。W 已建三桶 + tips「切槽看图」；AD 已 **否决假 GOAL**（弹层下 list/search）与 ResumeSpec dont；仍缺 **开跑闸门**：错误 stage 会被跑到 STUCK/BUDGET。墙钟相对 Y5~219s 变差的主因之一是失步空转 + Host gap，不是 Grounder 变慢。
+
+**North star 不变：** Host 定 task；mau 编排；Grounder 看图；L0 执行。  
+**不回撤** W/X/Y/Z/AA/AB/AC/AD；**不做** 美团 FSM / 第五 Agent / Session 自动改买 / 加长单槽代切枪。
+
+### Success metrics（三目标）
+
+| # | 目标 | 衡量 | 基线 | 本 Phase 期望 | 评估 |
+|---|------|------|------|---------------|------|
+| 1 | 完成 | 双杯 verify + 停支付；`CONTEXT_MISMATCH` 后 Host 跟 `resume.do` 仍能完成 | AD 可完成但易空转 | 完成率不降；失步空转枪 **↓** | **持平→升** |
+| 2 | 墙钟 | A→verify | Y~219s；AD 实测常 ≫5min | **先稳 ≲3.5min（Y）**；冲 ≤100s 仍北星；幸福 ≤5 枪；mismatch 后 0×同错 stage 重开 | **主升** |
+| 3 | 泛化 | 规则用 chrome 针 | AD 假 GOAL 针 | preflight 针通用（sheet/搜框/店卡/列表）；**零 SKU 字面进 mau**；`force_stage` 逃生 | **升** |
+
+**取舍：** ② 主验收；误拒时用 `force_stage=true` 保①；针集合冻结在 AE1，新增针须另开子相。
+
+### 问题→闸门映射（AD Q1–Q4）
+
+| AD 现象 | Preflight 针 ID | 冲突时 mau 行为 |
+|---------|-----------------|-----------------|
+| 店卡已出仍继续搜品牌 | **P-enter** | `CONTEXT_MISMATCH`；`do.goal`≈点店名卡进店；hints=店卡/自取相关 chrome，**非**再搜 |
+| B 未见货不举证就乱切 | **P-absent**（弱） | 不在入口强杀；在枪内/STUCK ResumeSpec 要求 explore 或下滑后再切 C（AE4）；入口只挡「搜框未开却 type」类 |
+| A1 已开搜框仍开「点搜索」或空等 | **P-searchbox** | 早 `GOAL_REACHED`（success 已是请输入商品名）**或** mismatch→`do`=直接 type SKU（若 progress 有下一针） |
+| 层已开仍写「去选规格」 | **P-sheet** | mismatch；`do`=只点「加入购物车」/success=`已添加N件`；`dont: type_query_while_sheet` |
+
+### Locked design
+
+#### 入口算法（每枪 `android_run` 开头）
+
+```
+observe(ui)  # 一次；计入 observe_ms / wall
+intent = classify_stage_intent(goal, tree_hints, success_check)  # 通用类别，非业务 FSM
+verdict = preflight(ui, intent, progress)
+if verdict.ok:
+    进入既有 run_loop
+elif force_stage:
+    journal preflight_bypassed; 进入 run_loop
+else:
+    返回 status=CONTEXT_MISMATCH
+         reason=verdict.code
+         task_patch + resume.do = verdict.repair   # 已填窄 goal/hints/success
+         不跑 Grounder 主环
+```
+
+#### Stage intent 类别（冻结集合，AE1）
+
+| intent | 启发式（goal/success/hints 子串） | 备注 |
+|--------|----------------------------------|------|
+| `open_search` | 顶栏搜索 / 放大镜 / 直到请输入商品名 | A1 |
+| `type_search` | 输入…并搜索 / type-in-run / 改搜 | B/C 搜 |
+| `open_spec` | 点…选规格 / 打开规格 | 开层 |
+| `confirm_add` | 加入购物车 / 选好了 / 已添加N件 | 加购 |
+| `enter_store` | 打开…进入…门店 / 搜索品牌并进入 | A |
+| `dismiss_sheet` | 关掉弹层 / 关闭规格 | C 前置 |
+| `other` | 其余 | **不拦截**（保③） |
+
+#### UI 谓词（复用 AD/AB，禁止新 SKU）
+
+| 谓词 | 来源 |
+|------|------|
+| `sheet_open` | `is_spec_sheet_open`（份量/杯型/已选规格） |
+| `searchbox_open` | 「请输入商品名」∈ blob |
+| `store_header` | `is_store_header_without_search` / 商家背景墙 |
+| `wrong_store` | `wrong_store_chrome` |
+| `list_shop_cards` | 列表 chrome + 店名卡模式（综合排序/起送等）且非 in-store 搜框——**仅用于 P-enter 提示，不自动点具体店** |
+
+#### 冲突矩阵（硬）
+
+| ui 状态 \ intent | open_search | type_search | open_spec | confirm_add | enter_store |
+|------------------|-------------|-------------|-----------|-------------|-------------|
+| sheet_open | MISMATCH→confirm/dismiss | MISMATCH | MISMATCH→confirm_add | OK | other |
+| searchbox_open | OK/早 GOAL | OK | OK | OK | — |
+| searchbox_open + intent=open_search | **早 GOAL 或 MISMATCH→type** | — | — | — | — |
+| sheet_open + intent=open_spec | — | — | **MISMATCH→confirm_add** | OK | — |
+| list_shop_cards + enter_store 已见可进店却 goal 仍「再搜」 | — | — | — | — | **MISMATCH→tap_store_card**（repair 通用文案） |
+
+`other` / 未知 ui → **放行**（避免误伤）。
+
+#### 返回合同
+
+- 新终端态：`CONTEXT_MISMATCH`（计入非 OK；**不**记 GOAL；**不**消耗 Host「同 done_when 第二枪」名额的成功侧）。  
+- `resume.next_actor=host`；`do` 必须可直接再调 `android_run`；`dont` 含触发针相关项。  
+- `task_patch.context.ui` = 刚 observe 的 ui；`context.stage` = **repair 后的 stage**（让 Host 看到校正）。  
+- `warnings[]` / `needs_confirm`：可选列出冲突摘要。  
+- MCP/CLI：`force_stage: bool = false`；journal `event=stage_preflight` `{ok, code, bypassed}`。
+
+#### Host 纪律（tips/rule，AE5）
+
+1. 收到 `CONTEXT_MISMATCH` → **禁止**原 goal 重发；必须用 `resume.do` 或按 ui 重写 stage。  
+2. GOAL 后仍 **立即**下一枪（AE 不解决 gap 思考时长，但减少「写错再跑」的 gap 税）。  
+3. Override 仅当 digest 明显错：`force_stage=true` 一次并看图。
+
+### Sub-phases
+
+| ID | Scope | Exit | ① | ② | ③ |
+|----|--------|------|---|---|---|
+| **AE0** | 本节 + AD Q1–Q4 映射；acceptance 骨架 | Docs **Done** | — | — | — |
+| **AE1** | `stage_preflight.py`：intent 分类 + 冲突矩阵纯函数 + unit | Code **Done** | → | ↑ | ↑ |
+| **AE2** | `android_run` / MCP / CLI：`CONTEXT_MISMATCH` + repair；`force_stage` | Code **Done** | ↑ | ↑↑ | → |
+| **AE3** | P-sheet + P-searchbox e2e unit | Code **Done** | ↑ | ↑↑ | ↑ |
+| **AE4** | P-enter + wrong_store + absent ResumeSpec | Code **Done** | ↑ | ↑ | ↑ |
+| **AE5** | tips / rule / playbook；`MCP_REV=phase-ae-preflight` | Docs **Done** | → | ↑ | ↑ |
+| **AE6** | acceptance KPI 表 | Docs **Done** | — | — | — |
+| **AE7** | Live（另窗） | acceptance | 验① | 验② | 验③ |
+
+**Order:** AE0–AE6 **Done** → **停** →（另窗 AE7）。
+
+### 文件落点（预期）
+
+| 路径 | 变更 |
+|------|------|
+| `src/mano_android_use/stage_preflight.py` | **新建**：classify + preflight + repair builders |
+| `src/mano_android_use/run_loop.py` | 入口调用；新终端态；continue_hint 识别 mismatch |
+| `src/mano_android_use/mcp_server.py` / `cli.py` | `force_stage`；文档字符串 |
+| `src/mano_android_use/success_check.py` | 复用谓词，尽量不复制 |
+| `src/mano_android_use/tips.py` + rule + playbook | Host 纪律 |
+| `tests/test_stage_preflight.py` | 矩阵单测 + mismatch 返回形 |
+| `docs/plan-next.md` / `acceptance.md` | 本合同 + KPI |
+| `examples/mcp.cursor.json` | `MCP_REV=phase-ae-preflight` |
+
+### 预期墙钟（幸福，对标 Y）
+
+| 段 | Y5 | AE 目标 |
+|----|-----|---------|
+| 枪数 | ~4 | ≤5（含 A1） |
+| mau Σ | ~98s | ≲120s（+入口 observe） |
+| Host gap 合计 | 较小 | ≪60s + **0×错 stage 空转** |
+| 墙合计 | ~219s | **≲210–230s 稳定带**（先平 Y，再冲 100s） |
+
+### Risks
+
+| 风险 | 缓解 |
+|------|------|
+| digest 漏「份量」→ 误放行 open_spec | 与 AD 相同谓词；误放行仍靠 AD3 假 GOAL；不靠 preflight 100% |
+| digest 假「份量」→ 误拒 | `force_stage`；journal bypass 计数 KPI |
+| P-enter 误伤「就是要换一家」 | intent=enter_store 且 goal 含「另一家/换店/离开」→ **放行** |
+| 变成暗 FSM | intent=`other` 默认放行；新针必须 AE 子相 + 三目标评估 |
+| Host 忽略 mismatch 原样重发 | tips/rule 硬句；二次同 code mismatch → `dont` 升级 + suggestion 加粗 |
+
+### 非目标（本 Phase）
+
+- 自动 `verify_cart` / 自动切槽  
+- mau 内写死「金烘*」  
+- 消灭 Host 思考 gap（只消灭错 stage 跑枪）  
+- 替换 AD sheet/list-first 配方（AE **加强执行**，不改 C 语义）
 
 ## Phase AD — Sheet-aware 2nd SKU + Host gap / stage cap
 
