@@ -356,8 +356,14 @@ def continue_hint_for_run(
     if not cart_count_ge1:
         # Also accept counted chrome in digest/summary (Host may lag world).
         cart_count_ge1 = bool(re.search(r"已添加\s*\d+\s*件", summary_blob))
+    from .success_check import is_spec_sheet_open, wrong_store_chrome
+
+    sheet_open = is_spec_sheet_open(summary_blob)
+    wrong_storeish = wrong_store_chrome(summary_blob)
     # Phase Z2: after successful add, store-header → type-in-run, not 外送.
-    post_add_header = bool(done and cart_count_ge1 and headerish)
+    post_add_header = bool(done and cart_count_ge1 and headerish and not sheet_open)
+    # Phase AD: after add (or mid-C) with spec sheet still up — dismiss then list-tap.
+    post_add_sheet = bool(cart_count_ge1 and sheet_open)
     if done:
         suggestion = (
             "Goal reached. Before advancing the next slot, open "
@@ -365,9 +371,19 @@ def continue_hint_for_run(
             "world-state (SKU in cart / price), not bare 已添加. Carry "
             "progress/screen_digest; do not HOME/force-stop. Optional follow-up: "
             "short android_run with omit_package= and cold_start=false only if "
-            "refining the same screen."
+            "refining the same screen. Merge task_patch then immediately next run "
+            "(Phase AD gap: no long recap)."
         )
-        if post_add_header:
+        if post_add_sheet:
+            suggestion += (
+                " Phase AD: spec sheet still open after add — next gun dismiss "
+                "sheet (not 去结算), then if 2nd SKU row is already on the list "
+                "tap its「选规格」→「加入购物车」; do NOT type_query_while_sheet / "
+                "reopen_search / L0 main loop. type-replace only if find shows ABSENT."
+            )
+            if not hints or hints == ["外送", "选规格"] or hints == ["请输入商品名"]:
+                hints = ["选规格", "加入购物车"]
+        elif post_add_header:
             suggestion += (
                 " Phase Z: after add, UI looks like store header — next gun "
                 "type-in-run: tap「请输入商品名」then search next SKU; "
@@ -381,13 +397,29 @@ def continue_hint_for_run(
             "Resume with a short android_run from the current screen; "
             "omit package= (or cold_start=false) so mau does not force-stop; "
             "avoid L0 as the main loop. Prefer resume.do fields; honor dont[]. "
-            "Phase U: open evidence_refs.screenshot before rewriting the goal."
+            "Phase U: open evidence_refs.screenshot before rewriting the goal. "
+            "Phase AD: after STUCK use ≤1 find or replace hints — no L0 chain."
         )
         if early_stuck:
             suggestion += (
                 " Phase T: find → replace tree_hints → in-store short run; "
                 "do NOT reopen_search_enter (search results → re-enter store) "
                 "unless find shows you left the store package/chrome."
+            )
+        if post_add_sheet or (sheet_open and early_stuck):
+            suggestion += (
+                " Phase AD: spec sheet open — dismiss first, then list-tap next "
+                "SKU「选规格」; dont type_query_while_sheet / reopen_search_enter."
+            )
+            if not hints or "请输入商品名" in hints:
+                hints = [h for h in hints if h != "请输入商品名"] or [
+                    "选规格",
+                    "加入购物车",
+                ]
+        if wrong_storeish:
+            suggestion += (
+                " Phase AD: wrong-store chrome (便利店/超市) — leave shop, "
+                "waimai-search the brand; do NOT explore_list as main recovery / L0."
             )
         if "wrong_package" in reason_l or "package want" in reason_l:
             suggestion += (
@@ -458,6 +490,14 @@ def continue_hint_for_run(
     if post_add_header:
         dont.append("l0_swipe_menu")
         dont.append("tap_外送_after_add")
+    if post_add_sheet or (sheet_open and (done or early_stuck)):
+        dont.append("type_query_while_sheet")
+        dont.append("reopen_search_enter")
+        if "L0_main_loop" not in dont:
+            dont.append("L0_main_loop")
+    if wrong_storeish and not done:
+        dont.append("explore_as_main_recovery")
+        dont.append("L0_main_loop")
     return {
         # Legacy keys (compat)
         "action": "android_run",

@@ -1,7 +1,7 @@
 {
   "id": "meituan-dual-drink-cart",
   "role": "production",
-  "description": "PRODUCTION Meituan dual-SKU. Phase AC: A strong arrive → A1 顶栏搜索 until 请输入商品名 → B/C type-in-run → verify. A2 default skip. No SKU hints on store header. Wall ≤100s. Cursor: N× short android_run via slots.",
+  "description": "PRODUCTION Meituan dual-SKU. Phase AD: A→A1→B→C→verify. C=dismiss sheet then list-tap 2nd SKU (type-replace only if ABSENT). A2 default skip. No SKU hints on store header. Wall ≤100s. Cursor: N× short android_run via slots.",
   "goal_card": {
     "intent": "点两杯饮品并停在可结算购物车",
     "params": {
@@ -19,7 +19,7 @@
       "package": "com.sankuai.meituan",
       "max_steps": 10,
       "tree_hints": ["外卖", "搜索", "柠檬茶"],
-      "goal": "打开美团外卖，搜索「柠檬茶」并进入目标店（须「请输入商品名」或「商家背景墙」+「外送/自取」；列表「堂食店」不算）。不要为进店点外送露菜单选规格。不要支付。",
+      "goal": "打开美团外卖，搜索「柠檬茶」并进入目标店（须「请输入商品名」或「商家背景墙」+「外送/自取」；列表「堂食店」/便利店/超市不算）。不要为进店点外送露菜单选规格。不要支付。",
       "success_check": {
         "package": "com.sankuai.meituan",
         "labels_any": ["请输入商品名", "商家背景墙", "外送", "自取"],
@@ -52,7 +52,7 @@
       "id": "B_add_lemon_tea",
       "max_steps": 10,
       "tree_hints": ["请输入商品名", "柠檬茶", "手打柠檬", "加入购物车"],
-      "goal": "搜框已开：type-in-run 搜第一杯并选规格加入购物车。成功见「已添加1件」。不要点外送、不要支付。",
+      "goal": "搜框已开：type-in-run 搜第一杯并选规格加入购物车。成功见「已添加1件」。不要点外送、不要支付。弹层未关则下一枪先关层。",
       "success_check": {
         "package": "com.sankuai.meituan",
         "labels_any": ["已添加1件", "已添加 1 件"],
@@ -62,8 +62,8 @@
     {
       "id": "C_add_second_drink",
       "max_steps": 10,
-      "tree_hints": ["奶茶", "加入购物车"],
-      "goal": "同一店内 type-in-run 改搜第二杯并加购。成功须「已添加2件」。不要支付。",
+      "tree_hints": ["奶茶", "选规格", "加入购物车"],
+      "goal": "第2杯：关规格弹层（勿去结算）；列表已有第2杯则点「选规格」→「加入购物车」。仅 ABSENT 才改搜。成功「已添加2件」。不要支付、不要 L0。",
       "success_check": {
         "package": "com.sankuai.meituan",
         "labels_any": ["已添加2件", "已添加 2 件"],

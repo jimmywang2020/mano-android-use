@@ -34,7 +34,74 @@
 | **Z Wall ≤100s** | **Done*** — Z0–Z4 PASS；Z5 live FAIL*/PASS*混（进店 A2 税；未达 ≤100s） |
 | **AA Arrive→search-add** | **Done*** — AA0–AA4 PASS；AA5 live FAIL*（堂食店假到店→explore→-32001） |
 | **AB Strong arrive + task↔ui** | **Done*** — AB0–AB5 PASS；AB6 live PASS* 墙钟~523s（完成；店头 SKU explore 税） |
-| **AC Open-search handoff** | **Active** — AC0–AC4；AC5 live 待另一窗口验收 |
+| **AC Open-search handoff** | **Done*** — AC0–AC4 PASS；AC5×5 FAIL* 墙钟（最佳~342s；中位~9min）→ **Phase AD** |
+| **AD Sheet-aware 2nd SKU + gap/stage cap** | **Active** — AD0–AD5 已落地；**AD6 live 待另窗** |
+
+## Phase AD — Sheet-aware 2nd SKU + Host gap / stage cap
+
+**Why (AC5×5 + #4/#5 人眼）：** A1/`store_header_sku_gate` 已杀掉店头 SKU explore。墙钟仍 **5.7–15.7min**（最佳~342s）。mau 幸福核 ~135–180s；**墙−mau ≈ Host gap**。第2杯是主抖动：
+
+| 实测 | 现象 | 正确 stage |
+|------|------|------------|
+| **#4** | 金烘拿铁「搜→加→STUCK→再搜」循环 | 关层/确认加购闭环；禁止同目标第三枪 |
+| **#5** | 美式弹层未关，列表**已有**金烘拿铁；Host 仍改搜 | **dismiss 弹层 → 列表点拿铁选规格 → 加入购物车** |
+
+**不回撤** AC 开搜 / AB 强到店 / explore×budget；**不做** 美团 FSM / 加长单槽 / 回店头 SKU explore / **把 type-replace 当第2杯默认**。
+
+### Success metrics（三目标）
+
+| # | 目标 | 衡量 | 基线 (AC5) | 本 Phase 期望 | 评估 |
+|---|------|------|------------|---------------|------|
+| 1 | 完成任务 | 双杯 `verify_cart` + 停支付前 | 2/5 稳完成；#4/#5 第2杯失败/空转 | ≥4/5 完成；列表已曝光时 **0×改搜空转** | **持平→略升**（修失败模，不牺牲已完成路径） |
+| 2 | 墙钟 | A→verify | 最佳 342s / 中位~9min / 最差~16min | 先稳 **≲220s**（平 Y）；冲 **≤100s**；幸福 **≤5×android_run** | **主升** |
+| 3 | 泛化 | 不绑死 SKU 字面 | 开搜通用；C 仍「改搜」教条 | C：**sheet/list-first**；type-replace **仅 ABSENT**；错店早停通用 | **升** |
+
+**取舍：** ② 主验收；① 禁止弹层下「见到 SKU₂」假 GOAL；③ slots/tips 写通用「关层→列表选规格」，**禁止**瑞幸品名进 mau 核心。
+
+### Locked design
+
+**幸福路径：** `A → A1 → B(第1杯至已添加1件) → C(关层?→列表选规格→已添加2件) → verify_cart`
+
+- 若 B 结果**已含**第2杯：C **禁止** type-replace / reopen_search。
+- 仅画面/`find` 确认 ABSENT 才允许 **一枪** type-replace，再 add。
+- GOAL 后立即下一枪；STUCK 后 ≤1×find 或换 hints；**L0=0** 主环。
+- 同一 `done_when` 最多 2 枪；第3枪同目标 = Host 违规。
+
+**mau 最小护栏：**
+
+1. 见 `份量|杯型|已选规格` 且 goal 在追改搜/搜框 → **不**记搜框 GOAL；`dont: type_query_while_sheet` / `reopen_search_enter`。
+2. `confirm_add` 后仍 sheet → ResumeSpec 指关层或下一 SKU 行，不是 A1/改搜。
+3. Host C 建议 `banned_hint` 上一杯 SKU，防 tree_shortcut 点回（#5）。
+
+### Sub-phases
+
+| ID | Scope | Exit | ① | ② | ③ |
+|----|--------|------|---|---|---|
+| **AD0** | 本节 + AC5/#4/#5 | Docs **Done** | — | — | — |
+| **AD1** | tips/rule/playbook：即时续跑；禁 L0；C=sheet/list-first | Docs **Done** | → | ↑↑ | ↑ |
+| **AD2** | slots/plan/recipe：≤5 枪；重写 C | Docs **Done** | ↑ | ↑↑ | ↑ |
+| **AD3** | mau sheet 假 GOAL 护栏 + ResumeSpec + unit | Code **Done** | ↑ | ↑ | ↑ |
+| **AD4** | 错店 chrome arrive veto + ResumeSpec | Code **Done** | → | ↑ | ↑ |
+| **AD5** | acceptance KPI | Docs **Done** | — | — | — |
+| **AD6** | Live（另窗） | acceptance | 验 | 验 | 验 |
+
+**Order:** AD0–AD5 **Done** → **停** →（另窗 AD6）。
+
+### 预期墙钟拆解（幸福）
+
+| 段 | AC5 典型 | AD 目标 |
+|----|----------|---------|
+| A+A1+B | ~40–60s mau | 同 |
+| C 第2杯 | 3–8 枪 / 数分钟墙 | **1 枪** list+add（改搜仅 ABSENT） |
+| Host gap | 往往 > mau Σ | 总 gap ≪ 60s |
+| **墙合计** | 342s–16min | **≲220s 门槛；≤100s 冲刺** |
+
+### Risks
+
+- 误点「去结算」→ forbid 支付文案；dismiss 避开结算。
+- 列表无第2杯仍禁改搜 → 伤①；故 ABSENT 才 type-replace。
+- 只改 docs 不改 mau → #5 假 GOAL 仍在；**AD3 必做**。
+- Host 不守 gap → ② 仍败；live 记 gap KPI。
 
 ## Phase M — Anti-redo (closed)
 
@@ -305,9 +372,11 @@
 | **AC2** | tips + rule + playbook | Docs | **2↑** |
 | **AC3** | store-header skip SKU embed + unit | Code | **2↑** |
 | **AC4** | acceptance KPI | Docs | — |
-| **AC5** | Live 瑞幸双杯 | acceptance | **1+2** |
+| **AC5** | Live 瑞幸双杯 ×5 | acceptance FAIL* | **1↑ 2✗** → AD |
 
 **Order:** AC0 → AC1 ∥ AC2 → AC3 → AC4 → AC5。
+
+**AC5 结论：** 开搜交接 **有效**；墙钟 **未达标**（最佳 342s / 中位~9min）。详见 acceptance AC5 表 → **Phase AD**。
 
 ## Phase AB — Strong arrive + task↔ui (Y backbone) — Done*
 

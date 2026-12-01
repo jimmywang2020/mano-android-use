@@ -43,6 +43,11 @@ _CART_CHROME_WEAK_EXACT: frozenset[str] = frozenset(
     {"已添加", "去结算", "结算", "购物车", "起送"}
 )
 
+# Phase AD3: SKU list/search DONE while a prior spec sheet still occludes the UI.
+_SPEC_SHEET_MARKERS: tuple[str, ...] = ("份量", "杯型", "已选规格")
+# Phase AD4: convenience/supermarket chrome ≠ cafe/store-arrive.
+_WRONG_STORE_CHROME: tuple[str, ...] = ("便利店", "超市")
+
 
 def arrive_proof_ok(blob: str) -> bool:
     """Strong store-arrive: in-store search box OR header wall + 外送/自取."""
@@ -51,6 +56,37 @@ def arrive_proof_ok(blob: str) -> bool:
         return True
     if "商家背景墙" in b and ("外送" in b or "自取" in b):
         return True
+    return False
+
+
+def is_spec_sheet_open(blob: str) -> bool:
+    """True when Meituan-class SKU spec sheet chrome is visible."""
+    b = blob or ""
+    return any(m in b for m in _SPEC_SHEET_MARKERS)
+
+
+def wrong_store_chrome(blob: str) -> bool:
+    """便利店/超市 chrome without strong cafe/in-store arrive proof."""
+    b = blob or ""
+    if not any(m in b for m in _WRONG_STORE_CHROME):
+        return False
+    if arrive_proof_ok(b):
+        return False
+    return True
+
+
+def _check_targets_sheet_or_cart(check: "SuccessCheck") -> bool:
+    """Host intentionally finishing open_spec / confirm_add / cart-count."""
+    labs = [str(x) for x in (check.labels_any or [])] + [
+        str(x) for x in (check.labels_all or [])
+    ]
+    for lab in labs:
+        if any(m in lab for m in _SPEC_SHEET_MARKERS):
+            return True
+        if "加入购物车" in lab or lab in {"选好了", "加购"}:
+            return True
+        if "已添加" in lab and any(ch.isdigit() for ch in lab):
+            return True
     return False
 
 
@@ -288,6 +324,27 @@ def evaluate_success(
                 "arrive_proof_weak ≠ store-arrive "
                 "(need 请输入商品名 or 商家背景墙+(外送|自取))"
             )
+
+    # Phase AD4: 便利店/超市 chrome must not pass arrive-oriented checks.
+    if arrive_oriented and wrong_store_chrome(blob):
+        if not any("wrong_store" in r for r in reasons):
+            reasons.append(
+                "wrong_store_chrome ≠ arrive "
+                "(便利店/超市 without 请输入商品名 or 商家背景墙+(外送|自取))"
+            )
+
+    # Phase AD3: list/search success while spec sheet still open is false DONE
+    # (AC5 #5: 美式弹层下透出「金烘拿铁/选规格」≠ 搜框/列表阶段完成).
+    if (
+        is_spec_sheet_open(blob)
+        and not _check_targets_sheet_or_cart(check)
+        and not check.is_empty()
+    ):
+        reasons.append(
+            "spec_sheet_open ≠ list/search DONE "
+            "(dismiss 份量/杯型/已选规格 sheet before list/search success; "
+            "or set success to 加入购物车/已添加N件/份量)"
+        )
 
     for needle in check.forbid_labels:
         if _present(needle):

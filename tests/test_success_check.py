@@ -315,6 +315,57 @@ def test_list_chrome_选规格_not_enter_store():
     assert instore.ok
 
 
+def test_spec_sheet_blocks_list_search_done_ad():
+    """Phase AD3: 美式弹层下透出拿铁/选规格 ≠ list/search GOAL."""
+    under_sheet = evaluate_success(
+        SuccessCheck(labels_any=["埃塞金烘拿铁", "选规格"]),
+        package="com.sankuai.meituan",
+        summary=(
+            "labels=[金烘美式, 埃塞金烘美式, 选规格, 埃塞金烘拿铁, "
+            "份量, 杯型, 已选规格：默认、超大杯]"
+        ),
+        xml="",
+    )
+    assert not under_sheet.ok
+    assert any("spec_sheet_open" in r for r in under_sheet.reasons)
+
+    cart_ok = evaluate_success(
+        SuccessCheck(labels_any=["已添加1件", "已添加 1 件"]),
+        package="com.sankuai.meituan",
+        summary="labels=[份量, 杯型, 已选规格, 已添加1件, 去结算]",
+        xml="",
+    )
+    assert cart_ok.ok
+
+    open_spec_ok = evaluate_success(
+        SuccessCheck(labels_any=["份量", "杯型", "加入购物车"]),
+        package="com.sankuai.meituan",
+        summary="labels=[份量, 杯型, 已选规格, 加入购物车, 埃塞金烘拿铁]",
+        xml="",
+    )
+    assert open_spec_ok.ok
+
+
+def test_wrong_store_chrome_not_arrive_ad():
+    """Phase AD4: 便利店/超市 without strong arrive ≠ cafe enter."""
+    convenience = evaluate_success(
+        SuccessCheck(labels_any=["请输入商品名", "商家背景墙", "外送", "自取"]),
+        package="com.sankuai.meituan",
+        summary="labels=[全家便利店（创智云城二店）, 综合分, 美团快送, ¥20起送]",
+        xml="",
+    )
+    assert not convenience.ok
+    assert any("wrong_store" in r or "arrive_proof" in r for r in convenience.reasons)
+
+    cafe = evaluate_success(
+        SuccessCheck(labels_any=["请输入商品名", "商家背景墙", "外送"]),
+        package="com.sankuai.meituan",
+        summary="labels=[商家背景墙, 瑞幸咖啡, 外送, 自取]",
+        xml="",
+    )
+    assert cafe.ok
+
+
 def test_store_header_arrive_ok_and_tab_alone_veto():
     """Phase AB: 店头 商家背景墙+外送 OK；裸外送 veto."""
     header = evaluate_success(

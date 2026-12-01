@@ -352,14 +352,43 @@ See [`docs/plan-next.md`](plan-next.md) Phase AC. 对标 Y5~219s / AB6~523s。
 - [x] **AC2** tips/rule/playbook
 - [x] **AC3** store-header skip SKU embed + unit
 - [x] **AC4** acceptance KPI 表
-- [ ] **AC5** Live 瑞幸双杯（另一窗口验收）
+- [x] **AC5** Live 瑞幸双杯（MCP reload `phase-ac`）→ FAIL* 墙钟 → **Phase AD**
 
 | Check | Date | Result | Notes |
 |-------|------|--------|-------|
 | AC0–AC4 | 2026-12-01 | PASS | A1 open-search + header SKU embed skip; unit |
-| AC5 live | — | — | 墙钟先平 Y≲220s、冲≤100s；≤4×android_run；L0=0；A1 开火或已见搜框 skip；店头 0×SKU explore；双杯 verify |
+| AC5 live ×5 | 2026-12-01 | FAIL* | 墙钟 8m53 / **5m42** / 6m49 / 15m44 / 10m55（中位~9min）；店头 `store_header_sku_gate` 已开火；税转 Host gap + 阶段爆炸 + 第2杯改搜；未达 Y≲220 / ≤100 |
 
-**AC5 KPI（必记）：** 墙钟 A→D；mau Σ；`android_run` 次数；Host L0；是否 `store_header_sku_gate`；是否顶栏「搜索」；explore ABSENT 次数；身份核实。
+**AC5 KPI（实测摘要）：**
+
+| # | SKU | 墙钟 | mau Σ（估） | `android_run` | A1 / header gate | 完成 2件 | 主税 |
+|---|-----|------|-------------|---------------|------------------|----------|------|
+| 1 | 冰美式+冰拿铁 | 8m53 (~533s) | ~178s | 8 | A1✓ / gate✓ | OK（已添加2件） | fat B STUCK 79s；Host gap after STUCK 36–66s |
+| 2 | 金烘美式+金烘拿铁 | **5m42 (~342s)** | ~135s | 10 | A1✓ / gate✓ | OK | 阶段切碎；第2杯改搜 STUCK×2；仍≫100s |
+| 3 | 同上 | 6m49 (~409s) | ~136s | ~9 | A1✓ | 偏残（弹层/未稳 verify） | 加第2杯 `no_progress`；再开搜 explore ABSENT |
+| 4 | 同上 | 15m44 (~944s) | 高变 | ≫4 | 混 | 不稳 | 长恢复链 + Host 间隙 80–160s |
+| 5 | 同上 | 10m55 (~655s) | ~115s | 8 | A1✓ | FAIL（卡改搜金烘拿铁） | A BUDGET；第2杯 type-replace STUCK；Host gap 215s/179s |
+
+**相对 AB6：** 店头 SKU embed 税已杀掉（多次 `explore_embed_skipped: store_header_sku_gate` / `surface_gate`）；**墙钟未优于 Y5~219s**（最佳 342s 仍 >Y；中位 ≫AB6 完成核）。下一步 **Phase AD**（sheet/list-first C + gap + 错店早停）。
+
+## Phase AD — Sheet-aware 2nd SKU + gap / stage cap
+
+See [`docs/plan-next.md`](plan-next.md) Phase AD. 对标 AC5 最佳~342s / Y≲220s / ≤100s。
+
+- [x] **AD0** Contract: plan-next + AC5/#4/#5
+- [x] **AD1** tips/rule/playbook：即时续跑；C=sheet/list-first；禁 L0 主环
+- [x] **AD2** slots/plan/recipe：重写 C；≤5 枪
+- [x] **AD3** mau：`spec_sheet_open` 假 GOAL 护栏 + ResumeSpec `type_query_while_sheet` + unit
+- [x] **AD4** mau：`wrong_store_chrome` arrive veto + ResumeSpec + unit
+- [x] **AD5** acceptance KPI 表
+- [ ] **AD6** Live 瑞幸双杯（另一窗口验收）
+
+| Check | Date | Result | Notes |
+|-------|------|--------|-------|
+| AD0–AD5 | 2026-12-01 | PASS | sheet/list-first C; spec_sheet + wrong_store gates; unit |
+| AD6 live | — | — | 墙≲220s 门槛 / 冲≤100s；≤5×android_run；C 0×改搜空转（列表已曝光）；L0=0；verify 双杯 |
+
+**AD6 KPI（必记）：** 墙钟；mau Σ；枪数；Host gap（GOAL→下一枪）；C 是否关层+列表点选；是否改搜；`spec_sheet_open` / `wrong_store` 是否开火；verify。
 
 
 ## Phase 6 — B-path `android_run(goal)` (no LangGraph)

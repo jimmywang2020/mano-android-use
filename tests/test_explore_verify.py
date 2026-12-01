@@ -62,6 +62,44 @@ def test_continue_hint_post_add_header_type_in_run_not_waimai():
     assert "外送" not in hint["do"]["tree_hints"]
 
 
+def test_continue_hint_post_add_sheet_list_first_ad():
+    """Phase AD: GOAL + cart≥1 with spec sheet → dismiss + list-tap, not type-replace."""
+    hint = continue_hint_for_run(
+        goal="加购金烘美式见已添加1件",
+        status="GOAL_REACHED",
+        reason="",
+        last_summary=(
+            "labels=[金烘美式, 埃塞金烘美式, 选规格, 埃塞金烘拿铁, 份量, 杯型, 已添加1件]"
+        ),
+        screen_digest={
+            "labels": ["份量", "杯型", "已选规格", "埃塞金烘拿铁", "选规格", "已添加1件"]
+        },
+        progress={"world": {"cart_count": 1, "sku_keys": ["埃塞金烘美式"]}},
+        tree_hints=["请输入商品名"],
+    )
+    assert hint["next_actor"] == "done"
+    assert "type_query_while_sheet" in hint["dont"]
+    assert "reopen_search_enter" in hint["dont"]
+    assert "Phase AD" in hint["suggestion"]
+    assert "请输入商品名" not in hint["do"]["tree_hints"]
+    assert "选规格" in hint["do"]["tree_hints"]
+
+
+def test_continue_hint_wrong_store_chrome_ad():
+    """Phase AD4: 便利店 chrome → leave + brand search, not explore main recovery."""
+    hint = continue_hint_for_run(
+        goal="进入瑞幸门店",
+        status="STUCK",
+        reason="no_progress",
+        last_summary="labels=[全家便利店（创智云城二店）, 综合分, 美团快送, ¥20起送]",
+        screen_digest={"labels": ["全家便利店（创智云城二店）", "综合分", "美团快送"]},
+        tree_hints=["瑞幸咖啡"],
+    )
+    assert "explore_as_main_recovery" in hint["dont"]
+    assert "Phase AD" in hint["suggestion"]
+    assert "wrong-store" in hint["suggestion"] or "便利店" in hint["suggestion"]
+
+
 def test_continue_hint_error_on_store_header_suggests_search():
     """Phase AC: VLM ERROR on store header → 顶栏搜索 ResumeSpec, not 外送."""
     hint = continue_hint_for_run(
