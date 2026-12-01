@@ -16,6 +16,21 @@ from .tree import label_index
 _SEARCH_BOX_NEEDLES: tuple[str, ...] = ("请输入商品名", "请输入商品")
 _MENU_PROOF_NEEDLES: tuple[str, ...] = ("选规格", "加入购物车")
 
+# Phase Z1: 「选规格」on waimai shop-list chrome is not enter-store DONE.
+# Prefer strong list markers — bare「起送」also appears on in-store cart bars.
+_LIST_CHROME_NEEDLES: tuple[str, ...] = (
+    "综合排序",
+    "0元起送",
+    "减配送费",
+    "30分钟送达",
+)
+_INSTORE_PROOF_NEEDLES: tuple[str, ...] = (
+    "请输入商品名",
+    "请输入商品",
+    "点菜",
+    "加入购物车",
+)
+
 # Phase U2: bare cart chrome alone must not count as acquire DONE (残车假 GOAL).
 # Counted「已添加N件」is allowed as intentional cart-size proof; bare「已添加」/「去结算」is not.
 _CART_CHROME_WEAK_EXACT: frozenset[str] = frozenset(
@@ -237,6 +252,17 @@ def evaluate_success(
                         "cart_chrome_alone ≠ acquire "
                         "(need sku in labels_all, or non-chrome labels_any; "
                         "裸已添加/去结算 is residual-cart chrome)"
+                    )
+            # Soft gate Phase Z1: 选规格 on shop-list chrome ≠ enter-store.
+            # Cross-check: list markers present AND no in-store proof.
+            if hit == "选规格" or "选规格" in hit:
+                list_chrome = any(_present(m) for m in _LIST_CHROME_NEEDLES)
+                instore = any(_present(m) for m in _INSTORE_PROOF_NEEDLES)
+                if list_chrome and not instore:
+                    reasons.append(
+                        "list_chrome+选规格 ≠ enter-store "
+                        "(need 请输入商品名/点菜/加入购物车; "
+                        "外卖列表卡片选规格 alone is not menu)"
                     )
 
     for needle in check.forbid_labels:

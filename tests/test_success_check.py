@@ -284,6 +284,26 @@ def test_search_box_alone_not_menu_goal():
     assert with_menu.ok
 
 
+def test_list_chrome_选规格_not_enter_store():
+    """Phase Z1: 选规格 on waimai list chrome without in-store proof ≠ GOAL."""
+    listed = evaluate_success(
+        SuccessCheck(labels_any=["选规格"]),
+        package="com.sankuai.meituan",
+        summary="labels=[综合排序, 30分钟送达, 减配送费, 瑞幸咖啡, 选规格]",
+        xml="",
+    )
+    assert not listed.ok
+    assert any("list_chrome" in r for r in listed.reasons)
+
+    instore = evaluate_success(
+        SuccessCheck(labels_any=["选规格"]),
+        package="com.sankuai.meituan",
+        summary="labels=[请输入商品名, 选规格, 生椰拿铁, 标准美式]",
+        xml="",
+    )
+    assert instore.ok
+
+
 def test_early_stop_on_success_check(monkeypatch):
     class _S:
         run_id = "r"

@@ -304,13 +304,17 @@ def continue_hint_for_run(
         f"{last_summary} "
         f"{' '.join(str(x) for x in (digest.get('labels') or [])[:24])}"
     )
+    # Store-header chrome (Y1/Z2). Do not treat in-menu「点菜 已选中」as header.
+    _HEADER_MARKERS = ("外送", "堂食店", "商家背景墙", "自取")
+    headerish = (
+        ("选规格" not in summary_blob)
+        and any(m in summary_blob for m in _HEADER_MARKERS)
+        and ("点菜 已选中" not in summary_blob)
+        and ("请输入商品名" not in summary_blob)
+    )
     store_header_resume = (
         (not done)
-        and ("选规格" not in summary_blob)
-        and any(
-            m in summary_blob
-            for m in ("外送", "堂食店", "商家背景墙", "点菜", "自取")
-        )
+        and headerish
         and status
         in {
             TERMINAL_STUCK,
@@ -319,8 +323,17 @@ def continue_hint_for_run(
             "BUDGET_EXCEEDED",
             "TIME_BUDGET",
             "STUCK",
+            "ERROR",  # e.g. VLM parse fail while still on store header
         }
     )
+    world = prog.get("world") if isinstance(prog.get("world"), dict) else {}
+    cart_n = world.get("cart_count")
+    cart_count_ge1 = isinstance(cart_n, int) and cart_n >= 1
+    if not cart_count_ge1:
+        # Also accept counted chrome in digest/summary (Host may lag world).
+        cart_count_ge1 = bool(re.search(r"已添加\s*\d+\s*件", summary_blob))
+    # Phase Z2: after successful add, store-header → type-in-run, not 外送.
+    post_add_header = bool(done and cart_count_ge1 and headerish)
     if done:
         suggestion = (
             "Goal reached. Before advancing the next slot, open "
@@ -330,6 +343,14 @@ def continue_hint_for_run(
             "short android_run with omit_package= and cold_start=false only if "
             "refining the same screen."
         )
+        if post_add_header:
+            suggestion += (
+                " Phase Z: after add, UI looks like store header — next gun "
+                "type-in-run: tap「请输入商品名」then search next SKU; "
+                "do NOT tap_外送_after_add / l0_swipe_menu / A2 外送."
+            )
+            if not hints or hints == ["外送", "选规格"]:
+                hints = ["请输入商品名"]
         next_actor = "done"
     else:
         suggestion = (
@@ -404,6 +425,9 @@ def continue_hint_for_run(
             dont.append("explore_again_same_surface")
     if store_header_resume:
         dont.append("l0_swipe_menu")
+    if post_add_header:
+        dont.append("l0_swipe_menu")
+        dont.append("tap_外送_after_add")
     return {
         # Legacy keys (compat)
         "action": "android_run",

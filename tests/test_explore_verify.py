@@ -40,6 +40,54 @@ def test_continue_hint_store_header_dont_l0_swipe_menu():
     assert hint["do"]["tree_hints"] == ["外送", "选规格"]
 
 
+def test_continue_hint_post_add_header_type_in_run_not_waimai():
+    """Phase Z2: GOAL + cart≥1 on store header → type-in-run, not 外送."""
+    hint = continue_hint_for_run(
+        goal="加购冰美式见已添加1件",
+        status="GOAL_REACHED",
+        reason="",
+        last_summary="labels=[商家背景墙, 瑞幸咖啡, 外送, 堂食店, 已添加1件]",
+        screen_digest={"labels": ["商家背景墙", "外送", "堂食店", "已添加1件"]},
+        progress={"world": {"cart_count": 1, "sku_keys": ["标准美式"]}},
+        tree_hints=["外送", "选规格"],
+    )
+    assert hint["next_actor"] == "done"
+    assert "tap_外送_after_add" in hint["dont"]
+    assert "l0_swipe_menu" in hint["dont"]
+    assert "Phase Z" in hint["suggestion"]
+    assert "请输入商品名" in hint["do"]["tree_hints"]
+    assert "外送" not in hint["do"]["tree_hints"]
+
+
+def test_continue_hint_error_on_store_header_suggests_waimai():
+    """Phase Z: VLM ERROR while still on store header → 外送 ResumeSpec."""
+    hint = continue_hint_for_run(
+        goal="进瑞幸见选规格",
+        status="ERROR",
+        reason="VLM unparseable",
+        last_summary="labels=[商家背景墙, 外送, 堂食店]",
+        screen_digest={"labels": ["商家背景墙", "外送", "堂食店"]},
+        tree_hints=[],
+    )
+    assert "l0_swipe_menu" in hint["dont"]
+    assert "Phase Y" in hint["suggestion"]
+    assert hint["do"]["tree_hints"] == ["外送", "选规格"]
+
+
+def test_continue_hint_in_menu_diancai_not_header():
+    """「点菜 已选中」is menu, not store-header 外送 resume."""
+    hint = continue_hint_for_run(
+        goal="加购",
+        status="STUCK",
+        reason="no_progress",
+        last_summary="labels=[商家背景墙, 点菜 已选中, 新品上市, 鲜萃奶茶]",
+        screen_digest={"labels": ["商家背景墙", "点菜 已选中", "新品上市"]},
+        tree_hints=["冰美式"],
+    )
+    assert "l0_swipe_menu" not in hint["dont"]
+    assert hint["do"]["tree_hints"] == ["冰美式"]
+
+
 class _FakeSession:
     def __init__(self, *, pages: list[dict]):
         self.run_id = "t"

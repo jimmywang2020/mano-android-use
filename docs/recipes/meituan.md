@@ -56,20 +56,21 @@ verify_cart(sku_keys=标准美式,全冰经典拿铁, forbid=生椰拿铁, min_c
 
 **Phase W：** 进店后找 SKU **优先店内搜 `android_run`**（见 U5 `140653` 路径）；`explore_list` 仅用于断言 ABSENT（默认不 BACK）。若返回 `ui.dirty` / `surface_guess=list|home`（综合排序/起送），先回店内再探——勿当店内无货。进店 hints 里的品牌名（瑞幸）**不会**触发 embed explore。续跑务必带 `progress_json`（`task` 桶）。
 
-**Phase X/Y 最短墙钟（冲 ≲3min，4 枪）：**
+**Phase Z 最短墙钟（冲 ≤100s，≤3 枪 + verify）：**
 
-1. **A** 搜品牌/品类进店（hints 只用 `外卖,搜索,外送` — **不要**把门店地址放进 `tree_hints`）→ 见「选规格」。若停店头：一支 `android_run` 点「外送」（`dont: l0_swipe_menu`），禁止 Host 滑菜单链。  
-2. **B** 店内搜第一杯可加购名 → 选规格 → `已添加1件`（**type-in-run**；菜单页不要 embed explore）  
-3. **C** **同一枪内**把搜索改成第二杯**具体名**并加购（忌宽词近义；`forbid` 近义）→ `已添加2件`；禁止 L0 清框/type 主环  
+1. **A** 搜品牌/品类进店（hints 只用 `外卖,搜索,<品牌>` — **禁止**「选规格」、门店地址）→ 真菜单「选规格」。仅当 A **STUCK/BUDGET 停店头** 才开 A2 点「外送」（`dont: l0_swipe_menu`）。  
+2. **B** 店内搜第一杯 → 选规格 → `已添加1件`（**type-in-run**）。若加购后掉店头：下一枪跟 ResumeSpec 点「请输入商品名」（`dont: tap_外送_after_add`），**不要**再开 A2。  
+3. **C** **同一枪内**改搜第二杯具体名并加购 → `已添加2件`；B→C 默认 **0×find**；禁 L0  
 4. **D** 一次 `verify_cart` → 停支付前  
 
-mau 在 `menu`/`cart`/`home` **跳过** embed explore；type 自动去掉换行/控制符。
+mau：list chrome+选规格无店内证明 → veto；`menu`/`cart`/`home` 跳过 embed explore；type 去换行。
 
 ## Stages（双杯）
 
-A 进店（**须「选规格」**）→ **A2_open_menu**（外送/上滑露规格；`find` 已见选规格则跳过）→ B 第一杯（`已添加1件`；关弹层）→ C 第二杯（**换** SKU-first hints，`已添加2件`）→ D verify（`labels_all: 去结算+已添加2件`）。
+**主路径：** A 进店（**须「选规格」**）→ B 第一杯（`已添加1件`）→ C 第二杯（`已添加2件`）→ D verify。  
+**A2_open_menu** 仅 A 店头未 DONE 时启用；`find` 已见选规格或加购后掉店头 → **跳过 A2**。
 
-**进店一次到位（Phase R5/T）：** success_check **优先且默认只要「选规格」**。店头「外送/自取/点菜」、残车 chrome、**单独店内搜框「请输入商品名」**均不算进店。mau soft-gate：搜框命中且屏上无「选规格/加入购物车」→ 否决 GOAL。
+**进店一次到位（Phase R5/T/Z）：** success_check **优先且默认只要「选规格」**。店头「外送/自取/点菜」、残车 chrome、**单独店内搜框「请输入商品名」**、**外卖列表综合排序/减配送费上的选规格**均不算进店。mau soft-gate：搜框 alone / list+选规格无店内证明 → 否决 GOAL。
 
 **进 C 前（Phase Q3，动态 hint）：**
 
@@ -85,7 +86,7 @@ A 进店（**须「选规格」**）→ **A2_open_menu**（外送/上滑露规�
 
 **Cursor：** 用 [`../examples/slots/meituan-dual-drink.slots.json`](../examples/slots/meituan-dual-drink.slots.json) **N×短 `android_run`**（Phase O-A）；STUCK/`TIME_BUDGET` 后 **`find`/`slot_peek` → 换 hint → 短跑**，**不要** L0 连点（Phase Q1/R）。若返回 `L0_BLOCKED_AFTER_STUCK`：跟 `next`，或 `force_l0=true` 单次纠偏。不要一次 MCP `android_run_plan` 扛全程。丢包走 Phase O-B，件数以「已添加N件」为准。
 
-**压缩编排 gap（Phase R6/T）：** 收到 `task_patch`/`continue_hint` 后**立刻**填下一短跑；`find` 仅在换页/换杯时用；禁止同 dull-hint 再开一轮空转。墙钟目标 ≲3min（对标 Q4r2 ~297s；S4 MCP ~12min 为对照上界）。
+**压缩编排 gap（Phase R6/T/Z）：** 收到 `task_patch`/`continue_hint` 后**立刻**填下一短跑；B→C 默认 0×find；禁止同 dull-hint 再开一轮空转。墙钟目标 **≤100s**（对标 Y5 ~219s；旧 ≲3min 为宽松上界）。
 
 ## Host SlotSpec（推荐）
 

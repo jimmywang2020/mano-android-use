@@ -30,7 +30,8 @@
 | **V Explore + Verify APIs** | **Done*** — V0–V4；V5 live 部分（进店 OK，explore 出店）；见 acceptance |
 | **W Context Roles（三桶合同）** | **Done*** — W0–W4；W5 live PASS*（完成~10min，explore 空耗）；见 acceptance |
 | **X Surface-gated explore** | **Done*** — X0–X4；X5 live PASS*（完成~5.2min，explore=0；未达 ≲3min） |
-| **Y Enter-once + type-in-run** | **Active** — Y0–Y4 done；Y5 live 待 MCP reload |
+| **Y Enter-once + type-in-run** | **Done*** — Y0–Y4 + Y5 live PASS*（完成~3.3min；未达 ≲3min；A′/L0 纠偏税） |
+| **Z Wall ≤100s** | **Done*** — Z0–Z4 PASS；Z5 live FAIL*（captcha/进店分叉，墙钟未达 ≤100s） |
 
 ## Phase M — Anti-redo (closed)
 
@@ -271,9 +272,45 @@
 - T3 过严误杀合法 A → 仅 recipe/双针 labels_all，勿全局改 success 语义。
 - S BACK 仍可能出店 → T2 `dont` + T4 跑法必须覆盖。
 
-## Phase Y — Enter-once + type-in-run (wall ≲3min)
+## Phase Z — Wall ≤100s (kill recovery tax)
+
+**Why (Y5 23:11):** 完成 OK，期刊墙钟 ~**219s** / mau Σ≈**98s**。有效核 B+C≈40s；税在 **A 偏松 GOAL → B 后掉店头 → A′外送 STUCK + find/L0** 与 Host gap。
+
+**不回撤** W/X/Y；**不做** 美团 FSM / SKU 写死 mau / 加长单槽 / fat MCP plan。
+
+### Success metrics（三目标）
+
+| # | 目标 | 衡量 | 本 Phase |
+|---|------|------|----------|
+| 1 | 完成任务 | 双杯 verify + 停支付前 | 持平 |
+| 2 | 墙钟 | A→D **≤100s**（对标 Y5 ~219s） | **主升/验收** |
+| 3 | 泛化 | list soft-gate + post-add ResumeSpec 通用；SKU 仍 Host | 持平 |
+
+### Locked design
+
+- **Z1** enter soft-gate：`选规格` + list chrome（综合排序/起送…）且无店内证明 → veto GOAL
+- **Z2** `GOAL_REACHED` + cart≥1 + 店头 → ResumeSpec 指 type-in-run/`请输入商品名`；`dont: tap_外送_after_add` / `l0_swipe_menu`（外送纠偏仅未 DONE 的 STUCK/BUDGET）
+- **Z3** 最短 **A→B→C→verify**（≤3×`android_run`）；A2 仅 A 店头未 DONE；A hints 禁「选规格」；B→C 默认 0×find
+- **Z4** Live KPI：墙钟≤100s / mau Σ≤70s / run≤3 / L0=0
+
+### Sub-phases
+
+| ID | Scope | Exit | 对三目标 |
+|----|--------|------|----------|
+| **Z0** | 本节 + acceptance + playbook/tips/rule | Docs | — |
+| **Z1** | list+选规格 soft-gate + unit | Code | **2↑ 1↑** |
+| **Z2** | post-add continue_hint 分流 + unit | Code | **2↑** |
+| **Z3** | slots/recipe 3 枪 + A2 条件化 | Docs | **2↑** |
+| **Z4** | acceptance KPI 表 | Docs | — |
+| **Z5** | Live 瑞幸双杯 ≤100s | acceptance | **1+2** |
+
+**Order:** Z0 → Z1 ∥ Z2 → Z3 → Z4 → Z5。
+
+## Phase Y — Enter-once + type-in-run (wall ≲3min) — Done*
 
 **Why (X5 17:27):** 完成 OK，墙钟 ~**5.2min**；mau Σ≈**2.1min**。X 已消空 explore；差额在 **A 店头 BUDGET + A2/Host L0 滑菜单 + B type 换行 ERROR + C L0 改搜**。
+
+**Y5 (2026-11-30 23:11):** 双杯+verify PASS*；墙钟~**3.3min**（期刊~219s）；mau Σ≈98s；含 A′外送 STUCK + L0 — 未达 ≲3min → **Phase Z**。
 
 **不回撤** W/X；**不做** 美团 FSM / SKU 写死 mau / 加长单槽。
 

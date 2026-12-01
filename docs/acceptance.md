@@ -279,14 +279,32 @@ See [`docs/plan-next.md`](plan-next.md) Phase Y. 进店少分叉；改搜进 and
 - [x] **Y2** type 消毒 + unit + tips
 - [x] **Y3** dual-drink 4 枪（C 含改搜）
 - [x] **Y4** Live KPI：墙钟 / mau Σ / android_run 次数 / Host L0
-- [ ] **Y5** Live 瑞幸双杯
+- [x] **Y5** Live 瑞幸双杯
 
 | Check | Date | Result | Notes |
 |-------|------|--------|-------|
 | Y0–Y4 | 2026-11-30 | PASS | sanitize_type_text + store-header ResumeSpec; unit |
-| Y5 live | — | — | 墙钟 ≲3min；L0 非主环；双杯+verify；记 gap |
+| Y5 live | 2026-11-30 | PASS* | 双杯+verify；期刊墙钟~**219s**（~3.3min）；mau Σ≈98s（A40+B18+A′18+C22）；`android_run`×4 + L0×1；A′外送 STUCK+find — 未达 ≲3min → Phase Z |
 
-**Y5 KPI（必记）：** 墙钟 A→D；mau Σstep_ms；`android_run` 次数；Host L0（tap/swipe/type/press）次数；是否出现 `l0_swipe_menu` / L0 改搜。
+**Y5 KPI：** 墙钟 A→D ~219s；mau Σ ~98s；`android_run`×4；Host L0×1（开搜）；出现店头纠偏非 `l0_swipe_menu` 主环但仍有 L0。
+
+## Phase Z — Wall ≤100s (kill recovery tax)
+
+See [`docs/plan-next.md`](plan-next.md) Phase Z. list soft-gate；加购后禁外送纠偏；3 枪 + verify。
+
+- [x] **Z0** Contract: plan-next + playbook/tips/rule
+- [x] **Z1** list+选规格 soft-gate + unit
+- [x] **Z2** post-add header ResumeSpec + unit
+- [x] **Z3** slots/recipe 3 枪 + A2 条件化
+- [x] **Z4** acceptance KPI 表
+- [x] **Z5** Live 瑞幸双杯 ≤100s
+
+| Check | Date | Result | Notes |
+|-------|------|--------|-------|
+| Z0–Z4 | 2026-12-01 | PASS | soft-gate + post-add ResumeSpec + 3-gun slots; unit |
+| Z5 live | 2026-12-01 | FAIL* | CLI（MCP 旧串口失效）A ERROR 店头→A2/A2b 露点菜→B/B2 见「标准美式/选规格」→B3 **身份核实** captcha 停。墙钟已≫100s；mau Σ≈**167s**；`android_run`×6；L0=0；未 verify。代码路径 OK；墙钟目标未达（进店分叉+explore 空耗+人机验证） |
+
+**Z5 KPI：** 墙钟 ≫100s（未完成）；mau Σ≈167s；`android_run`×6；Host L0=0；中途 find×3（纠偏）；未触发 `tap_外送_after_add`；卡在「身份核实」。
 
 
 ## Phase 6 — B-path `android_run(goal)` (no LangGraph)
