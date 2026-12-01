@@ -334,14 +334,32 @@ See [`docs/plan-next.md`](plan-next.md) Phase AB.
 - [x] **AB3** explore × wall_budget
 - [x] **AB4** slots/recipe/plan sync
 - [x] **AB5** acceptance KPI 表
-- [ ] **AB6** Live 瑞幸双杯 ≤100s（另一窗口验收）
+- [x] **AB6** Live — PASS*（见下）→ Phase AC
 
 | Check | Date | Result | Notes |
 |-------|------|--------|-------|
 | AB0–AB5 | 2026-12-01 | PASS | strong arrive + task↔ui + explore budget; unit |
-| AB6 live | — | — | 墙钟≤100s；≤3×android_run；L0=0；A2 未开火；无假堂食店到店；双杯 verify |
+| AB6 live | 2026-12-01 | PASS* | 双杯 verify OK；墙钟~**523s**（8m43）；mau Σ~182s；`android_run`×7；店头 SKU explore B1/B2 税 + Host gap；无假堂食店；有身份核实 |
 
-**AB6 KPI（必记）：** 墙钟 A→D；mau Σ；`android_run` 次数；Host L0；A2 是否开火；是否 `weak_store_badge`/`task_ui_cross`；是否 `-32001`。
+**AB6 KPI：** 完成 OK；墙钟≫100s → **Phase AC**（开搜交接）。
+
+## Phase AC — Open-search handoff
+
+See [`docs/plan-next.md`](plan-next.md) Phase AC. 对标 Y5~219s / AB6~523s。
+
+- [x] **AC0** Contract: plan-next + Y5/AA5/AB6
+- [x] **AC1** slots/plan/recipe：A1 开搜；禁店头 SKU hints
+- [x] **AC2** tips/rule/playbook
+- [x] **AC3** store-header skip SKU embed + unit
+- [x] **AC4** acceptance KPI 表
+- [ ] **AC5** Live 瑞幸双杯（另一窗口验收）
+
+| Check | Date | Result | Notes |
+|-------|------|--------|-------|
+| AC0–AC4 | 2026-12-01 | PASS | A1 open-search + header SKU embed skip; unit |
+| AC5 live | — | — | 墙钟先平 Y≲220s、冲≤100s；≤4×android_run；L0=0；A1 开火或已见搜框 skip；店头 0×SKU explore；双杯 verify |
+
+**AC5 KPI（必记）：** 墙钟 A→D；mau Σ；`android_run` 次数；Host L0；是否 `store_header_sku_gate`；是否顶栏「搜索」；explore ABSENT 次数；身份核实。
 
 
 ## Phase 6 — B-path `android_run(goal)` (no LangGraph)

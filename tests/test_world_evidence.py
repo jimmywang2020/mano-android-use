@@ -143,6 +143,18 @@ def test_dual_drink_store_header_diancai_not_a_done():
     assert evaluate_success(
         a_check, package="com.sankuai.meituan", summary=search_arrive, xml=""
     ).ok
+    # Phase AC: A1 open-search until 请输入商品名; hints never SKU on header
+    assert "A1_open_search" in stages
+    a1 = stages["A1_open_search"]
+    assert a1.get("tree_hints") == ["搜索"]
+    a1_check = SuccessCheck.from_mapping(a1["success_check"])
+    assert a1_check is not None
+    assert not evaluate_success(
+        a1_check, package="com.sankuai.meituan", summary=store_arrive, xml=""
+    ).ok
+    assert evaluate_success(
+        a1_check, package="com.sankuai.meituan", summary=search_arrive, xml=""
+    ).ok
     # A2 still requires 选规格 (browse exception only)
     assert "A2_open_menu" in stages
     a2 = SuccessCheck.from_mapping(stages["A2_open_menu"]["success_check"])

@@ -415,11 +415,15 @@ def continue_hint_for_run(
                 )
         if store_header_resume:
             suggestion += (
-                " Phase AB: store header — next gun type-in-run: tap「请输入商品名」"
-                " then search SKU; do NOT tap_外送_before_search / l0_swipe_menu / A2 露菜单."
+                " Phase AC: store header — next gun tap顶栏「搜索」(magnifier) until「请输入商品名」;"
+                " then type-in-run SKU. Do NOT put SKU/选规格 in tree_hints on header;"
+                " do NOT tap_外送_before_search / l0_swipe_menu / A2 露菜单 / explore_sku_on_header."
             )
             if not hints or hints == ["外送", "选规格"]:
-                hints = ["请输入商品名"]
+                hints = ["搜索"]
+            elif "请输入商品名" in hints and "搜索" not in hints:
+                # Prefer open-search affordance on header before SKU needles.
+                hints = ["搜索"] + [h for h in hints if h != "请输入商品名"]
         next_actor = "host"
     policy = prog.get("policy") if isinstance(prog.get("policy"), dict) else {}
     bans = [str(x) for x in (policy.get("banned_hint_labels") or [])]
@@ -450,6 +454,7 @@ def continue_hint_for_run(
     if store_header_resume:
         dont.append("l0_swipe_menu")
         dont.append("tap_外送_before_search")
+        dont.append("explore_sku_on_header")
     if post_add_header:
         dont.append("l0_swipe_menu")
         dont.append("tap_外送_after_add")
@@ -1221,13 +1226,18 @@ def android_run(
             targets = explore_targets_from_hints(tree_candidates)
             xml_now = session.last_xml or ""
             blob_now = f"{last_summary}\n{xml_now}"
-            surface_now = guess_surface(
-                last_summary,
+            digest_labels = (
                 list((last_digest or {}).get("labels") or [])
                 if isinstance(last_digest, dict)
-                else [],
+                else []
             )
-            allow_embed = should_embed_explore(surface_guess=surface_now, goal=goal)
+            surface_now = guess_surface(last_summary, digest_labels)
+            allow_embed = should_embed_explore(
+                surface_guess=surface_now,
+                goal=goal,
+                summary=last_summary,
+                labels=digest_labels,
+            )
             need_explore = (
                 bool(targets)
                 and not any(t in blob_now for t in targets)
@@ -1235,15 +1245,22 @@ def android_run(
             )
             if bool(targets) and not any(t in blob_now for t in targets) and not allow_embed:
                 explore_embedded = True  # noqa: PLW2901 — do not retry gate this run
+                from .explore_list import is_store_header_without_search
+
+                skip_reason = (
+                    "store_header_sku_gate"
+                    if is_store_header_without_search(last_summary, digest_labels)
+                    else "surface_gate"
+                )
                 entry["explore_skipped"] = {
-                    "reason": "surface_gate",
+                    "reason": skip_reason,
                     "surface_guess": surface_now,
                     "targets": targets,
                 }
                 session.log_event(
                     {
                         "event": "explore_embed_skipped",
-                        "reason": "surface_gate",
+                        "reason": skip_reason,
                         "surface_guess": surface_now,
                         "targets": targets,
                         "step": step,

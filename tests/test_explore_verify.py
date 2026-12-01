@@ -27,7 +27,7 @@ def test_continue_hint_absent_menu_adds_dont_explore_again():
 
 
 def test_continue_hint_store_header_type_in_run_not_waimai():
-    """Phase AA: store header → 请输入商品名 type-in-run, not 外送."""
+    """Phase AC: store header → 顶栏搜索, not 外送 / not SKU-first."""
     hint = continue_hint_for_run(
         goal="进瑞幸后店内搜加购",
         status="BUDGET_EXCEEDED",
@@ -38,8 +38,9 @@ def test_continue_hint_store_header_type_in_run_not_waimai():
     )
     assert "l0_swipe_menu" in hint["dont"]
     assert "tap_外送_before_search" in hint["dont"]
-    assert "Phase AB" in hint["suggestion"]
-    assert hint["do"]["tree_hints"] == ["请输入商品名"]
+    assert "explore_sku_on_header" in hint["dont"]
+    assert "Phase AC" in hint["suggestion"]
+    assert hint["do"]["tree_hints"] == ["搜索"]
 
 
 def test_continue_hint_post_add_header_type_in_run_not_waimai():
@@ -62,7 +63,7 @@ def test_continue_hint_post_add_header_type_in_run_not_waimai():
 
 
 def test_continue_hint_error_on_store_header_suggests_search():
-    """Phase AA: VLM ERROR on store header → search ResumeSpec, not 外送."""
+    """Phase AC: VLM ERROR on store header → 顶栏搜索 ResumeSpec, not 外送."""
     hint = continue_hint_for_run(
         goal="进瑞幸后店内搜",
         status="ERROR",
@@ -73,8 +74,8 @@ def test_continue_hint_error_on_store_header_suggests_search():
     )
     assert "l0_swipe_menu" in hint["dont"]
     assert "tap_外送_before_search" in hint["dont"]
-    assert "Phase AB" in hint["suggestion"]
-    assert hint["do"]["tree_hints"] == ["请输入商品名"]
+    assert "Phase AC" in hint["suggestion"]
+    assert hint["do"]["tree_hints"] == ["搜索"]
 
 
 def test_continue_hint_in_menu_diancai_not_header():
@@ -157,7 +158,10 @@ def test_explore_targets_from_hints_drops_brand_store():
 
 
 def test_explore_targets_drops_store_address_and_surface_gate():
-    from mano_android_use.explore_list import should_embed_explore
+    from mano_android_use.explore_list import (
+        is_store_header_without_search,
+        should_embed_explore,
+    )
 
     # Phase X2: door-plate / address fragments
     assert explore_targets_from_hints(["创智云城 A4", "外送", "选规格"]) == []
@@ -167,6 +171,27 @@ def test_explore_targets_drops_store_address_and_surface_gate():
     assert should_embed_explore(surface_guess="cart", goal="已添加1件") is False
     assert should_embed_explore(surface_guess="list", goal="加购冰美式") is True
     assert should_embed_explore(surface_guess="menu", goal="上滑菜单直到见到冰美式") is True
+    # Phase AC3: store header without search box — skip SKU embed even if surface=unknown
+    header = "labels=[商家背景墙, 外送, 堂食店, 瑞幸咖啡]"
+    assert is_store_header_without_search(header, ["商家背景墙", "外送"]) is True
+    assert (
+        should_embed_explore(
+            surface_guess="unknown",
+            goal="店头先点请输入商品名搜冰美式",
+            summary=header,
+            labels=["商家背景墙", "外送", "堂食店"],
+        )
+        is False
+    )
+    assert (
+        should_embed_explore(
+            surface_guess="unknown",
+            goal="加购冰美式",
+            summary="labels=[请输入商品名, 热门搜索]",
+            labels=["请输入商品名"],
+        )
+        is True
+    )
 
 
 def test_explore_list_found_after_swipe():

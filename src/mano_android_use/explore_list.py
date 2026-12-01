@@ -138,14 +138,37 @@ def goal_requests_explore(goal: str = "") -> bool:
     return any(m in g or m in gl for m in EXPLORE_INTENT_MARKERS)
 
 
+def is_store_header_without_search(
+    summary: str = "",
+    labels: list[str] | None = None,
+) -> bool:
+    """Phase AC3: 商家背景墙店头且尚无「请输入商品名」— SKU explore is wrong surface."""
+    blob = " ".join(
+        [str(summary or "")] + [str(x) for x in (labels or []) if str(x).strip()]
+    )
+    if "商家背景墙" not in blob:
+        return False
+    if "请输入商品名" in blob or "请输入商品" in blob:
+        return False
+    return True
+
+
 def should_embed_explore(
     *,
     surface_guess: str = "",
     goal: str = "",
+    summary: str = "",
+    labels: list[str] | None = None,
 ) -> bool:
-    """Phase X1: skip embed on menu/cart/home unless goal asks to scroll/browse."""
+    """Phase X1: skip embed on menu/cart/home unless goal asks to scroll/browse.
+
+    Phase AC3: also skip on store-header chrome without in-store search box
+    (AB6: surface often ``unknown`` while 商家背景墙 is up → SKU explore tax).
+    """
     if goal_requests_explore(goal):
         return True
+    if is_store_header_without_search(summary, labels):
+        return False
     surface = str(surface_guess or "unknown").strip().lower() or "unknown"
     return surface in EMBED_EXPLORE_SURFACES
 
