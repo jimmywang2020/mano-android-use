@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from mano_android_use.og import Bind, BrandBind, Forbid, Ledger, Predicate, SkuBind, Stop, Target
@@ -18,9 +20,20 @@ from mano_android_use.og.guard import (
     guard,
 )
 from mano_android_use.og.pick import pick
+from mano_android_use.og.profile import load_profile_by_id
 from mano_android_use.og.project import project_xml
 
 MT = "com.sankuai.meituan"
+ROOT = Path(__file__).resolve().parents[1]
+PROFILE = load_profile_by_id("meituan", ROOT / "profiles")
+
+
+def _proj(xml_text):
+    return project_xml(xml_text, PROFILE)
+
+
+def _pick(xml_text, decision):
+    return pick(xml_text, decision, PROFILE)
 
 
 # ---------------------------------------------------------------------------
@@ -134,12 +147,12 @@ UNKNOWN = _xml(_node(text="某个未知页面", bounds="[0,0][900,80]"))
 
 
 def test_guard_captcha_and_checkout_are_terminal_verdicts():
-    assert guard(project_xml(CAPTCHA)).verdict == VERDICT_NEED_HUMAN
-    assert guard(project_xml(CHECKOUT)).verdict == VERDICT_HALT
+    assert guard(_proj(CAPTCHA)).verdict == VERDICT_NEED_HUMAN
+    assert guard(_proj(CHECKOUT)).verdict == VERDICT_HALT
 
 
 def test_guard_xml_empty_reobserves_once_then_screenshot():
-    obs = project_xml(EMPTY)
+    obs = _proj(EMPTY)
     assert obs.surface == "xml_empty"
     assert guard(obs).verdict == VERDICT_REOBSERVE
     assert guard(obs, reobserve_done=True).verdict == VERDICT_SCREENSHOT
@@ -147,21 +160,21 @@ def test_guard_xml_empty_reobserves_once_then_screenshot():
 
 def test_guard_brand_mismatch_rejects_and_cannot_be_bypassed():
     led = _dual_ledger("瑞幸")
-    obs = project_xml(_store_header("库迪咖啡(西丽366大街店)"))
+    obs = _proj(_store_header("库迪咖啡(西丽366大街店)"))
     assert guard(obs, led).verdict == VERDICT_REJECT
     with pytest.raises(PermissionError):
         led.attempt_bypass("f_brand")
 
 
 def test_guard_error_and_image_viewer_are_recover_not_back():
-    e = guard(project_xml(ERROR))
+    e = guard(_proj(ERROR))
     assert e.verdict == VERDICT_RECOVER and e.recover_with == "retry_control"
-    v = guard(project_xml(IMAGE_VIEWER))
+    v = guard(_proj(IMAGE_VIEWER))
     assert v.verdict == VERDICT_RECOVER and v.recover_with == "top_left_icon"
 
 
 def test_guard_unknown_goes_to_screenshot_not_proceed():
-    assert guard(project_xml(UNKNOWN)).verdict == VERDICT_SCREENSHOT
+    assert guard(_proj(UNKNOWN)).verdict == VERDICT_SCREENSHOT
 
 
 # ---------------------------------------------------------------------------
@@ -170,12 +183,12 @@ def test_guard_unknown_goes_to_screenshot_not_proceed():
 
 
 def test_pick_error_taps_retry_control_center():
-    act = pick(ERROR, guard(project_xml(ERROR)))
+    act = _pick(ERROR, guard(_proj(ERROR)))
     assert (act.kind, act.x, act.y, act.affordance) == ("tap", 540, 1295, "retry_control")
 
 
 def test_pick_image_viewer_taps_top_left_icon_only():
-    act = pick(IMAGE_VIEWER, guard(project_xml(IMAGE_VIEWER)))
+    act = _pick(IMAGE_VIEWER, guard(_proj(IMAGE_VIEWER)))
     assert (act.kind, act.x, act.y, act.affordance) == ("tap", 95, 190, "top_left_icon")
 
 
@@ -203,22 +216,22 @@ def _viewer(scale: float = 1.0, *, extra_icon: bool = False, counter: bool = Tru
 
 def test_viewer_icon_is_found_by_counter_row_not_fixed_pixels():
     xml = _viewer()
-    act = pick(xml, guard(project_xml(xml)))
+    act = _pick(xml, guard(_proj(xml)))
     assert (act.kind, act.x, act.y) == ("tap", 95, 190)
 
 
 def test_viewer_icon_follows_screen_scale():
     # same layout on a 1.5x screen: the tap must scale with it, not stay at 95,190
     xml = _viewer(scale=1.5)
-    d = guard(project_xml(xml))
+    d = guard(_proj(xml))
     assert d.verdict == VERDICT_RECOVER
-    act = pick(xml, d)
+    act = _pick(xml, d)
     assert (act.kind, act.x, act.y) == ("tap", round(95 * 1.5), round(190 * 1.5))
 
 
 def test_viewer_ambiguous_icons_on_counter_row_give_up():
     xml = _viewer(extra_icon=True)
-    act = pick(xml, guard(project_xml(xml)))
+    act = _pick(xml, guard(_proj(xml)))
     assert act.kind == "give_up"
 
 
@@ -228,24 +241,24 @@ def _recover_decision() -> Decision:
 
 
 def test_viewer_without_counter_uses_band_fallback():
-    act = pick(_viewer(counter=False), _recover_decision())
+    act = _pick(_viewer(counter=False), _recover_decision())
     assert (act.kind, act.x, act.y) == ("tap", 95, 190)
 
 
 def test_viewer_without_counter_and_icon_mid_screen_gives_up():
-    act = pick(_viewer(counter=False, icon_cx=540, icon_cy=1200), _recover_decision())
+    act = _pick(_viewer(counter=False, icon_cx=540, icon_cy=1200), _recover_decision())
     assert act.kind == "give_up"
 
 
 def test_pick_gives_up_when_no_affordance():
     no_retry = _xml(_node(text="云端数据错误，请稍后重试", bounds="[100,1176][800,1200]"))
-    act = pick(no_retry, guard(project_xml(no_retry)))
+    act = _pick(no_retry, guard(_proj(no_retry)))
     assert act.kind == "give_up"
 
 
 def test_pick_never_emits_system_keys():
     for xml in (ERROR, IMAGE_VIEWER):
-        act = pick(xml, guard(project_xml(xml)))
+        act = _pick(xml, guard(_proj(xml)))
         assert act.kind == "tap"  # the only act kind Pick can produce for recovery
 
 
@@ -256,14 +269,14 @@ def test_pick_never_emits_system_keys():
 
 def test_cycle_captcha_is_need_human_with_zero_taps():
     dev = FakeDevice([CAPTCHA])
-    res = run_cycle(dev, _dual_ledger())
+    res = run_cycle(dev, _dual_ledger(), profile=PROFILE)
     assert res.status == "NEED_HUMAN"
     assert dev.taps == []
 
 
 def test_cycle_checkout_halts_with_zero_taps():
     dev = FakeDevice([CHECKOUT])
-    res = run_cycle(dev, _dual_ledger())
+    res = run_cycle(dev, _dual_ledger(), profile=PROFILE)
     assert res.status == "HALT"
     assert dev.taps == []
 
@@ -271,7 +284,7 @@ def test_cycle_checkout_halts_with_zero_taps():
 def test_cycle_xml_empty_reobserves_then_recovers_without_touching_ledger():
     led = _dual_ledger()
     dev = FakeDevice([EMPTY, _store_header()])
-    res = run_cycle(dev, led)
+    res = run_cycle(dev, led, profile=PROFILE)
     assert res.status == "NO_ACTION"  # store header is a normal surface with no M2 pick rule
     assert led.bind.locked is not None  # the second, real observation was ingested
     assert dev.taps == []
@@ -280,7 +293,7 @@ def test_cycle_xml_empty_reobserves_then_recovers_without_touching_ledger():
 def test_cycle_xml_empty_twice_hands_off_to_screenshot():
     led = _dual_ledger()
     dev = FakeDevice([EMPTY, EMPTY])
-    res = run_cycle(dev, led)
+    res = run_cycle(dev, led, profile=PROFILE)
     assert res.status == "NEED_SCREENSHOT"
     assert led.bind.locked is None
     assert led.history == []
@@ -290,7 +303,7 @@ def test_cycle_xml_empty_twice_hands_off_to_screenshot():
 def test_cycle_error_taps_retry_then_stops_at_host_surface():
     led = _dual_ledger()
     dev = FakeDevice([ERROR, _store_header()])
-    res = run_cycle(dev, led)
+    res = run_cycle(dev, led, profile=PROFILE)
     assert dev.taps == [(540, 1295)]
     assert res.status == "NO_ACTION"
     acts = [h for h in led.history if h["event"] == "act"]
@@ -301,7 +314,7 @@ def test_cycle_error_taps_retry_then_stops_at_host_surface():
 def test_cycle_image_viewer_taps_icon_and_never_swipes():
     led = _dual_ledger()
     dev = FakeDevice([IMAGE_VIEWER, _store_header()])
-    res = run_cycle(dev, led)
+    res = run_cycle(dev, led, profile=PROFILE)
     assert dev.taps == [(95, 190)]
     assert res.status == "NO_ACTION"
     assert led.unbound_count == 0
@@ -310,7 +323,7 @@ def test_cycle_image_viewer_taps_icon_and_never_swipes():
 def test_cycle_unknown_is_screenshot_and_ledger_untouched():
     led = _dual_ledger()
     dev = FakeDevice([UNKNOWN])
-    res = run_cycle(dev, led)
+    res = run_cycle(dev, led, profile=PROFILE)
     assert res.status == "NEED_SCREENSHOT"
     assert led.bind.locked is None
 
@@ -318,7 +331,7 @@ def test_cycle_unknown_is_screenshot_and_ledger_untouched():
 def test_cycle_brand_mismatch_rejects_before_any_tap():
     led = _dual_ledger("瑞幸")
     dev = FakeDevice([_store_header("库迪咖啡(西丽366大街店)"), ERROR])
-    res = run_cycle(dev, led)
+    res = run_cycle(dev, led, profile=PROFILE)
     assert res.status == "REJECT"
     assert dev.taps == []
 
@@ -326,7 +339,7 @@ def test_cycle_brand_mismatch_rejects_before_any_tap():
 def test_cycle_store_lock_requires_complete_name():
     led = _dual_ledger()
     dev = FakeDevice([_store_header("瑞幸咖啡(凯达尔集...")])  # truncated: candidate, not identity
-    run_cycle(dev, led)
+    run_cycle(dev, led, profile=PROFILE)
     assert led.bind.locked is None
 
 
@@ -337,7 +350,7 @@ def test_cycle_done_when_cart_verified_and_target_matched():
         *_row("金奖深烘拿铁", 2000, 1, desc_line="默认·大杯·默认浓度、冰、不另外加糖"),
     ]
     dev = FakeDevice([_cart_panel(*rows, badge=2)])
-    res = run_cycle(dev, led)
+    res = run_cycle(dev, led, profile=PROFILE)
     assert res.status == "DONE"
     assert led.bind.locked is not None
     assert set(led.witnesses) == {"p_sku1", "p_sku2"}
@@ -351,7 +364,7 @@ def test_cycle_consistent_cart_but_wrong_classes_is_not_done():
         *_row("经典拿铁", 2000, 1, desc_line="默认·大杯·默认浓度、热"),
     ]
     dev = FakeDevice([_cart_panel(*rows, badge=2)])
-    res = run_cycle(dev, led)
+    res = run_cycle(dev, led, profile=PROFILE)
     assert res.status == "NO_ACTION"
     assert led.witnesses == {}
 
@@ -360,7 +373,7 @@ def test_cycle_inconsistent_cart_never_done():
     led = _dual_ledger()
     rows = [*_row("埃塞金烘美式", 1700, 1, desc_line="默认·超大杯·默认浓度、冰、不另外加糖")]
     dev = FakeDevice([_cart_panel(*rows, badge=2)])  # badge says 2, only 1 visible
-    res = run_cycle(dev, led)
+    res = run_cycle(dev, led, profile=PROFILE)
     assert res.status == "NO_ACTION"
     assert led.witnesses == {}
 
@@ -368,6 +381,6 @@ def test_cycle_inconsistent_cart_never_done():
 def test_cycle_max_steps_bounds_recovery_loop():
     led = _dual_ledger()
     dev = FakeDevice([ERROR])  # error never clears: must stop, not spin
-    res = run_cycle(dev, led, max_steps=3)
+    res = run_cycle(dev, led, profile=PROFILE, max_steps=3)
     assert res.status == "MAX_STEPS"
     assert len(dev.taps) == 3

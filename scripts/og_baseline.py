@@ -25,10 +25,12 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "src"))
 
+from mano_android_use.og.profile import load_profile_by_id  # noqa: E402
 from mano_android_use.og.project import project_xml  # noqa: E402
 
 RUNS = os.path.join(ROOT, "runs")
 BASELINE = os.path.join(ROOT, "docs", "og", "baseline", "replay-baseline.json")
+PROFILE = load_profile_by_id("meituan", os.path.join(ROOT, "profiles"))
 
 
 def project_all() -> list[dict]:
@@ -36,7 +38,7 @@ def project_all() -> list[dict]:
     for path in sorted(glob.glob(os.path.join(RUNS, "*", "step-*.xml"))):
         rel = os.path.relpath(path, RUNS).replace(os.sep, "/")
         with open(path, encoding="utf-8", errors="replace") as fh:
-            obs = project_xml(fh.read())
+            obs = project_xml(fh.read(), PROFILE)
         rows.append(
             {
                 "step": rel,

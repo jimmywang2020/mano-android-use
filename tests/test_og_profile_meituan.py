@@ -1,15 +1,16 @@
-"""2b acceptance: profiles/meituan.json is a faithful copy of the literals in og/.
+"""profiles/meituan.json pins the Meituan literals that the og/ core used to hardcode.
 
-These tests compare the JSON against the module constants that project.py and
-pick.py still define. Step 2c switches the code to read the profile; after that
-these tests become behavior tests on the profile alone.
+2b copied the literals into the profile and checked them against module constants.
+2c removed those constants from og/, so the expected values are now written here
+as literals. Changing a value in profiles/meituan.json fails these tests on purpose:
+it means the replay baseline must be re-evaluated (scripts/og_baseline.py --check).
 """
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
-from mano_android_use.og import pick, project
 from mano_android_use.og.profile import load_profile_by_id
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -27,8 +28,8 @@ def test_profile_file_passes_validator():
     assert p.payment_capability == "transactional"
 
 
-def test_package_matches_code():
-    assert profile().package == project._MEITUAN_PKG == pick.MEITUAN_PKG
+def test_package():
+    assert profile().package == "com.sankuai.meituan"
 
 
 def test_reference_device_is_recorded():
@@ -37,46 +38,96 @@ def test_reference_device_is_recorded():
     assert p.layout_unit == "px"
 
 
-def test_layout_px_matches_code():
+def test_layout_px():
     px = profile().layout_px
-    assert px["row_name_window"] == project.ROW_NAME_WINDOW == 260
-    assert px["row_spec_window"] == project.ROW_SPEC_WINDOW == 200
-    assert px["row_dedupe"] == project.ROW_DEDUPE_PX == 40
-    # Inline literal in _name_for_row and _desc_for_row (`-40 <= row.cy - n.cy`).
-    # Not a module constant, so the purity scanner does not see it. Recorded here.
+    assert px["row_name_window"] == 260
+    assert px["row_spec_window"] == 200
+    assert px["row_dedupe"] == 40
+    # previously an inline literal in _name_for_row / _desc_for_row (`-40 <= row.cy - n.cy`)
     assert px["row_name_below"] == 40
 
 
-def test_patterns_match_code():
+def test_patterns_compile_and_match_known_strings():
     pats = profile().patterns
-    assert pats["cart_badge"].pattern == project._BADGE.pattern
-    assert pats["stepper_qty"].pattern == project._STEPPER.pattern
-    assert pats["store_name"].pattern == project._STORE.pattern
-    assert pats["tag_only"].pattern == project._TAG_ONLY.pattern
+    assert pats["cart_badge"].pattern == "购物车，已添加(\\d+)件商品"
+    assert pats["stepper_qty"].pattern == "已添加(\\d+)份"
+    assert pats["store_name"].pattern == (
+        "(?P<brand>[\\u4e00-\\u9fff]{1,3}咖啡)\\s*[（(](?P<branch>[^）)]{1,30})"
+    )
+    assert pats["tag_only"].pattern == "^(\\d+\\s*(克|g|ml|毫升|份|人份|件)|起)$"
+    assert pats["cart_badge"].search("购物车，已添加3件商品").group(1) == "3"
+    assert pats["stepper_qty"].search("已添加2份").group(1) == "2"
+    assert pats["tag_only"].match("500克")
+    assert isinstance(pats["store_name"], re.Pattern)
 
 
-def test_text_rules_match_code():
+def test_text_rules():
     p = profile()
-    assert p.text_rules["desc_like"] == tuple(project._DESC_LIKE)
+    # exact tuple from the pre-2c _DESC_LIKE (git HEAD:src/mano_android_use/og/project.py)
+    assert p.text_rules["desc_like"] == (
+        "·",
+        "、",
+        "默认",
+        "一件即送",
+        "月售",
+        "¥",
+        "折后价",
+        "优惠",
+        "已添加",
+        "选规格",
+        "加购",
+        "到手",
+        "配送",
+        "距您",
+        "起送",
+        "共减",
+        "再减",
+        "再买",
+        "再享",
+        "装入",
+        "选用后",
+        "包含打包费",
+        "官方补贴",
+        "温馨提示",
+        "免配送",
+        "免打包",
+        "店内销量",
+        "店内复购",
+        "回头客",
+        "评分",
+        "综合排序",
+        "历史搜索",
+        "猜你想搜",
+        "热门搜索",
+        "热销",
+        "已售罄",
+        "打包费",
+        "招牌",
+        "推荐",
+        "售罄",
+        "新品",
+        "限时",
+        "已加购商品",
+        "清空",
+    )
     assert p.text_rules["desc_separators"] == ("·", "、")
 
 
-def test_attribute_vocab_matches_code():
+def test_attribute_vocab():
     p = profile()
-    assert p.attribute_vocab["drink_family"] == tuple(project._DRINK_FAMILIES)
-    assert p.attribute_vocab["modifier"] == tuple(project._MODIFIERS)
-    # sku_attrs(): `if "冰" in name ... elif "热" in name` (and the same for desc)
+    assert p.attribute_vocab["drink_family"] == ("美式", "拿铁", "摩卡", "卡布奇诺", "澳白", "茶", "柠檬茶")
+    assert p.attribute_vocab["modifier"] == ("全冰", "冰", "热", "大杯", "中杯", "小杯", "超大杯")
     assert p.attribute_vocab["ice_true"] == ("冰",)
     assert p.attribute_vocab["ice_false"] == ("热",)
 
 
-def test_roles_match_code():
+def test_roles():
     p = profile()
-    assert p.roles["retry"] == (pick.RETRY_TEXT,)
-    assert p.roles["back"] == (pick.BACK_DESC,)
+    assert p.roles["retry"] == ("重新加载",)
+    assert p.roles["back"] == ("返回",)
 
 
-def test_surface_tokens_match_code_literals():
+def test_surface_tokens():
     """Every label the has()/== checks in project.project_xml and the pick rules use."""
     t = profile().tokens
     assert t["spec_sheet_open"] == ("关闭选规格", "已选规格")

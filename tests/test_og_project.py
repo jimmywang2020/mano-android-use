@@ -2,12 +2,26 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
+from mano_android_use.og.profile import load_profile_by_id
 from mano_android_use.og.project import (
     branch_compatible,
     normalize_branch,
     project_xml,
     sku_attrs,
 )
+
+ROOT = Path(__file__).resolve().parents[1]
+PROFILE = load_profile_by_id("meituan", ROOT / "profiles")
+
+
+def _proj(xml_text):
+    return project_xml(xml_text, PROFILE)
+
+
+def _attrs(name, desc=None):
+    return sku_attrs(name, desc, PROFILE)
 
 
 def _node(
@@ -58,7 +72,7 @@ def test_cart_rows_match_badge_and_are_consistent():
         _node(desc="去结算", cls="android.view.ViewGroup", bounds="[800,2280][1000,2340]", clickable=True),
         _node(desc="购物车，已添加2件商品，点击查看", cls="android.view.ViewGroup", bounds="[80,2260][160,2320]", clickable=True),
     ]
-    obs = project_xml(_xml(*nodes))
+    obs = _proj(_xml(*nodes))
     assert obs.surface == "cart_panel"
     assert obs.cart_panel is True
     assert obs.cart_badge == 2
@@ -74,7 +88,7 @@ def test_menu_stepper_without_cart_panel_is_not_a_cart_line():
         *_row("需要餐具", 740, 1),
         _node(desc="购物车，已添加3件商品，点击查看", cls="android.view.ViewGroup", bounds="[80,2260][160,2320]"),
     ]
-    obs = project_xml(_xml(*nodes))
+    obs = _proj(_xml(*nodes))
     assert obs.surface == "store_header"
     assert obs.cart_panel is False
     assert obs.cart_lines == []
@@ -87,7 +101,7 @@ def test_zero_qty_stepper_is_not_a_cart_line():
         *_row("标准美式", 1800, 0),
         _node(desc="购物车，已添加1件商品，点击查看", cls="android.view.ViewGroup", bounds="[80,2260][160,2320]"),
     ]
-    obs = project_xml(_xml(*nodes))
+    obs = _proj(_xml(*nodes))
     assert obs.cart_lines == []
     assert obs.cart_consistent is False  # drawer open, badge=1, 0 rows visible -> inconsistent
 
@@ -97,7 +111,7 @@ def test_outer_and_inner_stepper_nodes_count_once():
         _node(text="已加购商品", bounds="[42,1552][312,1625]"),
         *_row("标准美式", 1800, 1),  # contains both ViewGroup and TextView carriers of 已添加1份
     ]
-    obs = project_xml(_xml(*nodes))
+    obs = _proj(_xml(*nodes))
     assert len(obs.cart_lines) == 1
 
 
@@ -107,7 +121,7 @@ def test_spec_sheet_steppers_are_pending_not_cart():
         *_row("全冰经典拿铁", 1850, 1),
         _node(desc="购物车，已添加2件商品，点击查看", cls="android.view.ViewGroup", bounds="[80,2260][160,2320]"),
     ]
-    obs = project_xml(_xml(*nodes))
+    obs = _proj(_xml(*nodes))
     assert obs.surface == "spec_sheet"
     assert obs.cart_lines == []
     assert [p["qty"] for p in obs.pending_qty] == [1]
@@ -125,7 +139,7 @@ def test_tag_text_beside_product_is_not_chosen_as_name():
         _node(text="50克", bounds="[100,1700][200,1730]"),
         _node(desc="选规格", cls="android.view.ViewGroup", bounds="[900,1600][1000,1700]", clickable=True),
     ]
-    obs = project_xml(_xml(*nodes))
+    obs = _proj(_xml(*nodes))
     names = [v["name"] for v in obs.visible_skus]
     assert "生椰拿铁（原创）" in names
     assert "热销" not in names
@@ -138,8 +152,8 @@ def test_tag_text_beside_product_is_not_chosen_as_name():
 
 
 def test_store_complete_vs_truncated():
-    full = project_xml(_xml(_node(text="瑞幸咖啡(凯达尔集团中心大厦店)", bounds="[0,0][900,80]")))
-    trunc = project_xml(_xml(_node(text="瑞幸咖啡(凯达尔集...", bounds="[0,0][900,80]")))
+    full = _proj(_xml(_node(text="瑞幸咖啡(凯达尔集团中心大厦店)", bounds="[0,0][900,80]")))
+    trunc = _proj(_xml(_node(text="瑞幸咖啡(凯达尔集...", bounds="[0,0][900,80]")))
     assert full.store["complete"] is True
     assert full.store["brand"] == "瑞幸咖啡"
     assert full.store["branch"] == "凯达尔集团中心大厦店"
@@ -165,62 +179,62 @@ def test_branch_compatible_allows_truncation_rejects_other_branch():
 
 
 def test_surface_global_search_vs_store_search():
-    global_search = project_xml(_xml(_node(text="请输入商品名", bounds="[0,0][900,80]"), _node(text="历史搜索", bounds="[0,100][300,140]")))
-    store_search = project_xml(_xml(_node(text="请输入商品名", bounds="[0,0][900,80]"), _node(text="热门搜索", bounds="[0,100][300,140]")))
+    global_search = _proj(_xml(_node(text="请输入商品名", bounds="[0,0][900,80]"), _node(text="历史搜索", bounds="[0,100][300,140]")))
+    store_search = _proj(_xml(_node(text="请输入商品名", bounds="[0,0][900,80]"), _node(text="热门搜索", bounds="[0,100][300,140]")))
     assert global_search.surface == "global_search"
     assert store_search.surface == "store_search"
 
 
 def test_surface_store_header_when_background_wall_visible():
-    obs = project_xml(_xml(_node(text="商家背景墙", bounds="[0,0][900,80]")))
+    obs = _proj(_xml(_node(text="商家背景墙", bounds="[0,0][900,80]")))
     assert obs.surface == "store_header"
 
 
 def test_surface_item_detail_waimai_home_and_non_target_app():
-    detail = project_xml(_xml(
+    detail = _proj(_xml(
         _node(text="加量牛肉50克", bounds="[50,500][400,560]"),
         _node(text="加入购物车", bounds="[700,500][1000,560]"),
         _node(text="商品评价", bounds="[50,700][300,760]"),
     ))
     assert detail.surface == "item_detail"
 
-    home = project_xml(_xml(
+    home = _proj(_xml(
         _node(text="美食", bounds="[50,300][200,360]"),
         _node(text="甜点饮品", bounds="[250,300][400,360]"),
     ))
     assert home.surface == "waimai_home"
 
-    sms = project_xml(_xml(
+    sms = _proj(_xml(
         _node(text="验证码", bounds="[50,300][400,360]", package="com.android.mms"),
     ))
     assert sms.surface == "non_target_app"
 
 
 def test_surface_captcha_checkout_error_image_viewer_and_xml_empty():
-    cap = project_xml(_xml(
+    cap = _proj(_xml(
         _node(text="身份核实", bounds="[50,200][400,260]"),
         _node(text="请向右滑动滑块验证", bounds="[50,300][600,360]"),
     ))
     assert cap.surface == "captcha"
 
-    pay = project_xml(_xml(
+    pay = _proj(_xml(
         _node(text="立即支付", bounds="[700,2200][1000,2320]"),
     ))
     assert pay.surface == "checkout"
 
-    err = project_xml(_xml(
+    err = _proj(_xml(
         _node(text="云端数据错误，请稍后重试", bounds="[100,800][800,860]"),
     ))
     assert err.surface == "error"
 
-    img = project_xml(_xml(
+    img = _proj(_xml(
         _node(text="1", bounds="[480,100][500,140]"),
         _node(text="/", bounds="[500,100][520,140]"),
         _node(text="1", bounds="[520,100][540,140]"),
     ))
     assert img.surface == "image_viewer"
 
-    empty = project_xml(_xml(
+    empty = _proj(_xml(
         _node(text="10:41", bounds="[50,20][150,60]", package="com.android.systemui"),
         _node(text="", desc="", cls="android.widget.FrameLayout", bounds="[0,0][1080,2400]"),
     ))
@@ -233,11 +247,11 @@ def test_surface_captcha_checkout_error_image_viewer_and_xml_empty():
 
 
 def test_sku_attrs_family_ice_variant():
-    a = sku_attrs("全冰经典拿铁", None)
+    a = _attrs("全冰经典拿铁", None)
     assert a == {"drink_family": "拿铁", "ice": True, "variant": "经典"}
-    b = sku_attrs("金奖深烘美式", "默认·大杯·默认浓度、冰、不另外加糖")
+    b = _attrs("金奖深烘美式", "默认·大杯·默认浓度、冰、不另外加糖")
     assert b["drink_family"] == "美式" and b["ice"] is True and b["variant"] == "金奖深烘"
-    c = sku_attrs("标准 美式", None)
+    c = _attrs("标准 美式", None)
     assert c["variant"] == "标准" and c["ice"] is None
-    d = sku_attrs("埃塞金烘拿铁", "默认·大杯·默认浓度、热")
+    d = _attrs("埃塞金烘拿铁", "默认·大杯·默认浓度、热")
     assert d["ice"] is False and d["variant"] == "埃塞金烘"

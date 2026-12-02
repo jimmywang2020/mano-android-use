@@ -5,8 +5,8 @@ tokens per surface, regex patterns, roles (retry/back labels), attribute
 vocabulary, layout reference, and affordance classes. The core never hardcodes
 these values; it reads them from profiles/<app>.json through this module.
 
-2a scope: load and validate only. Nothing in og/ consumes a Profile yet
-(2b migrates Meituan data, 2c/2d switch project.py and pick.py over).
+project.py, pick.py and cycle.py take the Profile as an explicit argument (2c).
+No default profile exists in og/; callers load one with load_profile_by_id.
 
 Layout units: only "px" is accepted here. "dp" arrives in step 2h.
 """

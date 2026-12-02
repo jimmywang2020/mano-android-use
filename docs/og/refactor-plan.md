@@ -1,6 +1,6 @@
 # og 重构计划（M1 拆分：通用 UI 模型 + App profile）
 
-Status: 执行中。第 0 步（回放基线）、第 1 步已完成并提交。第 2a 步已提交（`5d85e0f`）。第 2b 步（`profiles/meituan.json` + 一致性测试）已完成，未提交。
+Status: 执行中。第 0 步（回放基线）、第 1 步已完成并提交。第 2a 步已提交（`5d85e0f`）。第 2b 步（`profiles/meituan.json` + 一致性测试）已完成并提交（`aa3eec1`）。第 2c 步（`project.py` / `pick.py` / `cycle.py` 改为读 profile，纯度棘轮基线清零，新增 `tests/test_og_surface_order.py`）已完成，未提交；replay 基线 `--check` OK。
 
 **已知缺口（2c 前处理）**：purity 扫描器只检查模块级整数常量，漏掉了函数体里的行内像素字面量，例如 `project.py` 中 `_name_for_row` / `_desc_for_row` 的 `-40 <= row.cy - n.cy`。2b 的 profile 已记录为 `layout.px.row_name_below = 40`，但扫描器本身需要扩展：检查 og/ 中比较运算里的整数字面量（绝对值 ≥ 10），并纳入棘轮基线。
 Last updated: 2026-12-02。

@@ -32,6 +32,7 @@ from mano_android_use.og.guard import (
 )
 from mano_android_use.og.ledger import Ledger
 from mano_android_use.og.pick import Action, pick
+from mano_android_use.og.profile import Profile
 from mano_android_use.og.project import Observation, project_xml
 
 _SLOT = re.compile(r"slot=(\w+)")
@@ -52,12 +53,14 @@ class CycleResult:
     steps: list[dict[str, Any]] = field(default_factory=list)
 
 
-def sense(device: Device, ledger: Ledger, *, reobserve_limit: int = 1) -> tuple[str, Observation, Decision]:
+def sense(
+    device: Device, ledger: Ledger, *, profile: Profile, reobserve_limit: int = 1
+) -> tuple[str, Observation, Decision]:
     """Dump + project + guard. Re-dumps while Guard asks for reobserve (bounded)."""
     tries = 0
     while True:
         xml = device.dump()
-        obs = project_xml(xml)
+        obs = project_xml(xml, profile)
         dec = guard(obs, ledger, reobserve_done=tries >= reobserve_limit)
         if dec.verdict == VERDICT_REOBSERVE:
             tries += 1
@@ -97,10 +100,17 @@ def _verified(obs: Observation) -> bool:
     return bool(obs.cart_panel and obs.cart_consistent is True)
 
 
-def run_cycle(device: Device, ledger: Ledger, *, max_steps: int = 8, reobserve_limit: int = 1) -> CycleResult:
+def run_cycle(
+    device: Device,
+    ledger: Ledger,
+    *,
+    profile: Profile,
+    max_steps: int = 8,
+    reobserve_limit: int = 1,
+) -> CycleResult:
     steps: list[dict[str, Any]] = []
     for _ in range(max_steps):
-        xml, obs, dec = sense(device, ledger, reobserve_limit=reobserve_limit)
+        xml, obs, dec = sense(device, ledger, profile=profile, reobserve_limit=reobserve_limit)
 
         if dec.verdict == VERDICT_NEED_HUMAN:
             return CycleResult("NEED_HUMAN", dec.reason, steps)
@@ -125,7 +135,7 @@ def run_cycle(device: Device, ledger: Ledger, *, max_steps: int = 8, reobserve_l
             return CycleResult("NO_ACTION", f"surface {obs.surface!r} has no M2 pick rule; return to Host", steps)
 
         # RECOVER: Pick chooses a visible control
-        act: Action = pick(xml, dec)
+        act: Action = pick(xml, dec, profile)
         if act.kind == "give_up":
             ledger.record_act("none", "give_up", bound=True, note=act.reason)
             return CycleResult("ESCALATE", act.reason, steps)

@@ -36,7 +36,10 @@ from mano_android_use.og import (  # noqa: E402
     Stop,
     Target,
 )
+from mano_android_use.og.profile import load_profile_by_id  # noqa: E402
 from mano_android_use.og.project import branch_compatible, project_xml  # noqa: E402
+
+PROFILE = load_profile_by_id("meituan", os.path.join(ROOT, "profiles"))
 
 RUNS = os.path.join(ROOT, "runs")
 JOURNAL_BADGE = re.compile(r"已添加\s*(\d+)\s*件")
@@ -141,7 +144,7 @@ def replay_session(
             journal_max = max(journal_max, jb)
         for xf in sorted(glob.glob(os.path.join(run, "step-*.xml"))):
             with open(xf, encoding="utf-8") as fh:
-                obs = project_xml(fh.read()).to_dict()
+                obs = project_xml(fh.read(), PROFILE).to_dict()
             steps += 1
             last_obs = obs
             if obs["cart_consistent"] is True:

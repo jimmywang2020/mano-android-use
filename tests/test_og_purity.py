@@ -38,10 +38,9 @@ PIXEL_MIN = 10
 
 # Per-file counts of known violations. Only lower these; never raise them.
 # Keys are paths relative to src/mano_android_use/og/.
-BASELINE: dict[str, dict[str, int]] = {
-    "pick.py": {"cjk": 4, "package": 1},
-    "project.py": {"cjk": 98, "package": 1, "pixel": 3, "inline_px": 2},
-}
+# 2c: project.py and pick.py read the profile; no App literals remain in og/.
+# Any new entry here is a regression, not a baseline to extend.
+BASELINE: dict[str, dict[str, int]] = {}
 
 
 def _string_literals(tree: ast.AST) -> list[str]:
