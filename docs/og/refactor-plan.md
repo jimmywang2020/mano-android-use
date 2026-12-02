@@ -1,0 +1,79 @@
+# og 重构计划（M1 拆分：通用 UI 模型 + App profile）
+
+Status: 执行中。第 0 步（回放基线）、第 1 步已完成（未提交）。
+Last updated: 2026-12-02。
+
+目标：`og/` 核心不含任何 App 字面量、包名或固定像素。所有 App 相关数据放进 `profiles/<app>.json`。
+
+## 已确认的决定
+
+| # | 决定 | 说明 |
+|---|---|---|
+| 1 | purity 测试采用**棘轮式白名单** | 测试文件里的 `BASELINE` 记录每个文件的违规计数。计数只能下降。改完一处就同步降低基线。 |
+| 2 | 固定像素放进 profile 的 `layout`，**行为不变** | 比例化需要单独评估，不在本次重构中做。 |
+| 3 | `profiles/didi.json` 推迟到实现 DiDi surface 时再建 | 当前 `og/` 没有 DiDi 字面量。 |
+| 4 | 2f（`checkout` 的 `HALT → HANDOFF`）纳入本次重构 | 与支付计划一致，单独一个子步骤。 |
+
+## 第 0 步：回放基线（已完成）
+
+- 脚本：`scripts/og_baseline.py`。`--write` 生成基线，`--check` 与基线逐步对比，有变化则退出码为 1。
+- 基线文件：`docs/og/baseline/replay-baseline.json`，覆盖 `runs/*/step-*.xml` 全部 2239 步。每一步记录 surface、cart_consistent、cart_panel、cart_badge。
+- 聚合数字：`cart_panel` 27 步，`cart_consistent=True` 27 步，`unknown` 246 步（不是此前记录的 48，那是 877 步的子集，口径不同，已修正）。
+- 样本来源：journal 里没有记录设备序列号或 density，**无法从数据确认样本全部来自当前这台 480dpi 设备**。分辨率上 XML 的最大 bounds 是 1080×2412，与之一致。
+- 每个子步骤后运行 `--check`，结果必须为 OK（2f 除外，2f 只允许 checkout 步的 surface 或终态变化，需逐条说明）。
+
+## 第 1 步：purity 测试（已完成）
+
+- 新增 `tests/test_og_purity.py`，检查三类内容：
+  - `cjk`：字符串字面量（含 docstring）里有中文
+  - `package`：形如 `com.x.y` 的字符串
+  - `pixel`：模块级整数常量，绝对值 ≥ 10
+- 允许的内容：比例小数（如 `0.04`）。它们与分辨率相关，但不是像素。
+- 基线（当前）：`pick.py` 中文 4、包名 1；`project.py` 中文 98、包名 1、像素 3。
+- TaskSpec 示例检查：语义字段（`forbid`、`forbid_states`、`keys` 等）不得含中文；包名只能出现在 `app.package`。
+- 测试本身的自检：三种检测器各用一个已知违规样本验证。
+
+## 第 2 步：M1 拆分
+
+| 子步骤 | 内容 | 基线变化 |
+|---|---|---|
+| 2a | 新增 `og/profile.py`：加载并校验 `profiles/<app>.json`（schema `profile.v0`） | 无 |
+| 2b | 新增 `profiles/meituan.json`：把包名、正则、词表、界面标签、饮品词表搬进去，**逻辑不变** | `project.py` / `pick.py` 下降 |
+| 2c | `project.py` 改为读 profile。节点解析、surface 判定顺序、购物车切片留在核心 | `project.py` 下降 |
+| 2d | `pick.py` 改为读 profile（重试、返回等角色，包名） | `pick.py` 下降 |
+| 2e | **保持像素搬迁**：`ROW_NAME_WINDOW=260`、`ROW_SPEC_WINDOW=200`、`ROW_DEDUPE_PX=40` 移入 profile 的 `layout`，单位仍为像素，并在 profile 里记录参考设备（1080×2412，density 480，`adb shell wm density` 实测）。核心不再持有像素常量，行为不变。 | `project.py` pixel 归零 |
+| 2f | `guard.py` 的 `checkout` 从 `VERDICT_HALT` 改为 `VERDICT_HANDOFF`，同步 `cycle.py` 和测试（**唯一有意的行为变化**） | 无 |
+| 2g | `scripts/project_replay.py` 删除 `goal_for_session`，改为读取每个 run 的 `task_spec.json`；历史 run 用外部 `goals.json` | 无 |
+| 2h | **改 dp**（新增，依赖 2e 和设备指纹）：`layout` 的单位改为 dp，运行时用 density 换算成像素。在回放样本上验证结果与 2e 一致后合并。 | 无 |
+| 2i | **设备指纹**（新增）：启动时读取 `wm size` 和 `wm density`，写进 run 的 journal 和 `mau doctor` 输出；去掉 `tree.py:476`、`explore_list.py:253-257` 里的 1080 / 2400 默认值，没有指纹时报错而不是猜测。 | 无 |
+
+## 第 3 步：回归与提交
+
+- **回归基线**：在 2b 之前，用 `runs/` 样本生成快照（surface 计数、`cart_consistent` 结果、`unknown` 数量）。每个子步骤后对比，必须一致（2f 除外，单独说明）。
+- **测试**：现有 og 测试 + purity 测试全部通过。
+- **提交**：每个子步骤单独提交，便于回滚。提交指令由 Cursor 给出，由用户执行。
+
+## 不做的事
+
+- 不建 `apps/meituan/`：目前所有 Meituan 逻辑都能用 profile 数据表达。
+- 不建 `profiles/didi.json`：见决定 3。
+
+## 固定像素的处理：两段式（2e → 2h）
+
+`ROW_NAME_WINDOW`、`ROW_SPEC_WINDOW`、`ROW_DEDUPE_PX` 是在 1080×2412 设备上标定的像素值。
+
+**为什么不用比例**：比例假设距离随屏幕高度变化，但行距和按钮大小由 dp 决定，像素数由 density 决定。比例化在其他分辨率上会改变回放结果，而且不一定更准确。
+
+**为什么选 dp**：同一个 dp 值在不同屏幕上对应的物理距离基本一致。换算关系是 `px = dp × density / 160`（Android 的标准定义，density 单位为 dpi）。参考设备是 480dpi，所以 260px ≈ 86.7dp（260 × 160 / 480）。
+
+**验收标准（2h）**：
+1. 在参考设备上，dp 版本的结果与 2e 的像素版本逐项一致（surface 计数、`cart_consistent`、`unknown` 数量）。
+2. 若不一致，逐条解释差异。解释不了的差异不合并。
+3. 在第二种密度的样本上也要验证，否则 2h 不算完成。
+
+**前提**：参考设备 density 已确认为 480。还需要至少一份非 1080×2412 或非 480dpi 的样本。样本是否来自同一台设备，目前无法从 journal 确认，需要在 2h 之前补一条记录（如在 journal 中写入设备指纹，见 2i）。
+
+## 相关文档
+
+- [taskspec.md](taskspec.md)：TaskSpec 契约与等级定义
+- [payment-enablement.md](payment-enablement.md)：开启支付的清单（依赖第 2f 步的 HANDOFF）
