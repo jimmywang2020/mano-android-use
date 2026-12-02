@@ -8,9 +8,10 @@ Reads what is visible on the screen and nothing more:
                recovered by vertical proximity. Steppers under an open spec
                sheet are reported as pending, never as cart lines.
 - store:       brand + branch when a store name is visible on screen
-- surface:     coarse screen class (spec_sheet / cart_panel / store_header /
-               store_menu / item_detail / store_search / global_search /
-               store_list / waimai_home / non_target_app / unknown)
+- surface:     coarse screen class (captcha / checkout / spec_sheet /
+               cart_panel / store_header / item_detail / store_menu /
+               store_search / global_search / store_list / waimai_home /
+               error / image_viewer / xml_empty / non_target_app / unknown)
 
 The Ledger (bind/lock) decides identity. Projection never invents a store.
 """
@@ -318,15 +319,39 @@ def project_xml(xml_text: str) -> Observation:
         if spec_near or stepper_near:
             visible.append({"name": n.text, "cy": n.cy, "spec_button": spec_near})
 
+    meituan_nodes = [n for n in nodes if n.package == _MEITUAN_PKG]
+    in_meituan = not nodes or bool(meituan_nodes)
+    meituan_labeled = [n for n in meituan_nodes if n.text or n.desc]
+    xml_empty = bool(meituan_nodes) and not meituan_labeled
+
+    captcha = (
+        has("身份核实")
+        or has("请依次点击下图图标")
+        or has("请拖动下方滑块")
+        or has("请向右滑动滑块")
+        or has("请输入图片中的内容")
+    )
+    checkout = has("立即支付") or has("去支付") or has("确认付款") or has("提交订单")
+    error_page = has("云端数据错误") or has("请求异常") or has("重新加载")
+    image_viewer = (
+        bool(meituan_labeled)
+        and len(meituan_labeled) <= 6
+        and any(n.text == "/" for n in meituan_labeled)
+    )
+
     if not in_meituan:
         surface = "non_target_app"
+    elif captcha:
+        surface = "captcha"
+    elif checkout:
+        surface = "checkout"
     elif sheet_open:
         surface = "spec_sheet"
     elif cart_panel:
         surface = "cart_panel"
     elif store_header:
         surface = "store_header"
-    elif has("加入购物车") and (has("商品评价") or has("本店推荐")):
+    elif has("商品评价") or has("点评网友推荐") or (has("加入购物车") and has("本店推荐")):
         surface = "item_detail"
     elif spec_buttons or steppers:
         surface = "store_menu"
@@ -338,6 +363,12 @@ def project_xml(xml_text: str) -> Observation:
         surface = "store_list"
     elif (has("甜点饮品") and has("美食")) or (has("外卖") and has("团购")):
         surface = "waimai_home"
+    elif error_page:
+        surface = "error"
+    elif image_viewer:
+        surface = "image_viewer"
+    elif xml_empty:
+        surface = "xml_empty"
     else:
         surface = "unknown"
 

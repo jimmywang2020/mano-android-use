@@ -196,6 +196,37 @@ def test_surface_item_detail_waimai_home_and_non_target_app():
     assert sms.surface == "non_target_app"
 
 
+def test_surface_captcha_checkout_error_image_viewer_and_xml_empty():
+    cap = project_xml(_xml(
+        _node(text="身份核实", bounds="[50,200][400,260]"),
+        _node(text="请向右滑动滑块验证", bounds="[50,300][600,360]"),
+    ))
+    assert cap.surface == "captcha"
+
+    pay = project_xml(_xml(
+        _node(text="立即支付", bounds="[700,2200][1000,2320]"),
+    ))
+    assert pay.surface == "checkout"
+
+    err = project_xml(_xml(
+        _node(text="云端数据错误，请稍后重试", bounds="[100,800][800,860]"),
+    ))
+    assert err.surface == "error"
+
+    img = project_xml(_xml(
+        _node(text="1", bounds="[480,100][500,140]"),
+        _node(text="/", bounds="[500,100][520,140]"),
+        _node(text="1", bounds="[520,100][540,140]"),
+    ))
+    assert img.surface == "image_viewer"
+
+    empty = project_xml(_xml(
+        _node(text="10:41", bounds="[50,20][150,60]", package="com.android.systemui"),
+        _node(text="", desc="", cls="android.widget.FrameLayout", bounds="[0,0][1080,2400]"),
+    ))
+    assert empty.surface == "xml_empty"
+
+
 # ---------------------------------------------------------------------------
 # SKU attributes
 # ---------------------------------------------------------------------------
