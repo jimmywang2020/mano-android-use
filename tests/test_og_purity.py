@@ -10,9 +10,11 @@ When a refactor step removes literals, lower the matching BASELINE entry in the
 same commit. The end state of the M1 split is an empty BASELINE.
 
 Checks:
-- cjk:     string literals (incl. docstrings) containing CJK characters
-- package: string literals shaped like an Android package name (com.x.y)
-- pixel:   module-level integer constants >= 10 (pixel windows, dedupe distances)
+- cjk:      string literals (incl. docstrings) containing CJK characters
+- package:  string literals shaped like an Android package name (com.x.y)
+- pixel:    module-level integer constants >= 10 (pixel windows, dedupe distances)
+- inline_px: integer literals >= 10 inside comparisons, e.g. `-40 <= row.cy - n.cy`
+             (len() comparisons are excluded: they are text-length rules, not geometry)
 
 Fractions (e.g. 0.04 of screen height) are allowed: they are resolution-relative.
 """
@@ -38,7 +40,7 @@ PIXEL_MIN = 10
 # Keys are paths relative to src/mano_android_use/og/.
 BASELINE: dict[str, dict[str, int]] = {
     "pick.py": {"cjk": 4, "package": 1},
-    "project.py": {"cjk": 98, "package": 1, "pixel": 3},
+    "project.py": {"cjk": 98, "package": 1, "pixel": 3, "inline_px": 2},
 }
 
 
@@ -48,6 +50,34 @@ def _string_literals(tree: ast.AST) -> list[str]:
         if isinstance(node, ast.Constant) and isinstance(node.value, str):
             out.append(node.value)
     return out
+
+
+def _is_int_literal(node: ast.AST) -> bool:
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
+        node = node.operand  # `-40` is UnaryOp(USub, Constant(40))
+    return (
+        isinstance(node, ast.Constant)
+        and isinstance(node.value, int)
+        and not isinstance(node.value, bool)
+        and abs(node.value) >= PIXEL_MIN
+    )
+
+
+def _is_len_call(node: ast.AST) -> bool:
+    return isinstance(node, ast.Call) and getattr(node.func, "id", None) == "len"
+
+
+def _inline_pixel_compares(tree: ast.AST) -> int:
+    count = 0
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Compare):
+            continue
+        sides = [node.left, *node.comparators]
+        if any(_is_len_call(s) for s in sides):
+            continue
+        if any(_is_int_literal(s) for s in sides):
+            count += 1
+    return count
 
 
 def _module_int_constants(tree: ast.Module) -> list[int]:
@@ -71,6 +101,7 @@ def scan_og() -> dict[str, dict[str, int]]:
             "cjk": sum(1 for s in strings if CJK.search(s)),
             "package": sum(1 for s in strings if PACKAGE.search(s)),
             "pixel": len(_module_int_constants(tree)),
+            "inline_px": _inline_pixel_compares(tree),
         }
         found[rel] = {k: v for k, v in counts.items() if v}
     return found
@@ -140,18 +171,26 @@ def test_taskspec_examples_have_no_ui_literals():
     assert not problems, "TaskSpec examples leak UI or package literals:\n  " + "\n  ".join(problems)
 
 
-@pytest.mark.parametrize("kind", ["cjk", "package", "pixel"])
-def test_scanner_detects_each_kind(tmp_path, kind):
-    """Guard the guard: each detector must fire on a known-bad sample."""
+@pytest.mark.parametrize("kind", ["cjk", "package", "pixel", "inline_px"])
+def test_scanner_detects_each_kind(kind):
+    """Guard the guard: each detector must fire on a known-bad sample, and skip the exempt one."""
     samples = {
         "cjk": 'X = "立即支付"',
         "package": 'PKG = "com.sankuai.meituan"',
         "pixel": "ROW_WINDOW = 260",
+        "inline_px": "ok = -40 <= a.cy - b.cy",
     }
     tree = ast.parse(samples[kind])
     if kind == "cjk":
         assert any(CJK.search(s) for s in _string_literals(tree))
     elif kind == "package":
         assert any(PACKAGE.search(s) for s in _string_literals(tree))
-    else:
+    elif kind == "pixel":
         assert _module_int_constants(tree) == [260]
+    else:
+        assert _inline_pixel_compares(tree) == 1
+
+
+def test_scanner_exempts_len_comparisons_and_small_ints():
+    tree = ast.parse("ok = len(text) > 24 or n < 2 or x == 1")
+    assert _inline_pixel_compares(tree) == 0
