@@ -1,6 +1,6 @@
 # og 重构计划（M1 拆分：通用 UI 模型 + App profile）
 
-Status: 执行中。第 0 步（回放基线）、第 1 步已完成（未提交）。
+Status: 执行中。第 0 步（回放基线）、第 1 步已完成并提交。第 2a 步（profile 加载器）已完成，未提交。
 Last updated: 2026-12-02。
 
 目标：`og/` 核心不含任何 App 字面量、包名或固定像素。所有 App 相关数据放进 `profiles/<app>.json`。

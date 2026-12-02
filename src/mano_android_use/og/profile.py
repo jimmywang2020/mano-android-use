@@ -1,0 +1,278 @@
+"""profile.v0 loader and validator.
+
+A profile is the App-specific data that og/ core consumes: package name, text
+tokens per surface, regex patterns, roles (retry/back labels), attribute
+vocabulary, layout reference, and affordance classes. The core never hardcodes
+these values; it reads them from profiles/<app>.json through this module.
+
+2a scope: load and validate only. Nothing in og/ consumes a Profile yet
+(2b migrates Meituan data, 2c/2d switch project.py and pick.py over).
+
+Layout units: only "px" is accepted here. "dp" arrives in step 2h.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import dataclass
+from pathlib import Path
+from types import MappingProxyType
+from typing import Any, Mapping
+
+SCHEMA = "profile.v0"
+
+ID_RE = re.compile(r"^[a-z][a-z0-9_]{1,31}$")
+PACKAGE_RE = re.compile(r"^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+$")
+
+CATEGORIES = frozenset({"social", "commerce", "ride", "travel", "other"})
+PAYMENT_CAPABILITIES = frozenset({"none", "transactional", "transfer", "in_app_purchase"})
+AFFORDANCE_CLASSES = frozenset(
+    {
+        "side_effect.commit",
+        "side_effect.social_write",
+        "side_effect.system_write",
+        "side_effect.delete",
+        "side_effect.pay",
+    }
+)
+LAYOUT_UNITS = frozenset({"px"})
+
+TOP_KEYS = frozenset(
+    {
+        "schema",
+        "id",
+        "package",
+        "category",
+        "payment_capability",
+        "layout",
+        "patterns",
+        "roles",
+        "text_rules",
+        "attribute_vocab",
+        "tokens",
+        "affordances",
+    }
+)
+REQUIRED_KEYS = ("schema", "id", "package", "category", "payment_capability")
+LIST_SECTIONS = ("roles", "text_rules", "attribute_vocab", "tokens")
+AFFORDANCE_KEYS = frozenset({"class", "carries_payment"})
+LAYOUT_KEYS = frozenset({"unit", "reference", "px"})
+REFERENCE_KEYS = frozenset({"width", "height", "density"})
+
+
+class ProfileError(ValueError):
+    """Raised with every problem found, not just the first one."""
+
+    def __init__(self, problems: list[str], source: str = "") -> None:
+        self.problems = list(problems)
+        self.source = source
+        head = f"invalid profile {source}" if source else "invalid profile"
+        super().__init__(head + ":\n  " + "\n  ".join(self.problems))
+
+
+@dataclass(frozen=True)
+class Profile:
+    id: str
+    package: str
+    category: str
+    payment_capability: str
+    layout_unit: str
+    layout_reference: Mapping[str, int]
+    layout_px: Mapping[str, int]
+    patterns: Mapping[str, re.Pattern]
+    roles: Mapping[str, tuple[str, ...]]
+    text_rules: Mapping[str, tuple[str, ...]]
+    attribute_vocab: Mapping[str, tuple[str, ...]]
+    tokens: Mapping[str, tuple[str, ...]]
+    affordances: Mapping[str, Mapping[str, Any]]
+    source: str = ""
+
+
+def _check_str_list(section: str, name: str, value: Any, problems: list[str]) -> None:
+    if not isinstance(value, list) or not value:
+        problems.append(f"{section}.{name} must be a non-empty list of strings")
+        return
+    for item in value:
+        if not isinstance(item, str) or not item:
+            problems.append(f"{section}.{name} contains a non-string or empty item")
+            return
+
+
+def _check_positive_int(where: str, value: Any, problems: list[str]) -> None:
+    if not isinstance(value, int) or isinstance(value, bool) or value <= 0:
+        problems.append(f"{where} must be a positive integer")
+
+
+def validate(raw: Any) -> list[str]:
+    """Return every problem with a decoded profile dict. Empty list means valid."""
+    if not isinstance(raw, dict):
+        return ["top level must be a JSON object"]
+
+    problems: list[str] = []
+
+    unknown = sorted(set(raw) - TOP_KEYS)
+    if unknown:
+        problems.append(f"unknown top-level keys: {unknown}")
+
+    for key in REQUIRED_KEYS:
+        if key not in raw:
+            problems.append(f"missing required key: {key}")
+
+    if raw.get("schema") != SCHEMA:
+        problems.append(f"schema must be {SCHEMA!r}, got {raw.get('schema')!r}")
+
+    pid = raw.get("id")
+    if "id" in raw and (not isinstance(pid, str) or not ID_RE.match(pid)):
+        problems.append(f"id must match {ID_RE.pattern}, got {pid!r}")
+
+    package = raw.get("package")
+    if "package" in raw and (not isinstance(package, str) or not PACKAGE_RE.match(package)):
+        problems.append(f"package must be a dotted identifier, got {package!r}")
+
+    category = raw.get("category")
+    if "category" in raw and category not in CATEGORIES:
+        problems.append(f"category must be one of {sorted(CATEGORIES)}, got {category!r}")
+
+    capability = raw.get("payment_capability")
+    if "payment_capability" in raw and capability not in PAYMENT_CAPABILITIES:
+        problems.append(
+            f"payment_capability must be one of {sorted(PAYMENT_CAPABILITIES)}, got {capability!r}"
+        )
+
+    problems += _validate_layout(raw.get("layout"))
+    problems += _validate_patterns(raw.get("patterns", {}))
+
+    for section in LIST_SECTIONS:
+        body = raw.get(section, {})
+        if not isinstance(body, dict):
+            problems.append(f"{section} must be an object")
+            continue
+        for name, value in body.items():
+            _check_str_list(section, name, value, problems)
+
+    problems += _validate_affordances(raw.get("affordances", {}), capability)
+    return problems
+
+
+def _validate_layout(layout: Any) -> list[str]:
+    if layout is None:
+        return ["missing layout (reference device is required)"]
+    if not isinstance(layout, dict):
+        return ["layout must be an object"]
+    problems: list[str] = []
+    unknown = sorted(set(layout) - LAYOUT_KEYS)
+    if unknown:
+        problems.append(f"unknown layout keys: {unknown}")
+    unit = layout.get("unit", "px")
+    if unit not in LAYOUT_UNITS:
+        problems.append(f"layout.unit must be one of {sorted(LAYOUT_UNITS)} in 2a, got {unit!r}")
+    reference = layout.get("reference")
+    if not isinstance(reference, dict):
+        problems.append("layout.reference must be an object with width, height, density")
+    else:
+        if set(reference) != REFERENCE_KEYS:
+            problems.append(f"layout.reference keys must be exactly {sorted(REFERENCE_KEYS)}")
+        for key in REFERENCE_KEYS & set(reference):
+            _check_positive_int(f"layout.reference.{key}", reference[key], problems)
+    px = layout.get("px", {})
+    if not isinstance(px, dict):
+        problems.append("layout.px must be an object of name -> positive integer")
+    else:
+        for name, value in px.items():
+            _check_positive_int(f"layout.px.{name}", value, problems)
+    return problems
+
+
+def _validate_patterns(patterns: Any) -> list[str]:
+    if not isinstance(patterns, dict):
+        return ["patterns must be an object of name -> regex string"]
+    problems: list[str] = []
+    for name, regex in patterns.items():
+        if not isinstance(regex, str):
+            problems.append(f"patterns.{name} must be a string")
+            continue
+        try:
+            re.compile(regex)
+        except re.error as exc:
+            problems.append(f"patterns.{name} does not compile: {exc}")
+    return problems
+
+
+def _validate_affordances(affordances: Any, capability: Any) -> list[str]:
+    if not isinstance(affordances, dict):
+        return ["affordances must be an object of label -> {class, carries_payment}"]
+    problems: list[str] = []
+    for label, spec in affordances.items():
+        where = f"affordances[{label!r}]"
+        if not isinstance(spec, dict):
+            problems.append(f"{where} must be an object")
+            continue
+        unknown = sorted(set(spec) - AFFORDANCE_KEYS)
+        if unknown:
+            problems.append(f"{where} unknown keys: {unknown}")
+        cls = spec.get("class")
+        if cls not in AFFORDANCE_CLASSES:
+            problems.append(f"{where}.class must be one of {sorted(AFFORDANCE_CLASSES)}, got {cls!r}")
+        carries = spec.get("carries_payment", False)
+        if not isinstance(carries, bool):
+            problems.append(f"{where}.carries_payment must be a boolean")
+        elif carries:
+            if cls != "side_effect.commit":
+                problems.append(f"{where}: carries_payment is only valid with side_effect.commit")
+            if capability == "none":
+                problems.append(f"{where}: carries_payment conflicts with payment_capability 'none'")
+    return problems
+
+
+def _freeze_list_section(body: dict[str, list[str]]) -> Mapping[str, tuple[str, ...]]:
+    return MappingProxyType({k: tuple(v) for k, v in body.items()})
+
+
+def build(raw: dict[str, Any], source: str = "") -> Profile:
+    """Validate and freeze a decoded profile dict. Raises ProfileError on any problem."""
+    problems = validate(raw)
+    if problems:
+        raise ProfileError(problems, source)
+    layout = raw["layout"]
+    return Profile(
+        id=raw["id"],
+        package=raw["package"],
+        category=raw["category"],
+        payment_capability=raw["payment_capability"],
+        layout_unit=layout.get("unit", "px"),
+        layout_reference=MappingProxyType(dict(layout["reference"])),
+        layout_px=MappingProxyType(dict(layout.get("px", {}))),
+        patterns=MappingProxyType({k: re.compile(v) for k, v in raw.get("patterns", {}).items()}),
+        roles=_freeze_list_section(raw.get("roles", {})),
+        text_rules=_freeze_list_section(raw.get("text_rules", {})),
+        attribute_vocab=_freeze_list_section(raw.get("attribute_vocab", {})),
+        tokens=_freeze_list_section(raw.get("tokens", {})),
+        affordances=MappingProxyType(
+            {label: MappingProxyType(dict(spec)) for label, spec in raw.get("affordances", {}).items()}
+        ),
+        source=source,
+    )
+
+
+def load_profile(path: Path) -> Profile:
+    """Load one profile file. Raises ProfileError for JSON or schema problems."""
+    path = Path(path)
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise ProfileError([f"not valid JSON: {exc}"], str(path)) from exc
+    return build(raw, source=str(path))
+
+
+def load_profile_by_id(app_id: str, profiles_dir: Path) -> Profile:
+    """Resolve profiles/<app_id>.json. The id is checked before it touches the filesystem."""
+    if not ID_RE.match(app_id):
+        raise ProfileError([f"app id must match {ID_RE.pattern}, got {app_id!r}"])
+    path = Path(profiles_dir) / f"{app_id}.json"
+    if not path.is_file():
+        raise ProfileError([f"no profile file for app id {app_id!r} under {profiles_dir}"])
+    profile = load_profile(path)
+    if profile.id != app_id:
+        raise ProfileError([f"file id {profile.id!r} does not match requested {app_id!r}"], str(path))
+    return profile
