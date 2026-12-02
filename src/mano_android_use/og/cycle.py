@@ -1,0 +1,139 @@
+"""og cycle (M2): Sense -> Project -> Guard -> (Ingest) -> Pick -> Act -> ... until a terminal status.
+
+Stdlib only. The device is injected (Protocol), so the loop is testable offline with
+scripted XML. The cycle never sends system BACK/HOME: Pick only emits visible-control taps.
+
+Terminal statuses:
+- DONE            Ledger target satisfied and cart verified on screen (cart panel consistent)
+- NEED_HUMAN      captcha / identity check
+- HALT            checkout surface reached (payment); stop before pay
+- REJECT          observed brand conflicts with bound brand (reject_no_bypass)
+- NEED_SCREENSHOT xml empty twice, or unclassified surface: hand off to Grounder / screenshot
+- ESCALATE        recovery found no safe affordance
+- NO_ACTION       proceed, but this runtime (M2) has no Pick rule for this surface: return to Host
+- MAX_STEPS       step budget exhausted
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from typing import Any, Protocol
+
+from mano_android_use.og.guard import (
+    VERDICT_HALT,
+    VERDICT_NEED_HUMAN,
+    VERDICT_PROCEED,
+    VERDICT_REJECT,
+    VERDICT_REOBSERVE,
+    VERDICT_SCREENSHOT,
+    Decision,
+    guard,
+)
+from mano_android_use.og.ledger import Ledger
+from mano_android_use.og.pick import Action, pick
+from mano_android_use.og.project import Observation, project_xml
+
+_SLOT = re.compile(r"slot=(\w+)")
+
+
+class Device(Protocol):
+    def dump(self) -> str: ...
+
+    def screenshot(self) -> str: ...
+
+    def tap(self, x: int, y: int) -> None: ...
+
+
+@dataclass
+class CycleResult:
+    status: str
+    reason: str
+    steps: list[dict[str, Any]] = field(default_factory=list)
+
+
+def sense(device: Device, ledger: Ledger, *, reobserve_limit: int = 1) -> tuple[str, Observation, Decision]:
+    """Dump + project + guard. Re-dumps while Guard asks for reobserve (bounded)."""
+    tries = 0
+    while True:
+        xml = device.dump()
+        obs = project_xml(xml)
+        dec = guard(obs, ledger, reobserve_done=tries >= reobserve_limit)
+        if dec.verdict == VERDICT_REOBSERVE:
+            tries += 1
+            continue
+        return xml, obs, dec
+
+
+def ingest(obs: Observation, ledger: Ledger) -> list[str]:
+    """Update Ledger from a PROCEED observation. Returns the list of ledger events made."""
+    events: list[str] = []
+    brand = ledger.bind.brand
+
+    if ledger.bind.locked is None and obs.store and obs.store["complete"] and brand.matches(obs.store["brand"]):
+        ledger.lock_store(f"{obs.store['brand']}|{obs.store['branch']}", obs.store["brand"], obs.store["branch"])
+        events.append("lock_store")
+
+    if ledger.bind.locked is not None and obs.cart_panel and obs.cart_consistent is True:
+        used: set[str] = set()
+        for pred in ledger.target.predicates:
+            if pred.kind != "class_exists" or pred.id in ledger.witnesses:
+                continue
+            slot = _SLOT.search(pred.ref or "").group(1)
+            sku = ledger.bind.sku(slot)
+            for line in obs.cart_lines:
+                name = line["name"]
+                if not name or name in used or not sku.matches(line["attrs"]):
+                    continue
+                clean = re.sub(r"\s+", "", name)
+                ledger.bind_witness(pred.id, f"{ledger.bind.locked.brand}|{clean}", line["attrs"])
+                used.add(name)
+                events.append(f"bind_witness:{pred.id}")
+                break
+    return events
+
+
+def _verified(obs: Observation) -> bool:
+    return bool(obs.cart_panel and obs.cart_consistent is True)
+
+
+def run_cycle(device: Device, ledger: Ledger, *, max_steps: int = 8, reobserve_limit: int = 1) -> CycleResult:
+    steps: list[dict[str, Any]] = []
+    for _ in range(max_steps):
+        xml, obs, dec = sense(device, ledger, reobserve_limit=reobserve_limit)
+
+        if dec.verdict == VERDICT_NEED_HUMAN:
+            return CycleResult("NEED_HUMAN", dec.reason, steps)
+        if dec.verdict == VERDICT_HALT:
+            return CycleResult("HALT", dec.reason, steps)
+        if dec.verdict == VERDICT_REJECT:
+            return CycleResult("REJECT", dec.reason, steps)
+        if dec.verdict == VERDICT_SCREENSHOT:
+            shot = device.screenshot()
+            return CycleResult("NEED_SCREENSHOT", f"{dec.reason} ({shot})", steps)
+
+        if dec.verdict == VERDICT_PROCEED:
+            events = ingest(obs, ledger)
+            facts = {
+                "store_brand": obs.store["brand"] if obs.store else (ledger.bind.locked.brand if ledger.bind.locked else None),
+                "verified": _verified(obs),
+            }
+            res = ledger.evaluate(facts)
+            if res.done:
+                return CycleResult("DONE", "target satisfied and cart verified on screen", steps)
+            steps.append({"surface": obs.surface, "verdict": dec.verdict, "ingest": events})
+            return CycleResult("NO_ACTION", f"surface {obs.surface!r} has no M2 pick rule; return to Host", steps)
+
+        # RECOVER: Pick chooses a visible control
+        act: Action = pick(xml, dec)
+        if act.kind == "give_up":
+            ledger.record_act("none", "give_up", bound=True, note=act.reason)
+            return CycleResult("ESCALATE", act.reason, steps)
+        if act.kind == "tap":
+            device.tap(act.x, act.y)
+            ledger.record_act("tap", act.affordance or "unknown", bound=True, note=dec.surface)
+            steps.append({"surface": dec.surface, "verdict": dec.verdict, "act": act.affordance, "xy": [act.x, act.y]})
+            continue
+        return CycleResult("NO_ACTION", act.reason, steps)
+
+    return CycleResult("MAX_STEPS", f"no terminal state within {max_steps} steps", steps)

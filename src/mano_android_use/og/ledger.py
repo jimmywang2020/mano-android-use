@@ -483,6 +483,13 @@ class Ledger:
         self.unbound_count += 1
         self.history.append({"seq": self._next_seq(), "event": "unbound_act", "bound": False, "channel": "debug", "note": note})
 
+    def record_act(self, kind: str, affordance: str, *, bound: bool = True, note: str = "") -> None:
+        """Audit one device act. Pick-authorized acts are bound; anything else is counted as debug."""
+        if not bound:
+            self.record_unbound(note or f"{kind}:{affordance}")
+            return
+        self.history.append({"seq": self._next_seq(), "event": "act", "bound": True, "kind": kind, "affordance": affordance, "note": note})
+
     # -- forbid -----------------------------------------------------------
 
     def attempt_bypass(self, forbid_id: str) -> None:
