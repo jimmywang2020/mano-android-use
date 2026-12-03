@@ -109,13 +109,50 @@ def dual_drink_ledger(
     return Ledger(bind=bind, target=target)
 
 
-# Real user NL goals recorded in live-test sessions (confirmed from transcripts).
-def goal_for_session(session_name: str) -> tuple[str, dict, dict]:
-    if session_name.startswith("20261202_S01"):
-        return ("库迪", {"drink_family": "美式", "ice": True}, {"drink_family": "拿铁", "ice": True})
-    if any(session_name.startswith(p) for p in ("20261201_S05", "20261201_S06", "20261201_S07")):
-        return ("瑞幸", {"drink_family": "美式"}, {"drink_family": "拿铁"})
-    return ("瑞幸", {"drink_family": "美式", "ice": True}, {"drink_family": "拿铁", "ice": True})
+GOALS_PATH = os.path.join(ROOT, "docs", "og", "baseline", "goals.json")
+
+
+def load_goal_manifest(path: str = GOALS_PATH) -> dict:
+    with open(path, encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def goal_from_task_spec(path: str) -> tuple[str, dict, dict]:
+    """Read brand + sku1/sku2 class predicates from a taskspec.v0 file (scope + item_exists)."""
+    with open(path, encoding="utf-8") as fh:
+        spec = json.load(fh)
+    if spec.get("schema") != "taskspec.v0":
+        raise ValueError(f"{path}: schema must be taskspec.v0, got {spec.get('schema')!r}")
+    scope = spec.get("scope") or {}
+    if scope.get("kind") != "brand" or not scope.get("value"):
+        raise ValueError(f"{path}: scope must be kind=brand with a value")
+    slots = {p["slot"]: p["attrs"] for p in spec.get("predicates", []) if p.get("kind") == "item_exists"}
+    if "sku1" not in slots or "sku2" not in slots:
+        raise ValueError(f"{path}: need item_exists predicates for slot sku1 and sku2")
+    return scope["value"], slots["sku1"], slots["sku2"]
+
+
+def resolve_goal(
+    session_name: str,
+    run_dirs: list[str],
+    manifest: dict | None = None,
+) -> tuple[str, dict, dict, str]:
+    """Return (brand, sku1_pred, sku2_pred, source).
+
+    Order: the first run in the session that has runs/<id>/task_spec.json; otherwise the
+    external goals.json manifest (first prefix match, else default).
+    """
+    for run in run_dirs:
+        path = os.path.join(run, "task_spec.json")
+        if os.path.isfile(path):
+            brand, s1, s2 = goal_from_task_spec(path)
+            return brand, s1, s2, f"task_spec:{os.path.basename(run)}"
+    m = manifest if manifest is not None else load_goal_manifest()
+    for entry in m["sessions"]:
+        if session_name.startswith(entry["match"]):
+            return entry["brand"], entry["sku1"], entry["sku2"], f"goals.json:{entry['match']}"
+    d = m["default"]
+    return d["brand"], d["sku1"], d["sku2"], "goals.json:default"
 
 
 def replay_session(
@@ -125,7 +162,7 @@ def replay_session(
     sku1_pred: dict | None = None,
     sku2_pred: dict | None = None,
 ) -> dict:
-    g_brand, g_sku1, g_sku2 = goal_for_session(name)
+    g_brand, g_sku1, g_sku2, goal_source = resolve_goal(name, run_dirs)
     led = dual_drink_ledger(brand or g_brand, sku1_pred or g_sku1, sku2_pred or g_sku2)
     steps = 0
     cons_true = cons_false = 0
@@ -214,6 +251,7 @@ def replay_session(
     res = led.evaluate(facts)
     return {
         "session": name,
+        "goal_source": goal_source,
         "runs": len(run_dirs),
         "steps": steps,
         "halt": halt,
@@ -253,7 +291,7 @@ def main() -> int:
         print(json.dumps(results, ensure_ascii=False, indent=2))
         return 0
     for r in results:
-        print(f"=== {r['session']}  runs={r['runs']} steps={r['steps']}")
+        print(f"=== {r['session']}  runs={r['runs']} steps={r['steps']}  goal={r['goal_source']}")
         print(f"  store        : {r['locked_store']}  drift={len(r['drift'])}  halt={r['halt']}")
         print(f"  witnesses    : {r['witnesses']}")
         print(f"  badge max    : proj={r['badge_max_proj']} journal={r['badge_max_journal']}")

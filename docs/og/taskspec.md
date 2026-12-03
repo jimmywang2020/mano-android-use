@@ -506,7 +506,7 @@ TaskSpec 定义规则，runtime 只产生下面这几种终态或暂停状态。
 
 - 当前代码没有 TaskSpec，M2 的 `cycle.py` 直接接收 `Ledger`。实现时由 TaskSpec 编译出 `Ledger`，再交给 cycle。
 - `cycle.py` 的 `max_steps=8` 硬编码，在实现时改为读取 `limits`。`guard.py` 中 checkout 的硬编码已在 2f 去掉（见下）。
-- `scripts/project_replay.py` 的 `goal_for_session` 将被删除，回放改为读取每个 run 下的 `task_spec.json`，或者外部 `goals.json` 清单（在没有 `task_spec.json` 的历史 run 上）。
+- `scripts/project_replay.py` 的 `goal_for_session` 已删除（2g 已完成）。回放先读 run 下的 `task_spec.json`；没有的历史 run 从 `docs/og/baseline/goals.json` 取目标。
 - `og/project.py` 与 `og/pick.py` 中的 Meituan 包名、`立即支付`、`重新加载` 等字面量，要移到 `profiles/meituan.json`（重构第 2 步）。**已完成**：`profiles/meituan.json` 已存在（2b/2c）。
 - `og/guard.py` 对 `checkout` 返回的 `VERDICT_HALT` 要改为 `HANDOFF`（见第 2.2b 节）。**已完成**（重构第 2f 步：`guard.py` 产出 `VERDICT_HANDOFF`，`cycle.py` 终态为 `HANDOFF`）。
 - 核心守门测试（`tests/test_og_purity.py`）会扫描 `og/` 与 TaskSpec 示例，禁止出现界面字面量和包名（重构第 1 步）。**已完成**。

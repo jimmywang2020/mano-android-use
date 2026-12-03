@@ -1,0 +1,35 @@
+{
+  "schema": "replay-goals.v0",
+  "note": "Historical goals for runs that have no runs/<id>/task_spec.json. Moved out of scripts/project_replay.py (2g). Entries are matched by session-name prefix, first match wins; sessions are named like 20261202_S01(HHMM-HHMM). A run's own task_spec.json, when present, takes precedence over this file.",
+  "sessions": [
+    {
+      "match": "20261202_S01",
+      "brand": "库迪",
+      "sku1": {"drink_family": "美式", "ice": true},
+      "sku2": {"drink_family": "拿铁", "ice": true}
+    },
+    {
+      "match": "20261201_S05",
+      "brand": "瑞幸",
+      "sku1": {"drink_family": "美式"},
+      "sku2": {"drink_family": "拿铁"}
+    },
+    {
+      "match": "20261201_S06",
+      "brand": "瑞幸",
+      "sku1": {"drink_family": "美式"},
+      "sku2": {"drink_family": "拿铁"}
+    },
+    {
+      "match": "20261201_S07",
+      "brand": "瑞幸",
+      "sku1": {"drink_family": "美式"},
+      "sku2": {"drink_family": "拿铁"}
+    }
+  ],
+  "default": {
+    "brand": "瑞幸",
+    "sku1": {"drink_family": "美式", "ice": true},
+    "sku2": {"drink_family": "拿铁", "ice": true}
+  }
+}

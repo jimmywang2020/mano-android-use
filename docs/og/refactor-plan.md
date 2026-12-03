@@ -1,6 +1,6 @@
 # og 重构计划（M1 拆分：通用 UI 模型 + App profile）
 
-Status: 执行中。第 0 步（回放基线）、第 1 步已完成并提交。第 2a 步已提交（`5d85e0f`）。第 2b 步（`profiles/meituan.json` + 一致性测试）已完成并提交（`aa3eec1`）。第 2c 步（`project.py` / `pick.py` / `cycle.py` 改为读 profile，纯度棘轮基线清零，新增 `tests/test_og_surface_order.py`）已完成并推送（`67a28f8`）；replay 基线 `--check` OK。第 2d、2e 步已包含在 `67a28f8` 中（`pick.py` 读 profile；`og/` 中已无 `ROW_*` 像素常量）。第 2f 步代码已完成（`guard.py` 产出 `VERDICT_HANDOFF`，`cycle.py` 终态为 `HANDOFF`，328 个测试通过，回放基线 OK），提交状态以 `git log` 为准。第 2g、2h、2i 未开始。
+Status: 执行中。第 0 步（回放基线）、第 1 步已完成并提交。第 2a 步已提交（`5d85e0f`）。第 2b 步（`profiles/meituan.json` + 一致性测试）已完成并提交（`aa3eec1`）。第 2c 步（`project.py` / `pick.py` / `cycle.py` 改为读 profile，纯度棘轮基线清零，新增 `tests/test_og_surface_order.py`）已完成并推送（`67a28f8`）；replay 基线 `--check` OK。第 2d、2e 步已包含在 `67a28f8` 中（`pick.py` 读 profile；`og/` 中已无 `ROW_*` 像素常量）。第 2f 步已提交（`d5a3582`，文档对账 `4863547`，已推送）。第 2g 步代码已完成（`goal_for_session` 删除；回放先读 `task_spec.json`，历史 run 用 `docs/og/baseline/goals.json`；8 个 session 回放输出与改动前一致；新增 `tests/test_project_replay_goal.py`），提交状态以 `git log` 为准。第 2h、2i 未开始。
 
 **已解决（2c 前处理，`7440958`）**：purity 扫描器已扩展，检查 og/ 中比较运算里的行内整数字面量（绝对值 ≥ 10），并纳入棘轮基线。
 Last updated: 2026-12-04（核对 `67a28f8` 之后的状态）。
