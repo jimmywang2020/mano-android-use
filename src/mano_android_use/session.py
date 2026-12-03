@@ -17,6 +17,7 @@ from mano.observation import capture_observation
 from mano.text_input import OpenAtxAdbKeyboardBackend
 
 from .apply_action import VIA_L0_DIRECT
+from .device_fingerprint import DeviceFingerprint, FingerprintError, read_fingerprint
 from .display import ensure_awake, screen_state
 from .observe_backend import (
     ENV_OBSERVE_BACKEND,
@@ -69,6 +70,8 @@ class DeviceSession:
     last_xml: str = ""
     last_package: str = ""
     last_size: tuple[int, int] = (0, 0)
+    # 2i: wm size/density read at begin_run; None until the first run reads it.
+    fingerprint: DeviceFingerprint | None = None
     _journal: list[dict[str, Any]] = field(default_factory=list)
     _u2: U2ObserveBackend | None = field(default=None, repr=False)
     _last_xml_ms: int = 0
@@ -123,7 +126,23 @@ class DeviceSession:
         self._journal = []
         self.disarm_orchestration_gate(reason="begin_run")
         self.log_event({"event": "begin_run", "run_id": run_id, "run_dir": str(run_dir)})
+        self._refresh_fingerprint()
         return {"run_id": run_id, "run_dir": str(run_dir)}
+
+    def _refresh_fingerprint(self) -> None:
+        """Read wm size/density for this run and journal it (2i).
+
+        Raises FingerprintError when the device cannot be fingerprinted. There is
+        no default size: a guessed density would silently change layout math (2h).
+        """
+        try:
+            fp = read_fingerprint(self.adb, self.serial)
+        except FingerprintError as exc:
+            self.fingerprint = None
+            self.log_event({"event": "device_fingerprint_error", "error": str(exc)[:300]})
+            raise
+        self.fingerprint = fp
+        self.log_event({"event": "device_fingerprint", **fp.to_dict()})
 
     def disarm_orchestration_gate(self, *, reason: str = "") -> None:
         """Clear STUCK→L0 arm (new android_run or non-STUCK terminal)."""
@@ -205,12 +224,22 @@ class DeviceSession:
             err = ""
         except Exception as exc:  # noqa: BLE001 — surface to host
             state, fg, ok, err = "", "", False, str(exc)[:500]
+        fp_out: dict[str, Any] | None = None
+        fp_err = ""
+        try:
+            fp_out = read_fingerprint(self.adb, self.serial).to_dict()
+        except FingerprintError as exc:
+            fp_err = str(exc)[:300]
+        if fp_err:
+            ok = False
+            err = err or fp_err
         return {
             "ok": ok,
             "adb": adb_bin,
             "serial": self.serial,
             "android_release": state,
             "foreground": fg,
+            "fingerprint": fp_out,
             "run_dir": str(self.run_dir),
             "run_id": self.run_id,
             "error": err or None,

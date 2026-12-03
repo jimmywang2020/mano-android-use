@@ -265,7 +265,7 @@ def test_explore_list_respects_wall_budget_ab():
     pages = [
         {
             "summary": "labels=[生椰拿铁]",
-            "xml": '<node text="生椰拿铁"/>',
+            "xml": '<node text="生椰拿铁" bounds="[0,900][1080,1000]"/>',
             "hits": [{"text": "生椰拿铁"}],
         }
     ] * 6
@@ -303,7 +303,7 @@ def test_explore_list_absent_and_forbid_skips_near_miss():
     pages = [
         {
             "summary": "labels=[生椰拿铁（原创）]",
-            "xml": '<node text="生椰拿铁（原创）"/>',
+            "xml": '<node text="生椰拿铁（原创）" bounds="[0,900][1080,1000]"/>',
             "hits": [{"text": "生椰拿铁（原创）"}],
         }
     ]

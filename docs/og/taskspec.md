@@ -232,12 +232,12 @@ L1 及以上的每一次执行都必须有一个审批记录。这替代了早�
 **`collection`（集合加购）**
 ```json
 "predicates": [
-  { "id": "p_sku1", "kind": "item_exists", "slot": "sku1", "attrs": { "family": "美式", "ice": true } },
-  { "id": "p_sku2", "kind": "item_exists", "slot": "sku2", "attrs": { "family": "拿铁", "ice": true } },
+  { "id": "p_sku1", "kind": "item_exists", "slot": "sku1", "attrs": { "drink_family": "美式", "ice": true } },
+  { "id": "p_sku2", "kind": "item_exists", "slot": "sku2", "attrs": { "drink_family": "拿铁", "ice": true } },
   { "id": "p_distinct", "kind": "distinct_witnesses", "refs": ["p_sku1", "p_sku2"] }
 ]
 ```
-- `attrs` 的键是语义属性（`family` / `ice` / `variant`），取值由 profile 的属性抽取器判定。
+- `attrs` 的键是语义属性（`drink_family` / `ice` / `variant`，与 `og/ledger.py` 的 `CLASS_PRED_KEYS` 一致），取值由 profile 的属性抽取器判定。
 - `scope` 必须包含品牌（`hard: true`），这是 Ledger 的 `brand_match` 谓词来源。
 - 默认只到 L0（加购）。最终下单不属于本原型，需要 `levels_allowed` 包含 L1 且单独审批。
 - **v0 已删除 `qty`**。代码里的 `Predicate.qty` 字段仍在，但 `evaluate` 不读取，待实现时删除。数量需求用 `class_count` 表达，同款多杯 v0 不支持，见第 10 节第 10、11 项。
@@ -384,8 +384,8 @@ L1 及以上的每一次执行都必须有一个审批记录。这替代了早�
   "authorization": { "levels_allowed": ["L0"], "consent_text": "", "consented_at": "2026-12-02T16:10:00+08:00" },
   "scope": { "kind": "brand", "value": "瑞幸", "aliases": ["瑞幸咖啡"], "hard": true },
   "predicates": [
-    { "id": "p_sku1", "kind": "item_exists", "slot": "sku1", "attrs": { "family": "美式", "ice": true } },
-    { "id": "p_sku2", "kind": "item_exists", "slot": "sku2", "attrs": { "family": "拿铁", "ice": true } },
+    { "id": "p_sku1", "kind": "item_exists", "slot": "sku1", "attrs": { "drink_family": "美式", "ice": true } },
+    { "id": "p_sku2", "kind": "item_exists", "slot": "sku2", "attrs": { "drink_family": "拿铁", "ice": true } },
     { "id": "p_distinct", "kind": "distinct_witnesses", "refs": ["p_sku1", "p_sku2"] }
   ],
   "forbid": [],

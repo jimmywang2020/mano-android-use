@@ -171,7 +171,10 @@ def _screen_height(nodes: list[dict[str, Any]]) -> int:
             bottom = max(bottom, int(n.get("bottom") or 0))
         except (TypeError, ValueError):
             continue
-    return bottom or 2400
+    if bottom <= 0:
+        # 2i: no guessed 2400 default. Nodes without bounds cannot place a band.
+        raise ValueError("cannot infer screen height: no node has bounds")
+    return bottom
 
 
 def _band_for_top(top: int, height: int) -> str:
@@ -473,7 +476,9 @@ def resolve_tap_target(
         return None
 
     height = _screen_height(nodes)
-    width = max((int(n.get("right") or 0) for n in nodes), default=1080) or 1080
+    width = max((int(n.get("right") or 0) for n in nodes), default=0)
+    if width <= 0:  # 2i: no guessed 1080 default
+        raise ValueError("cannot infer screen width: no node has bounds")
 
     labeled: list[dict[str, Any]] = []
     for n in nodes:

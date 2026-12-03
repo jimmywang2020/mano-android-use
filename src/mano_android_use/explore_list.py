@@ -250,12 +250,19 @@ def _evidence(session: Any, obs: dict[str, Any] | None) -> dict[str, str]:
 
 
 def _screen_size(session: Any) -> tuple[int, int]:
-    size = getattr(session, "last_size", None) or (1080, 2400)
+    """Size of the last observed frame. No default: observe first (2i).
+
+    The old code fell back to 1080x2400 and clamped (0,0) up to 200x400, so the
+    swipe coordinates were a guess on any device that had not been observed yet.
+    """
+    size = getattr(session, "last_size", None)
     try:
         w, h = int(size[0]), int(size[1])
-    except (TypeError, ValueError, IndexError):
-        w, h = 1080, 2400
-    return max(w, 200), max(h, 400)
+    except (TypeError, ValueError, IndexError) as exc:
+        raise ValueError("screen size unknown: observe the screen before exploring") from exc
+    if w <= 0 or h <= 0:
+        raise ValueError(f"screen size unknown ({w}x{h}): observe the screen before exploring")
+    return w, h
 
 
 def _find_valid_hit(

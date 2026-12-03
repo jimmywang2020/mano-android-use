@@ -1050,7 +1050,8 @@ def test_initial_progress_seeds_run(monkeypatch, tmp_path: Path):
     session = _FakeSession(run_dir=tmp_path)
     session._summary = "package=app.demo; labels=[一口价, 未拼成]"
     session.last_xml = (
-        '<hierarchy><node package="app.demo" text="一口价"/><node package="app.demo" text="未拼成"/></hierarchy>'
+        '<hierarchy><node package="app.demo" text="一口价" bounds="[0,900][1080,1000]"/>'
+        '<node package="app.demo" text="未拼成" bounds="[0,1000][1080,1100]"/></hierarchy>'
     )
 
     class _G:
@@ -1081,8 +1082,8 @@ def test_no_progress_early_stuck_before_budget(monkeypatch, tmp_path: Path):
     session = _FakeSession(run_dir=tmp_path)
     session._summary = "package=app.demo; labels=[商品评价,本店推荐,详情]"
     session.last_xml = (
-        '<hierarchy><node package="app.demo" text="商品评价"/>'
-        '<node package="app.demo" text="本店推荐"/></hierarchy>'
+        '<hierarchy><node package="app.demo" text="商品评价" bounds="[0,900][1080,1000]"/>'
+        '<node package="app.demo" text="本店推荐" bounds="[0,1000][1080,1100]"/></hierarchy>'
     )
     session._mutate_screen_on_tap = True
     n = {"i": 0}
@@ -1138,8 +1139,8 @@ def test_wrong_context_early_stuck(monkeypatch, tmp_path: Path):
     session = _FakeSession(run_dir=tmp_path)
     session._summary = "package=app.demo; labels=[商品评价,本店推荐]"
     session.last_xml = (
-        '<hierarchy><node package="app.demo" text="商品评价"/>'
-        '<node package="app.demo" text="本店推荐"/></hierarchy>'
+        '<hierarchy><node package="app.demo" text="商品评价" bounds="[0,900][1080,1000]"/>'
+        '<node package="app.demo" text="本店推荐" bounds="[0,1000][1080,1100]"/></hierarchy>'
     )
 
     class _G:

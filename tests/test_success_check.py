@@ -391,7 +391,7 @@ def test_early_stop_on_success_check(monkeypatch):
         run_id = "r"
         run_dir = Path("/tmp/mau")
         last_size = (100, 100)
-        last_xml = "<node text='北京精品民宿'/>"
+        last_xml = "<node text='北京精品民宿' bounds='[0,900][1080,1000]'/>"
         last_package = "ctrip.android.view"
 
         def ensure_awake(self, *, auto_wake=True):
