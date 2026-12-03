@@ -83,6 +83,8 @@ Last updated: 2026-12-04（核对 `67a28f8` 之后的状态）。
 
 **前提**：参考设备 density 为 480（2e 实测）。历史 run 的 journal 没有设备指纹，回放按假设 480 处理，输出标注 `density_sources: assumed`（决定 B1）。2i 已让新 run 在 journal 中记录 density，因此之后的 run 会标注为 `journal`。第 3 条可选的非 480dpi 真实样本只有一份 440 购物车屏，对窗口不敏感，见上文「验收第 3 条的取舍」。
 
+**B1 复验（2026-12-04）**：2i 之后的 run `20261204-024147-839c88` 的 journal 记录了 `device_fingerprint`（480dpi，无 Override），回放标注为 `journal`。该屏是两件商品的购物车面板，投影结果与屏幕一致（名字正确、两行各 1 件、徽章 2、`cart_consistent` 为 true）；440 下的投影结果相同。这只能确认"当前设备是 480dpi、journal 的密度与布局一致"，不能证明历史 run（标注为 `assumed`）当时也是 480dpi，历史 run 保持 `assumed`。同一批次的 run `20261204-023846-4bf330` 用于检查 journal 的写入，它的第 1 步曾误触底部区域（无可见效果），不作为验证依据。
+
 ## surface 判定顺序（固定，以 `og/project.py` 为准）
 
 判定是从上到下的 if 链，先命中先返回：
