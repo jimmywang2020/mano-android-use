@@ -6,7 +6,8 @@ scripted XML. The cycle never sends system BACK/HOME: Pick only emits visible-co
 Terminal statuses:
 - DONE            Ledger target satisfied and cart verified on screen (cart panel consistent)
 - NEED_HUMAN      captcha / identity check
-- HALT            checkout surface reached (payment); stop before pay
+- HANDOFF         checkout surface reached (payment); the user taps pay themselves
+- HALT            forbidden action or policy stop (no M2 guard rule produces it for checkout)
 - REJECT          observed brand conflicts with bound brand (reject_no_bypass)
 - NEED_SCREENSHOT xml empty twice, or unclassified surface: hand off to Grounder / screenshot
 - ESCALATE        recovery found no safe affordance
@@ -22,6 +23,7 @@ from typing import Any, Protocol
 
 from mano_android_use.og.guard import (
     VERDICT_HALT,
+    VERDICT_HANDOFF,
     VERDICT_NEED_HUMAN,
     VERDICT_PROCEED,
     VERDICT_REJECT,
@@ -114,6 +116,8 @@ def run_cycle(
 
         if dec.verdict == VERDICT_NEED_HUMAN:
             return CycleResult("NEED_HUMAN", dec.reason, steps)
+        if dec.verdict == VERDICT_HANDOFF:
+            return CycleResult("HANDOFF", dec.reason, steps)
         if dec.verdict == VERDICT_HALT:
             return CycleResult("HALT", dec.reason, steps)
         if dec.verdict == VERDICT_REJECT:

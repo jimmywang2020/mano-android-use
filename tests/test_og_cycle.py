@@ -10,7 +10,7 @@ from mano_android_use.og import Bind, BrandBind, Forbid, Ledger, Predicate, SkuB
 from mano_android_use.og.cycle import run_cycle
 from mano_android_use.og.guard import (
     Decision,
-    VERDICT_HALT,
+    VERDICT_HANDOFF,
     VERDICT_NEED_HUMAN,
     VERDICT_PROCEED,
     VERDICT_RECOVER,
@@ -148,7 +148,7 @@ UNKNOWN = _xml(_node(text="某个未知页面", bounds="[0,0][900,80]"))
 
 def test_guard_captcha_and_checkout_are_terminal_verdicts():
     assert guard(_proj(CAPTCHA)).verdict == VERDICT_NEED_HUMAN
-    assert guard(_proj(CHECKOUT)).verdict == VERDICT_HALT
+    assert guard(_proj(CHECKOUT)).verdict == VERDICT_HANDOFF
 
 
 def test_guard_xml_empty_reobserves_once_then_screenshot():
@@ -274,10 +274,10 @@ def test_cycle_captcha_is_need_human_with_zero_taps():
     assert dev.taps == []
 
 
-def test_cycle_checkout_halts_with_zero_taps():
+def test_cycle_checkout_hands_off_with_zero_taps():
     dev = FakeDevice([CHECKOUT])
     res = run_cycle(dev, _dual_ledger(), profile=PROFILE)
-    assert res.status == "HALT"
+    assert res.status == "HANDOFF"
     assert dev.taps == []
 
 

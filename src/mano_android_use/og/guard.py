@@ -5,7 +5,7 @@ Output is a Decision. Guard never touches the device and never mutates the Ledge
 
 Hard rules (confirmed):
 - captcha     -> need_human (no action, ever)
-- checkout    -> halt_need_human (payment surface; never submit)
+- checkout    -> handoff_to_user (payment surface reached; user taps pay; never submit)
 - xml_empty   -> reobserve once, then screenshot_fallback (do not update Ledger)
 - brand mismatch vs locked/bound brand -> reject_no_bypass
 - error       -> recover, Pick chooses the in-page retry control (never system BACK)
@@ -26,6 +26,7 @@ VERDICT_REOBSERVE = "reobserve"
 VERDICT_SCREENSHOT = "screenshot_fallback"
 VERDICT_NEED_HUMAN = "need_human"
 VERDICT_HALT = "halt_need_human"
+VERDICT_HANDOFF = "handoff_to_user"
 VERDICT_REJECT = "reject_no_bypass"
 VERDICT_RECOVER = "recover"
 
@@ -55,7 +56,7 @@ def guard(obs: Observation, ledger: Ledger | None = None, *, reobserve_done: boo
         return Decision(VERDICT_NEED_HUMAN, surface, "captcha / identity check on screen")
 
     if surface == "checkout":
-        return Decision(VERDICT_HALT, surface, "payment / order-confirm surface: stop before pay")
+        return Decision(VERDICT_HANDOFF, surface, "payment / order-confirm surface reached: hand off to user before pay")
 
     if surface == "xml_empty":
         if not reobserve_done:
