@@ -59,6 +59,7 @@ def test_cart_count_from_a11y_not_goal_events(tmp_path: Path):
     assert "do NOT use that count as cart_count" in " ".join(out["warnings"])
     assert out["draft_progress"]["completed_slots"] == [
         "A_enter_store",
+        "A1_open_search",
         "A2_open_menu",
         "B_add_lemon_tea",
     ]
@@ -89,6 +90,7 @@ def test_two_items_suggests_through_c_not_d(tmp_path: Path):
     slots = out["draft_progress"]["completed_slots"]
     assert slots == [
         "A_enter_store",
+        "A1_open_search",
         "A2_open_menu",
         "B_add_lemon_tea",
         "C_add_second_drink",
@@ -132,6 +134,7 @@ def test_cart_count_from_step_xml_when_journal_omits_badge(tmp_path: Path):
     assert out["draft_progress"]["world"]["cart_count"] == 2
     assert out["draft_progress"]["completed_slots"] == [
         "A_enter_store",
+        "A1_open_search",
         "A2_open_menu",
         "B_add_lemon_tea",
         "C_add_second_drink",
