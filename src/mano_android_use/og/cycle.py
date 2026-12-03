@@ -56,13 +56,21 @@ class CycleResult:
 
 
 def sense(
-    device: Device, ledger: Ledger, *, profile: Profile, reobserve_limit: int = 1
+    device: Device,
+    ledger: Ledger,
+    *,
+    profile: Profile,
+    density: float,
+    reobserve_limit: int = 1,
 ) -> tuple[str, Observation, Decision]:
-    """Dump + project + guard. Re-dumps while Guard asks for reobserve (bounded)."""
+    """Dump + project + guard. Re-dumps while Guard asks for reobserve (bounded).
+
+    ``density`` (dpi) is the device's effective density from its fingerprint (og 2i).
+    """
     tries = 0
     while True:
         xml = device.dump()
-        obs = project_xml(xml, profile)
+        obs = project_xml(xml, profile, density=density)
         dec = guard(obs, ledger, reobserve_done=tries >= reobserve_limit)
         if dec.verdict == VERDICT_REOBSERVE:
             tries += 1
@@ -107,12 +115,15 @@ def run_cycle(
     ledger: Ledger,
     *,
     profile: Profile,
+    density: float,
     max_steps: int = 8,
     reobserve_limit: int = 1,
 ) -> CycleResult:
     steps: list[dict[str, Any]] = []
     for _ in range(max_steps):
-        xml, obs, dec = sense(device, ledger, profile=profile, reobserve_limit=reobserve_limit)
+        xml, obs, dec = sense(
+            device, ledger, profile=profile, density=density, reobserve_limit=reobserve_limit
+        )
 
         if dec.verdict == VERDICT_NEED_HUMAN:
             return CycleResult("NEED_HUMAN", dec.reason, steps)

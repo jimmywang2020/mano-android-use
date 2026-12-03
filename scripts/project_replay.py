@@ -16,6 +16,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import collections
 import datetime
 import glob
 import json
@@ -40,6 +41,25 @@ from mano_android_use.og.profile import load_profile_by_id  # noqa: E402
 from mano_android_use.og.project import branch_compatible, project_xml  # noqa: E402
 
 PROFILE = load_profile_by_id("meituan", os.path.join(ROOT, "profiles"))
+
+
+def density_for_run(run_dir: str) -> tuple[float, str]:
+    """Device density (dpi) for one run, and where it came from (2i / B1).
+
+    "journal": the run recorded a device_fingerprint event (2i and later).
+    "assumed": no fingerprint in the run; use the profile's reference density.
+    """
+    path = os.path.join(run_dir, "journal.jsonl")
+    if os.path.isfile(path):
+        with open(path, encoding="utf-8") as fh:
+            for line in fh:
+                try:
+                    ev = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                if ev.get("event") == "device_fingerprint" and ev.get("density"):
+                    return float(ev["density"]), "journal"
+    return float(PROFILE.layout_reference["density"]), "assumed"
 
 RUNS = os.path.join(ROOT, "runs")
 JOURNAL_BADGE = re.compile(r"已添加\s*(\d+)\s*件")
@@ -174,14 +194,17 @@ def replay_session(
     last_obs: dict | None = None
     last_store_brand: str | None = None
     ctx_ok = False
+    density_sources: collections.Counter = collections.Counter()
 
     for run in run_dirs:
         jb = journal_badge_max(run)
         if jb is not None:
             journal_max = max(journal_max, jb)
+        density, density_src = density_for_run(run)
+        density_sources[density_src] += 1
         for xf in sorted(glob.glob(os.path.join(run, "step-*.xml"))):
             with open(xf, encoding="utf-8") as fh:
-                obs = project_xml(fh.read(), PROFILE).to_dict()
+                obs = project_xml(fh.read(), PROFILE, density=density).to_dict()
             steps += 1
             last_obs = obs
             if obs["cart_consistent"] is True:
@@ -252,6 +275,7 @@ def replay_session(
     return {
         "session": name,
         "goal_source": goal_source,
+        "density_sources": dict(density_sources),
         "runs": len(run_dirs),
         "steps": steps,
         "halt": halt,
@@ -292,6 +316,7 @@ def main() -> int:
         return 0
     for r in results:
         print(f"=== {r['session']}  runs={r['runs']} steps={r['steps']}  goal={r['goal_source']}")
+        print(f"  density      : {r['density_sources']}  (journal = recorded by 2i; assumed = reference 480)")
         print(f"  store        : {r['locked_store']}  drift={len(r['drift'])}  halt={r['halt']}")
         print(f"  witnesses    : {r['witnesses']}")
         print(f"  badge max    : proj={r['badge_max_proj']} journal={r['badge_max_journal']}")

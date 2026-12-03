@@ -31,6 +31,8 @@ from mano_android_use.og.project import project_xml  # noqa: E402
 RUNS = os.path.join(ROOT, "runs")
 BASELINE = os.path.join(ROOT, "docs", "og", "baseline", "replay-baseline.json")
 PROFILE = load_profile_by_id("meituan", os.path.join(ROOT, "profiles"))
+# Fixed reference density: the baseline must not drift when new runs record other densities.
+REF_DENSITY = PROFILE.layout_reference["density"]
 
 
 def project_all() -> list[dict]:
@@ -38,7 +40,7 @@ def project_all() -> list[dict]:
     for path in sorted(glob.glob(os.path.join(RUNS, "*", "step-*.xml"))):
         rel = os.path.relpath(path, RUNS).replace(os.sep, "/")
         with open(path, encoding="utf-8", errors="replace") as fh:
-            obs = project_xml(fh.read(), PROFILE)
+            obs = project_xml(fh.read(), PROFILE, density=REF_DENSITY)
         rows.append(
             {
                 "step": rel,

@@ -17,7 +17,7 @@ PROFILE = load_profile_by_id("meituan", ROOT / "profiles")
 
 
 def _proj(xml_text):
-    return project_xml(xml_text, PROFILE)
+    return project_xml(xml_text, PROFILE, density=480)
 
 
 def _attrs(name, desc=None):
@@ -255,3 +255,46 @@ def test_sku_attrs_family_ice_variant():
     assert c["variant"] == "标准" and c["ice"] is None
     d = _attrs("埃塞金烘拿铁", "默认·大杯·默认浓度、热")
     assert d["ice"] is False and d["variant"] == "埃塞金烘"
+
+
+# ---------------------------------------------------------------------------
+# cart row name: anchor on the spec line when present (2h follow-up)
+# ---------------------------------------------------------------------------
+
+
+def test_cart_row_name_is_above_spec_line_not_a_caption_below_it():
+    """A name-like caption between the spec line and the stepper must not be taken as the name.
+
+    Synthetic layout with the same vertical order as a real cart row:
+    name (cy 1876), spec line (cy 1938), caption (cy 1981), stepper (cy 2008).
+    """
+    stepper = [
+        _node(desc="减少，已添加1份", cls="android.view.ViewGroup", bounds="[860,1983][900,2033]", clickable=True),
+        _node(text="1", desc="已添加1份", bounds="[910,1983][940,2033]"),
+        _node(desc="增加，已添加1份", cls="android.view.ViewGroup", bounds="[950,1983][1000,2033]", clickable=True),
+    ]
+    nodes = [
+        _node(text="商家背景墙", bounds="[0,0][900,80]"),
+        _node(text="已加购商品", bounds="[42,1552][312,1625]"),
+        _node(text="维纳斯苹果奶绿", bounds="[246,1846][540,1906]"),
+        _node(text="中杯·常规·不额外添加小料、3分糖(推荐)、少冰", bounds="[246,1916][950,1960]"),
+        _node(text="匿名用户", bounds="[179,1952][339,2010]"),
+        *stepper,
+        _node(desc="购物车，已添加1件商品，点击查看", cls="android.view.ViewGroup", bounds="[80,2260][160,2320]", clickable=True),
+    ]
+    obs = _proj(_xml(*nodes))
+    assert obs.surface == "cart_panel"
+    assert [(l["name"], l["qty"]) for l in obs.cart_lines] == [("维纳斯苹果奶绿", 1)]
+    assert obs.cart_consistent is True
+
+
+def test_cart_row_without_spec_line_keeps_nearest_name_above_stepper():
+    """No spec line: the old rule (nearest name above the stepper) still applies."""
+    nodes = [
+        _node(text="商家背景墙", bounds="[0,0][900,80]"),
+        _node(text="已加购商品", bounds="[42,1552][312,1625]"),
+        *_row("埃塞金烘美式", 1900, 1),
+        _node(desc="购物车，已添加1件商品，点击查看", cls="android.view.ViewGroup", bounds="[80,2260][160,2320]", clickable=True),
+    ]
+    obs = _proj(_xml(*nodes))
+    assert [(l["name"], l["qty"]) for l in obs.cart_lines] == [("埃塞金烘美式", 1)]

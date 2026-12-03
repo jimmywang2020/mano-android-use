@@ -9,6 +9,8 @@ it means the replay baseline must be re-evaluated (scripts/og_baseline.py --chec
 from __future__ import annotations
 
 import re
+
+import pytest
 from pathlib import Path
 
 from mano_android_use.og.profile import load_profile_by_id
@@ -35,16 +37,31 @@ def test_package():
 def test_reference_device_is_recorded():
     p = profile()
     assert dict(p.layout_reference) == {"width": 1080, "height": 2412, "density": 480}
-    assert p.layout_unit == "px"
+    assert p.layout_unit == "dp"
 
 
-def test_layout_px():
-    px = profile().layout_px
-    assert px["row_name_window"] == 260
-    assert px["row_spec_window"] == 200
-    assert px["row_dedupe"] == 40
+def test_layout_dp_values_reproduce_px_at_reference_density():
+    """2h: dp values were px * 160 / 480; at the reference density they give back the measured px exactly."""
+    p = profile()
+    px = p.layout_px_at(480)
+    assert px["row_name_window"] == 260.0
+    assert px["row_spec_window"] == 200.0
+    assert px["row_dedupe"] == 40.0
     # previously an inline literal in _name_for_row / _desc_for_row (`-40 <= row.cy - n.cy`)
-    assert px["row_name_below"] == 40
+    assert px["row_name_below"] == 40.0
+
+
+def test_layout_px_scales_with_density():
+    px = profile().layout_px_at(420)
+    assert px["row_name_window"] == 227.5
+    assert px["row_spec_window"] == 175.0
+    assert px["row_dedupe"] == 35.0
+
+
+@pytest.mark.parametrize("bad", [0, -480, None, True, "480"])
+def test_layout_px_at_rejects_bad_density(bad):
+    with pytest.raises(ValueError, match="density must be a positive dpi number"):
+        profile().layout_px_at(bad)
 
 
 def test_patterns_compile_and_match_known_strings():

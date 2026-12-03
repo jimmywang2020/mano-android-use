@@ -8,7 +8,10 @@ these values; it reads them from profiles/<app>.json through this module.
 project.py, pick.py and cycle.py take the Profile as an explicit argument (2c).
 No default profile exists in og/; callers load one with load_profile_by_id.
 
-Layout units: only "px" is accepted here. "dp" arrives in step 2h.
+Layout is in dp (density-independent pixels). layout_px_at(density) converts it
+to px for one device: px = dp * density / 160. The reference density (480 for
+meituan) is recorded in profile.layout.reference; runtime callers pass the real
+density read from adb (og 2i).
 """
 
 from __future__ import annotations
@@ -36,7 +39,9 @@ AFFORDANCE_CLASSES = frozenset(
         "side_effect.pay",
     }
 )
-LAYOUT_UNITS = frozenset({"px"})
+LAYOUT_UNITS = frozenset({"dp"})
+MDPI_BASE = 160  # Android: 1 dp == 1 px at 160 dpi
+PX_ROUND = 6  # px decimals kept after conversion; float noise must not move integer px
 
 TOP_KEYS = frozenset(
     {
@@ -57,7 +62,7 @@ TOP_KEYS = frozenset(
 REQUIRED_KEYS = ("schema", "id", "package", "category", "payment_capability")
 LIST_SECTIONS = ("roles", "text_rules", "attribute_vocab", "tokens")
 AFFORDANCE_KEYS = frozenset({"class", "carries_payment"})
-LAYOUT_KEYS = frozenset({"unit", "reference", "px"})
+LAYOUT_KEYS = frozenset({"unit", "reference", "dp"})
 REFERENCE_KEYS = frozenset({"width", "height", "density"})
 
 
@@ -79,7 +84,7 @@ class Profile:
     payment_capability: str
     layout_unit: str
     layout_reference: Mapping[str, int]
-    layout_px: Mapping[str, int]
+    layout_dp: Mapping[str, float]
     patterns: Mapping[str, re.Pattern]
     roles: Mapping[str, tuple[str, ...]]
     text_rules: Mapping[str, tuple[str, ...]]
@@ -87,6 +92,16 @@ class Profile:
     tokens: Mapping[str, tuple[str, ...]]
     affordances: Mapping[str, Mapping[str, Any]]
     source: str = ""
+
+    def layout_px_at(self, density: float) -> dict[str, float]:
+        """Layout values in px for a device density (dpi): px = dp * density / 160.
+
+        Rounded to PX_ROUND decimals. Without it, 200 px -> dp -> px can come back as
+        199.99999999999997, and a `<=` window comparison at the boundary would flip.
+        """
+        if isinstance(density, bool) or not isinstance(density, (int, float)) or density <= 0:
+            raise ValueError(f"density must be a positive dpi number, got {density!r}")
+        return {k: round(v * density / MDPI_BASE, PX_ROUND) for k, v in self.layout_dp.items()}
 
 
 def _check_str_list(section: str, name: str, value: Any, problems: list[str]) -> None:
@@ -102,6 +117,11 @@ def _check_str_list(section: str, name: str, value: Any, problems: list[str]) ->
 def _check_positive_int(where: str, value: Any, problems: list[str]) -> None:
     if not isinstance(value, int) or isinstance(value, bool) or value <= 0:
         problems.append(f"{where} must be a positive integer")
+
+
+def _check_positive_number(where: str, value: Any, problems: list[str]) -> None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or value <= 0:
+        problems.append(f"{where} must be a positive number")
 
 
 def validate(raw: Any) -> list[str]:
@@ -164,9 +184,9 @@ def _validate_layout(layout: Any) -> list[str]:
     unknown = sorted(set(layout) - LAYOUT_KEYS)
     if unknown:
         problems.append(f"unknown layout keys: {unknown}")
-    unit = layout.get("unit", "px")
+    unit = layout.get("unit", "dp")
     if unit not in LAYOUT_UNITS:
-        problems.append(f"layout.unit must be one of {sorted(LAYOUT_UNITS)} in 2a, got {unit!r}")
+        problems.append(f"layout.unit must be 'dp', got {unit!r}")
     reference = layout.get("reference")
     if not isinstance(reference, dict):
         problems.append("layout.reference must be an object with width, height, density")
@@ -175,12 +195,12 @@ def _validate_layout(layout: Any) -> list[str]:
             problems.append(f"layout.reference keys must be exactly {sorted(REFERENCE_KEYS)}")
         for key in REFERENCE_KEYS & set(reference):
             _check_positive_int(f"layout.reference.{key}", reference[key], problems)
-    px = layout.get("px", {})
-    if not isinstance(px, dict):
-        problems.append("layout.px must be an object of name -> positive integer")
+    dp = layout.get("dp", {})
+    if not isinstance(dp, dict):
+        problems.append("layout.dp must be an object of name -> positive number")
     else:
-        for name, value in px.items():
-            _check_positive_int(f"layout.px.{name}", value, problems)
+        for name, value in dp.items():
+            _check_positive_number(f"layout.dp.{name}", value, problems)
     return problems
 
 
@@ -240,9 +260,9 @@ def build(raw: dict[str, Any], source: str = "") -> Profile:
         package=raw["package"],
         category=raw["category"],
         payment_capability=raw["payment_capability"],
-        layout_unit=layout.get("unit", "px"),
+        layout_unit=layout.get("unit", "dp"),
         layout_reference=MappingProxyType(dict(layout["reference"])),
-        layout_px=MappingProxyType(dict(layout.get("px", {}))),
+        layout_dp=MappingProxyType(dict(layout.get("dp", {}))),
         patterns=MappingProxyType({k: re.compile(v) for k, v in raw.get("patterns", {}).items()}),
         roles=_freeze_list_section(raw.get("roles", {})),
         text_rules=_freeze_list_section(raw.get("text_rules", {})),

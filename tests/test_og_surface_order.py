@@ -37,7 +37,7 @@ def _xml(*nodes: str) -> str:
 @pytest.mark.skipif(not LIVE_SAMPLE.is_file(), reason="runs/ sample not present")
 def test_live_spec_sheet_sample_is_spec_sheet():
     xml = LIVE_SAMPLE.read_text(encoding="utf-8")
-    assert project_xml(xml, PROFILE).surface == "spec_sheet"
+    assert project_xml(xml, PROFILE, density=480).surface == "spec_sheet"
 
 
 def test_spec_sheet_beats_item_detail_tokens():
@@ -47,7 +47,7 @@ def test_spec_sheet_beats_item_detail_tokens():
         _node(text="加入购物车", bounds="[0,150][300,190]"),
         _node(text="本店推荐", bounds="[0,200][300,240]"),
     )
-    assert project_xml(xml, PROFILE).surface == "spec_sheet"
+    assert project_xml(xml, PROFILE, density=480).surface == "spec_sheet"
 
 
 def test_item_detail_without_sheet_is_item_detail():
@@ -56,7 +56,7 @@ def test_item_detail_without_sheet_is_item_detail():
         _node(text="加入购物车", bounds="[0,100][300,140]"),
         _node(text="本店推荐", bounds="[0,200][300,240]"),
     )
-    assert project_xml(xml, PROFILE).surface == "item_detail"
+    assert project_xml(xml, PROFILE, density=480).surface == "item_detail"
 
 
 def test_checkout_beats_spec_sheet():
@@ -64,12 +64,12 @@ def test_checkout_beats_spec_sheet():
         _node(text="已选规格", bounds="[0,0][300,80]"),
         _node(text="立即支付", bounds="[0,100][300,140]"),
     )
-    assert project_xml(xml, PROFILE).surface == "checkout"
+    assert project_xml(xml, PROFILE, density=480).surface == "checkout"
 
 
 def test_waimai_home_needs_both_pairs_of_words_per_pair():
     # 甜点饮品 alone is not enough; the pair is an AND within one token list
     xml = _xml(_node(text="甜点饮品", bounds="[0,0][300,80]"))
-    assert project_xml(xml, PROFILE).surface == "unknown"
+    assert project_xml(xml, PROFILE, density=480).surface == "unknown"
     xml = _xml(_node(text="外卖", bounds="[0,0][300,80]"), _node(text="团购", bounds="[0,100][300,180]"))
-    assert project_xml(xml, PROFILE).surface == "waimai_home"
+    assert project_xml(xml, PROFILE, density=480).surface == "waimai_home"

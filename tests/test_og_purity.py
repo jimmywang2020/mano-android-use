@@ -36,6 +36,10 @@ CJK = re.compile(r"[\u4e00-\u9fff]")
 PACKAGE = re.compile(r"\b(?:com|tv|cn|ctrip)\.[a-z0-9_]+(?:\.[a-z0-9_]+)+")
 PIXEL_MIN = 10
 
+# Platform constants, not App layout. Named here so the exemption is visible and reviewed.
+#   MDPI_BASE (160): Android's definition of dp (1 dp == 1 px at 160 dpi). Same on every device.
+PLATFORM_INT_CONSTANTS = frozenset({"MDPI_BASE"})
+
 # Per-file counts of known violations. Only lower these; never raise them.
 # Keys are paths relative to src/mano_android_use/og/.
 # 2c: project.py and pick.py read the profile; no App literals remain in og/.
@@ -84,6 +88,9 @@ def _module_int_constants(tree: ast.Module) -> list[int]:
     for node in tree.body:
         if isinstance(node, ast.Assign) and len(node.targets) == 1:
             value = node.value
+            target = node.targets[0]
+            if isinstance(target, ast.Name) and target.id in PLATFORM_INT_CONSTANTS:
+                continue
             if isinstance(value, ast.Constant) and isinstance(value.value, int) and not isinstance(value.value, bool):
                 if abs(value.value) >= PIXEL_MIN:
                     out.append(value.value)

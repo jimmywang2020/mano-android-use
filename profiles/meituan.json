@@ -5,17 +5,17 @@
   "category": "commerce",
   "payment_capability": "transactional",
   "layout": {
-    "unit": "px",
+    "unit": "dp",
     "reference": {
       "width": 1080,
       "height": 2412,
       "density": 480
     },
-    "px": {
-      "row_name_window": 260,
-      "row_spec_window": 200,
-      "row_dedupe": 40,
-      "row_name_below": 40
+    "dp": {
+      "row_name_window": 86.66666666666667,
+      "row_spec_window": 66.66666666666667,
+      "row_dedupe": 13.333333333333334,
+      "row_name_below": 13.333333333333334
     }
   },
   "patterns": {

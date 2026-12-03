@@ -89,3 +89,19 @@ def test_manifest_predicates_are_valid_sku_binds():
     for e in entries:
         for slot in ("sku1", "sku2"):
             SkuBind(slot, dict(e[slot]), "nl_explicit", "hard")  # raises on unknown keys
+
+
+def test_density_for_run_prefers_journal_then_assumed(tmp_path):
+    """2h: a run with a device_fingerprint event supplies its own density; others are labelled assumed."""
+    recorded = tmp_path / "recorded"
+    recorded.mkdir()
+    (recorded / "journal.jsonl").write_text(
+        '{"event": "begin_run"}\n{"event": "device_fingerprint", "density": 440, "size": [1080, 2412]}\n',
+        encoding="utf-8",
+    )
+    assert pr.density_for_run(str(recorded)) == (440.0, "journal")
+
+    legacy = tmp_path / "legacy"
+    legacy.mkdir()
+    (legacy / "journal.jsonl").write_text('{"event": "begin_run"}\n', encoding="utf-8")
+    assert pr.density_for_run(str(legacy)) == (480.0, "assumed")

@@ -3,7 +3,7 @@
 Stdlib only. No device, no mano, no LLM.
 
 Every App-specific value (package, labels, regex patterns, layout windows,
-attribute vocabulary) comes from a profile.v0 object. project_xml(xml_text, profile)
+attribute vocabulary) comes from a profile.v0 object. project_xml(xml_text, profile, density=dpi)
 is the only entry point that interprets screen semantics; the profile is required.
 
 Reads what is visible on the screen and nothing more:
@@ -43,17 +43,17 @@ REQUIRED_TOKENS = (
     "global_search", "store_list", "waimai_home_pair_a", "waimai_home_pair_b",
 )
 REQUIRED_PATTERNS = ("cart_badge", "stepper_qty", "store_name", "tag_only")
-REQUIRED_LAYOUT_PX = ("row_name_window", "row_spec_window", "row_dedupe", "row_name_below")
+REQUIRED_LAYOUT_DP = ("row_name_window", "row_spec_window", "row_dedupe", "row_name_below")
 
 
 def _check_profile(profile: Profile) -> None:
     missing_t = [t for t in REQUIRED_TOKENS if t not in profile.tokens]
     missing_p = [p for p in REQUIRED_PATTERNS if p not in profile.patterns]
-    missing_l = [k for k in REQUIRED_LAYOUT_PX if k not in profile.layout_px]
+    missing_l = [k for k in REQUIRED_LAYOUT_DP if k not in profile.layout_dp]
     if missing_t or missing_p or missing_l:
         raise ValueError(
             f"profile {profile.id!r} lacks entries needed by projection: "
-            f"tokens={missing_t} patterns={missing_p} layout.px={missing_l}"
+            f"tokens={missing_t} patterns={missing_p} layout.dp={missing_l}"
         )
 
 
@@ -195,18 +195,35 @@ def _dedupe_steppers(steppers: list[tuple[_Node, int]], dedupe_px: int) -> list[
     return rows
 
 
-def _name_for_row(row: _Node, names: list[_Node], window: int, below: int) -> _Node | None:
-    cands = [n for n in names if -below <= row.cy - n.cy <= window]
-    if not cands:
-        return None
-    return max(cands, key=lambda n: n.cy)  # nearest name above the stepper
-
-
-def _desc_for_row(row: _Node, descs: list[_Node], window: int, below: int) -> str | None:
+def _desc_node_for_row(row: _Node, descs: list[_Node], window: int, below: int) -> _Node | None:
     cands = [d for d in descs if -below <= row.cy - d.cy <= window]
     if not cands:
         return None
-    return max(cands, key=lambda d: d.cy).text
+    return max(cands, key=lambda d: d.cy)
+
+
+def _name_for_row(
+    row: _Node, names: list[_Node], window: int, below: int, desc: _Node | None = None
+) -> _Node | None:
+    """Product name for one stepper row.
+
+    A cart row reads top-down as: name, spec line, stepper. When the spec line is known,
+    the name is the nearest name strictly above it. A name-like label that sits between
+    the spec line and the stepper (for example a user caption) is therefore not taken
+    as the product name. Without a spec line, use the nearest name above the stepper.
+    """
+    if desc is not None:
+        cands = [n for n in names if 0 < desc.cy - n.cy <= window]
+    else:
+        cands = [n for n in names if -below <= row.cy - n.cy <= window]
+    if not cands:
+        return None
+    return max(cands, key=lambda n: n.cy)  # nearest above the anchor
+
+
+def _desc_for_row(row: _Node, descs: list[_Node], window: int, below: int) -> str | None:
+    node = _desc_node_for_row(row, descs, window, below)
+    return node.text if node is not None else None
 
 
 def normalize_branch(branch: str | None) -> str:
@@ -250,11 +267,18 @@ def _store_from(nodes: list[_Node], store_pattern: re.Pattern) -> dict[str, Any]
     return None
 
 
-def project_xml(xml_text: str, profile: Profile) -> Observation:
+def project_xml(xml_text: str, profile: Profile, *, density: float | None = None) -> Observation:
+    """Project one screen. ``density`` (dpi) converts the profile's dp layout to px.
+
+    Required: the layout is in dp, so there is no density-free answer. Callers take it
+    from the run's device fingerprint (og 2i) or, for historical runs, label it assumed.
+    """
     _check_profile(profile)
+    if density is None:
+        raise ValueError("project_xml needs the device density (dpi): profile layout is in dp")
     pat = profile.patterns
     tok = profile.tokens
-    px = profile.layout_px
+    px = profile.layout_px_at(density)
     pkg = profile.package
     row_name_window = px["row_name_window"]
     row_spec_window = px["row_spec_window"]
@@ -324,7 +348,8 @@ def project_xml(xml_text: str, profile: Profile) -> Observation:
             if m and int(m.group(1)) >= 1:
                 panel_steppers_raw.append((n, int(m.group(1))))
         for row, qty in _dedupe_steppers(panel_steppers_raw, row_dedupe):
-            name = _name_for_row(row, panel_names, row_name_window, row_name_below)
+            desc_node = _desc_node_for_row(row, panel_descs, row_name_window, row_name_below)
+            name = _name_for_row(row, panel_names, row_name_window, row_name_below, desc=desc_node)
             name_text = name.text if name else None
             cart_lines.append({
                 "name": name_text,

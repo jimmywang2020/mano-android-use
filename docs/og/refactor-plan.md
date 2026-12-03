@@ -1,6 +1,6 @@
 # og 重构计划（M1 拆分：通用 UI 模型 + App profile）
 
-Status: 执行中。第 0 步（回放基线）、第 1 步已完成并提交。第 2a 步已提交（`5d85e0f`）。第 2b 步（`profiles/meituan.json` + 一致性测试）已完成并提交（`aa3eec1`）。第 2c 步（`project.py` / `pick.py` / `cycle.py` 改为读 profile，纯度棘轮基线清零，新增 `tests/test_og_surface_order.py`）已完成并推送（`67a28f8`）；replay 基线 `--check` OK。第 2d、2e 步已包含在 `67a28f8` 中（`pick.py` 读 profile；`og/` 中已无 `ROW_*` 像素常量）。第 2f 步已提交（`d5a3582`，文档对账 `4863547`，已推送）。第 2g 步代码已完成（`goal_for_session` 删除；回放先读 `task_spec.json`，历史 run 用 `docs/og/baseline/goals.json`；8 个 session 回放输出与改动前一致；新增 `tests/test_project_replay_goal.py`），提交状态以 `git log` 为准。第 2h、2i 未开始。
+Status: 执行中。第 0 步（回放基线）、第 1 步已完成并提交。第 2a 步已提交（`5d85e0f`）。第 2b 步（`profiles/meituan.json` + 一致性测试）已完成并提交（`aa3eec1`）。第 2c 步（`project.py` / `pick.py` / `cycle.py` 改为读 profile，纯度棘轮基线清零，新增 `tests/test_og_surface_order.py`）已完成并推送（`67a28f8`）；replay 基线 `--check` OK。第 2d、2e 步已包含在 `67a28f8` 中（`pick.py` 读 profile；`og/` 中已无 `ROW_*` 像素常量）。第 2f 步已提交（`d5a3582`，文档对账 `4863547`，已推送）。第 2g 步代码已完成（`goal_for_session` 删除；回放先读 `task_spec.json`，历史 run 用 `docs/og/baseline/goals.json`；8 个 session 回放输出与改动前一致；新增 `tests/test_project_replay_goal.py`）。第 2i 步代码已完成（新增 `src/mano_android_use/device_fingerprint.py`（og 之外的 adb 层）：`wm size` / `wm density`，取 Override 优先、无 Physical 行即报错；`begin_run` 写入 journal 的 `device_fingerprint` 事件；`doctor` 输出 `fingerprint`；去掉 `tree.py` 的 2400 / 1080 默认值与 `explore_list.py` 的 1080×2400 默认和 200×400 钳制；新增 `tests/test_device_fingerprint.py`）。第 2h 步代码已完成：profile 的 layout 改为 dp（`unit: dp`，`layout.dp`），`layout_px_at(density)` 用 `px = dp × density / 160` 换算并规整到 1e-6 px；`project_xml` 与 `run_cycle` 必须显式传 density；参考密度 480 下 2239 步观测字典与 2e 逐字段一致。**2h 已完成**（验收第 3 条已降为可选，理由见下文「验收第 3 条的取舍」）。购物车名字错误（“匿名用户”被当作商品名）已在 2h 之后修复，修复只作用于购物车面板分支，历史样本中仅 3 步的 cart_lines 变化（`一口价` 改为 `双杯清新手打柠檬茶（特惠）`，已对照截图确认）。提交状态以 `git log` 为准。
 
 **已解决（2c 前处理，`7440958`）**：purity 扫描器已扩展，检查 og/ 中比较运算里的行内整数字面量（绝对值 ≥ 10），并纳入棘轮基线。
 Last updated: 2026-12-04（核对 `67a28f8` 之后的状态）。
@@ -72,9 +72,16 @@ Last updated: 2026-12-04（核对 `67a28f8` 之后的状态）。
 **验收标准（2h）**：
 1. 在参考设备上，dp 版本的结果与 2e 的像素版本逐项一致（surface 计数、`cart_consistent`、`unknown` 数量）。
 2. 若不一致，逐条解释差异。解释不了的差异不合并。
-3. 在第二种密度的样本上也要验证，否则 2h 不算完成。
+3.（可选，不作为 2h 完成的前提）在第二种密度的真实样本上检查一致性。
 
-**前提**：参考设备 density 已确认为 480。还需要至少一份非 1080×2412 或非 480dpi 的样本。样本是否来自同一台设备，目前无法从 journal 确认，需要在 2h 之前补一条记录（如在 journal 中写入设备指纹，见 2i）。
+**验收第 3 条的取舍**：
+- 原意是证明 `px = dp × density / 160` 的缩放在真机上成立。但 480dpi 上写死 480 的做法也能通过，所以 480 样本无法区分两者。
+- 对这个 profile，只有 4 个 px 类参数随密度变化（名字窗口、规格窗口、去重距离、名字下方距离），而且它们只在候选正好落在窗口边界附近时才影响结果。
+- 440dpi 的真机样本（购物车面板）检查过：dp 与写死 px 的结果完全相同。落进敏感区间的几何（440 实际距离，规格 (183.3, 200]，名字 (238.3, 260]）需要行距约 110–128 px（480 基准），正常购物车行距约 240 px，屏幕上碰不到这种情况。
+- 因此第 3 条很难失败，也几乎证明不了什么。真正的保证来自：合成几何测试覆盖 420 与 440 的缩放；2i 的设备指纹记录每次 run 的真实密度，历史 run 标注为 `assumed`。
+- 决定：2h 按上述三项收口。第 3 条只在遇到窗口相关错误、并且有对应的非 480dpi 屏幕时再针对性验证。
+
+**前提**：参考设备 density 为 480（2e 实测）。历史 run 的 journal 没有设备指纹，回放按假设 480 处理，输出标注 `density_sources: assumed`（决定 B1）。2i 已让新 run 在 journal 中记录 density，因此之后的 run 会标注为 `journal`。第 3 条可选的非 480dpi 真实样本只有一份 440 购物车屏，对窗口不敏感，见上文「验收第 3 条的取舍」。
 
 ## surface 判定顺序（固定，以 `og/project.py` 为准）
 

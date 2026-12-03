@@ -30,9 +30,9 @@ def demo_raw() -> dict:
         "category": "commerce",
         "payment_capability": "transactional",
         "layout": {
-            "unit": "px",
+            "unit": "dp",
             "reference": {"width": 1080, "height": 2412, "density": 480},
-            "px": {"row_name_window": 260, "row_dedupe": 40},
+            "dp": {"row_name_window": 86.5, "row_dedupe": 13.5},
         },
         "patterns": {"badge": r"items: (\d+)"},
         "roles": {"retry": ["reload"], "back": ["back"]},
@@ -51,9 +51,10 @@ def test_valid_profile_loads_and_exposes_fields():
     assert p.id == "demo"
     assert p.package == "com.example.demo"
     assert p.payment_capability == "transactional"
-    assert p.layout_unit == "px"
+    assert p.layout_unit == "dp"
     assert p.layout_reference["density"] == 480
-    assert p.layout_px["row_name_window"] == 260
+    assert p.layout_dp["row_name_window"] == 86.5
+    assert p.layout_px_at(480)["row_name_window"] == 259.5  # 86.5 dp * 480 / 160
     assert p.roles["retry"] == ("reload",)
     assert isinstance(p.patterns["badge"], re.Pattern)
     assert p.affordances["pay now"]["carries_payment"] is True
@@ -126,10 +127,10 @@ def test_bad_enums_rejected():
     assert any("payment_capability must be one of" in x for x in problems)
 
 
-def test_layout_dp_rejected_until_step_2h():
+def test_layout_unit_must_be_dp():
     raw = demo_raw()
-    raw["layout"]["unit"] = "dp"
-    _expect_problem(raw, "in 2a")
+    raw["layout"]["unit"] = "px"
+    _expect_problem(raw, "layout.unit must be 'dp'")
 
 
 def test_layout_requires_reference_device():
@@ -141,16 +142,16 @@ def test_layout_requires_reference_device():
 def test_layout_reference_must_be_positive_ints():
     raw = demo_raw()
     raw["layout"]["reference"]["density"] = 0
-    raw["layout"]["px"]["row_dedupe"] = "40"
+    raw["layout"]["dp"]["row_dedupe"] = "40"
     problems = validate(raw)
     assert any("layout.reference.density must be a positive integer" in x for x in problems)
-    assert any("layout.px.row_dedupe must be a positive integer" in x for x in problems)
+    assert any("layout.dp.row_dedupe must be a positive number" in x for x in problems)
 
 
 def test_bool_is_not_an_int():
     raw = demo_raw()
-    raw["layout"]["px"]["row_dedupe"] = True
-    _expect_problem(raw, "layout.px.row_dedupe must be a positive integer")
+    raw["layout"]["dp"]["row_dedupe"] = True
+    _expect_problem(raw, "layout.dp.row_dedupe must be a positive number")
 
 
 def test_bad_regex_rejected():

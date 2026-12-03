@@ -29,7 +29,7 @@ PROFILE = load_profile_by_id("meituan", ROOT / "profiles")
 
 
 def _proj(xml_text):
-    return project_xml(xml_text, PROFILE)
+    return project_xml(xml_text, PROFILE, density=480)
 
 
 def _pick(xml_text, decision):
@@ -269,14 +269,14 @@ def test_pick_never_emits_system_keys():
 
 def test_cycle_captcha_is_need_human_with_zero_taps():
     dev = FakeDevice([CAPTCHA])
-    res = run_cycle(dev, _dual_ledger(), profile=PROFILE)
+    res = run_cycle(dev, _dual_ledger(), profile=PROFILE, density=480)
     assert res.status == "NEED_HUMAN"
     assert dev.taps == []
 
 
 def test_cycle_checkout_hands_off_with_zero_taps():
     dev = FakeDevice([CHECKOUT])
-    res = run_cycle(dev, _dual_ledger(), profile=PROFILE)
+    res = run_cycle(dev, _dual_ledger(), profile=PROFILE, density=480)
     assert res.status == "HANDOFF"
     assert dev.taps == []
 
@@ -284,7 +284,7 @@ def test_cycle_checkout_hands_off_with_zero_taps():
 def test_cycle_xml_empty_reobserves_then_recovers_without_touching_ledger():
     led = _dual_ledger()
     dev = FakeDevice([EMPTY, _store_header()])
-    res = run_cycle(dev, led, profile=PROFILE)
+    res = run_cycle(dev, led, profile=PROFILE, density=480)
     assert res.status == "NO_ACTION"  # store header is a normal surface with no M2 pick rule
     assert led.bind.locked is not None  # the second, real observation was ingested
     assert dev.taps == []
@@ -293,7 +293,7 @@ def test_cycle_xml_empty_reobserves_then_recovers_without_touching_ledger():
 def test_cycle_xml_empty_twice_hands_off_to_screenshot():
     led = _dual_ledger()
     dev = FakeDevice([EMPTY, EMPTY])
-    res = run_cycle(dev, led, profile=PROFILE)
+    res = run_cycle(dev, led, profile=PROFILE, density=480)
     assert res.status == "NEED_SCREENSHOT"
     assert led.bind.locked is None
     assert led.history == []
@@ -303,7 +303,7 @@ def test_cycle_xml_empty_twice_hands_off_to_screenshot():
 def test_cycle_error_taps_retry_then_stops_at_host_surface():
     led = _dual_ledger()
     dev = FakeDevice([ERROR, _store_header()])
-    res = run_cycle(dev, led, profile=PROFILE)
+    res = run_cycle(dev, led, profile=PROFILE, density=480)
     assert dev.taps == [(540, 1295)]
     assert res.status == "NO_ACTION"
     acts = [h for h in led.history if h["event"] == "act"]
@@ -314,7 +314,7 @@ def test_cycle_error_taps_retry_then_stops_at_host_surface():
 def test_cycle_image_viewer_taps_icon_and_never_swipes():
     led = _dual_ledger()
     dev = FakeDevice([IMAGE_VIEWER, _store_header()])
-    res = run_cycle(dev, led, profile=PROFILE)
+    res = run_cycle(dev, led, profile=PROFILE, density=480)
     assert dev.taps == [(95, 190)]
     assert res.status == "NO_ACTION"
     assert led.unbound_count == 0
@@ -323,7 +323,7 @@ def test_cycle_image_viewer_taps_icon_and_never_swipes():
 def test_cycle_unknown_is_screenshot_and_ledger_untouched():
     led = _dual_ledger()
     dev = FakeDevice([UNKNOWN])
-    res = run_cycle(dev, led, profile=PROFILE)
+    res = run_cycle(dev, led, profile=PROFILE, density=480)
     assert res.status == "NEED_SCREENSHOT"
     assert led.bind.locked is None
 
@@ -331,7 +331,7 @@ def test_cycle_unknown_is_screenshot_and_ledger_untouched():
 def test_cycle_brand_mismatch_rejects_before_any_tap():
     led = _dual_ledger("瑞幸")
     dev = FakeDevice([_store_header("库迪咖啡(西丽366大街店)"), ERROR])
-    res = run_cycle(dev, led, profile=PROFILE)
+    res = run_cycle(dev, led, profile=PROFILE, density=480)
     assert res.status == "REJECT"
     assert dev.taps == []
 
@@ -339,7 +339,7 @@ def test_cycle_brand_mismatch_rejects_before_any_tap():
 def test_cycle_store_lock_requires_complete_name():
     led = _dual_ledger()
     dev = FakeDevice([_store_header("瑞幸咖啡(凯达尔集...")])  # truncated: candidate, not identity
-    run_cycle(dev, led, profile=PROFILE)
+    run_cycle(dev, led, profile=PROFILE, density=480)
     assert led.bind.locked is None
 
 
@@ -350,7 +350,7 @@ def test_cycle_done_when_cart_verified_and_target_matched():
         *_row("金奖深烘拿铁", 2000, 1, desc_line="默认·大杯·默认浓度、冰、不另外加糖"),
     ]
     dev = FakeDevice([_cart_panel(*rows, badge=2)])
-    res = run_cycle(dev, led, profile=PROFILE)
+    res = run_cycle(dev, led, profile=PROFILE, density=480)
     assert res.status == "DONE"
     assert led.bind.locked is not None
     assert set(led.witnesses) == {"p_sku1", "p_sku2"}
@@ -364,7 +364,7 @@ def test_cycle_consistent_cart_but_wrong_classes_is_not_done():
         *_row("经典拿铁", 2000, 1, desc_line="默认·大杯·默认浓度、热"),
     ]
     dev = FakeDevice([_cart_panel(*rows, badge=2)])
-    res = run_cycle(dev, led, profile=PROFILE)
+    res = run_cycle(dev, led, profile=PROFILE, density=480)
     assert res.status == "NO_ACTION"
     assert led.witnesses == {}
 
@@ -373,7 +373,7 @@ def test_cycle_inconsistent_cart_never_done():
     led = _dual_ledger()
     rows = [*_row("埃塞金烘美式", 1700, 1, desc_line="默认·超大杯·默认浓度、冰、不另外加糖")]
     dev = FakeDevice([_cart_panel(*rows, badge=2)])  # badge says 2, only 1 visible
-    res = run_cycle(dev, led, profile=PROFILE)
+    res = run_cycle(dev, led, profile=PROFILE, density=480)
     assert res.status == "NO_ACTION"
     assert led.witnesses == {}
 
@@ -381,6 +381,6 @@ def test_cycle_inconsistent_cart_never_done():
 def test_cycle_max_steps_bounds_recovery_loop():
     led = _dual_ledger()
     dev = FakeDevice([ERROR])  # error never clears: must stop, not spin
-    res = run_cycle(dev, led, profile=PROFILE, max_steps=3)
+    res = run_cycle(dev, led, profile=PROFILE, density=480, max_steps=3)
     assert res.status == "MAX_STEPS"
     assert len(dev.taps) == 3
