@@ -78,16 +78,17 @@ def _suggest_slots_from_cart(
     ids = [i for i in ids if i]
     if not ids:
         return [], notes
-    # Heuristic: first slot = enter; optional menu bridges (A2_open_menu); then one
-    # acquire per cart item; never mark verify. Bridges are completed whenever
-    # cart_count>=1 (menu must already be open to have added).
+    # Heuristic: first slot = enter; bridge slots (open search A1_open_search, open menu
+    # A2_open_menu) that add nothing to the cart; then one acquire per cart item; never
+    # mark verify. Bridges are completed whenever cart_count>=1 (the search box / menu
+    # must already have been opened to add anything).
     def _is_verify(sid: str) -> bool:
         low = sid.lower()
         return low.startswith(("d_", "verify", "check"))
 
     def _is_bridge(sid: str) -> bool:
         low = sid.lower()
-        return "open_menu" in low or low.startswith("a2_")
+        return low.startswith(("a1_", "a2_")) or "open_search" in low or "open_menu" in low
 
     non_verify = [i for i in ids if not _is_verify(i)]
     if len(non_verify) >= 2 and ids and non_verify[0] == ids[0]:
