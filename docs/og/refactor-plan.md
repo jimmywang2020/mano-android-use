@@ -1,9 +1,9 @@
 # og 重构计划（M1 拆分：通用 UI 模型 + App profile）
 
-Status: 执行中。第 0 步（回放基线）、第 1 步已完成并提交。第 2a 步已提交（`5d85e0f`）。第 2b 步（`profiles/meituan.json` + 一致性测试）已完成并提交（`aa3eec1`）。第 2c 步（`project.py` / `pick.py` / `cycle.py` 改为读 profile，纯度棘轮基线清零，新增 `tests/test_og_surface_order.py`）已完成，未提交；replay 基线 `--check` OK。
+Status: 执行中。第 0 步（回放基线）、第 1 步已完成并提交。第 2a 步已提交（`5d85e0f`）。第 2b 步（`profiles/meituan.json` + 一致性测试）已完成并提交（`aa3eec1`）。第 2c 步（`project.py` / `pick.py` / `cycle.py` 改为读 profile，纯度棘轮基线清零，新增 `tests/test_og_surface_order.py`）已完成并推送（`67a28f8`）；replay 基线 `--check` OK。
 
 **已知缺口（2c 前处理）**：purity 扫描器只检查模块级整数常量，漏掉了函数体里的行内像素字面量，例如 `project.py` 中 `_name_for_row` / `_desc_for_row` 的 `-40 <= row.cy - n.cy`。2b 的 profile 已记录为 `layout.px.row_name_below = 40`，但扫描器本身需要扩展：检查 og/ 中比较运算里的整数字面量（绝对值 ≥ 10），并纳入棘轮基线。
-Last updated: 2026-12-02。
+Last updated: 2026-12-04（核对 `67a28f8` 之后的状态）。
 
 目标：`og/` 核心不含任何 App 字面量、包名或固定像素。所有 App 相关数据放进 `profiles/<app>.json`。
 
@@ -59,6 +59,7 @@ Last updated: 2026-12-02。
 
 - 不建 `apps/meituan/`：目前所有 Meituan 逻辑都能用 profile 数据表达。
 - 不建 `profiles/didi.json`：见决定 3。
+- 暂缓（待办）：单设备互斥与排队的实现。设计见 `taskspec.md` 第 12 节；目前只有一台手机、一个 Host 在用，等出现多 Host 或开放多调用方入口时再做。
 
 ## 固定像素的处理：两段式（2e → 2h）
 
@@ -74,6 +75,40 @@ Last updated: 2026-12-02。
 3. 在第二种密度的样本上也要验证，否则 2h 不算完成。
 
 **前提**：参考设备 density 已确认为 480。还需要至少一份非 1080×2412 或非 480dpi 的样本。样本是否来自同一台设备，目前无法从 journal 确认，需要在 2h 之前补一条记录（如在 journal 中写入设备指纹，见 2i）。
+
+## surface 判定顺序（固定，以 `og/project.py` 为准）
+
+判定是从上到下的 if 链，先命中先返回：
+
+`non_target_app` → `captcha` → `checkout` → `spec_sheet` → `cart_panel` → `store_header` → `item_detail` → `store_menu` → `global_search` → `store_search` → `store_list` → `waimai_home` → `error` → `image_viewer` → `xml_empty` → `unknown`
+
+`tests/test_og_surface_order.py` 守护 `spec_sheet` 与 `item_detail`、`checkout`、`waimai` 之间的先后关系。改顺序前必须先改这个测试。
+
+## 2.0 实现排期（未排）
+
+以下工作已经确定要做，但顺序和时间还没有排定：
+
+- TaskSpec 编译器（TaskSpec → Ledger），实现第 5 节的映射。
+- `cycle.py` 读取 `limits`，替代硬编码的 `max_steps=8`。
+- 2f：`guard.py` 的 `checkout` 从 HALT 改为 HANDOFF。
+- 已决定（taskspec 第 10 节第 9–11 项）：谓词命名分两层（TaskSpec 用 `item_exists` / `attrs`，Ledger 用 `class_exists` / `class_pred`）；v0 删除 `qty`；同款多杯 v0 不支持，TaskSpec 拒绝并让 Host 问用户。
+- 待实现：新增 `class_count` 谓词（对匹配 `class_pred` 的购物车行求 `qty` 之和，要求 `≥ N`，数据来自 `cart_lines[].qty`）；删除 `Predicate.qty` 字段；TaskSpec 拒绝同款多杯任务；之后再支持同款多杯。
+- 审批通道设计（payment-enablement 第 5 项，开启支付前的阻塞项）。
+- 设备锁（第 12 节，暂缓）。
+- 多对象任务（第 15 节，未决）。
+
+## 文档维护规则
+
+1. **头部要有核对记录**：每份 og 文档的 `Status` 与 `Last updated` 必须写明核对日期和 commit。只有核对过代码之后才能更新。
+2. **决定分三类标注**：
+   - **已定**：有依据，写明理由。
+   - **待定**：有建议，等待确认。
+   - **未决**：没有建议。
+   对话里形成的结论，只有写进文档的 `§10` 或"决定"表，才算记录；没写进去的视为未决。
+3. **实现状态以代码和测试为准**。文档写"已实现"，必须能指到具体文件或测试。写"未实现"或"未完成"，要确认代码里确实没有。
+4. **同一个提交同时更新文档**：每个子步骤的提交，同时更新本文件的状态行，以及受影响的设计文档状态。
+5. **每个子步骤结束时对账**：检查文档中的文件路径和函数名是否仍然存在，检查"已完成"和"未完成"的标注是否与代码一致。
+6. **不记录未经确认的内容**：未确认的建议放"待定"，不放"已定"。
 
 ## 相关文档
 

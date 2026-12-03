@@ -1,6 +1,7 @@
 # og TaskSpec v0（设计草案，待审阅）
 
-Status: draft v2 for review. No code yet. Schema id: `taskspec.v0`.
+Status: draft v2 for review. Schema id: `taskspec.v0`.
+代码现状（2026-12-04 核对）：`og/` 核心已有 Ledger、project、guard、pick、cycle；TaskSpec 编译器未实现。
 
 ## 0. 目的与边界
 
@@ -231,14 +232,15 @@ L1 及以上的每一次执行都必须有一个审批记录。这替代了早�
 **`collection`（集合加购）**
 ```json
 "predicates": [
-  { "id": "p_sku1", "kind": "item_exists", "slot": "sku1", "attrs": { "family": "美式", "ice": true }, "qty": 1 },
-  { "id": "p_sku2", "kind": "item_exists", "slot": "sku2", "attrs": { "family": "拿铁", "ice": true }, "qty": 1 },
+  { "id": "p_sku1", "kind": "item_exists", "slot": "sku1", "attrs": { "family": "美式", "ice": true } },
+  { "id": "p_sku2", "kind": "item_exists", "slot": "sku2", "attrs": { "family": "拿铁", "ice": true } },
   { "id": "p_distinct", "kind": "distinct_witnesses", "refs": ["p_sku1", "p_sku2"] }
 ]
 ```
 - `attrs` 的键是语义属性（`family` / `ice` / `variant`），取值由 profile 的属性抽取器判定。
 - `scope` 必须包含品牌（`hard: true`），这是 Ledger 的 `brand_match` 谓词来源。
 - 默认只到 L0（加购）。最终下单不属于本原型，需要 `levels_allowed` 包含 L1 且单独审批。
+- **v0 已删除 `qty`**。代码里的 `Predicate.qty` 字段仍在，但 `evaluate` 不读取，待实现时删除。数量需求用 `class_count` 表达，同款多杯 v0 不支持，见第 10 节第 10、11 项。
 
 **`query`（查询报价或事实）**
 ```json
@@ -325,6 +327,14 @@ L1 及以上的每一次执行都必须有一个审批记录。这替代了早�
 
 规则：`host_inferred` 永远只能是 soft，不能覆盖用户明确给出的 hard 绑定（沿用 M0）。
 
+### 5.1 意图与证据的分工（已定）
+
+- **意图**由 Host 编译，可审计：`scope`、`predicates`（目标 SKU 的 `class_pred`）、`forbid`、`levels_allowed`、`verify` 都从用户原话编译而来，每个字段带 `source`。缺信息就问（第 7 节）。
+- **证据**只由 runtime 生成，Host 不能写：门店锁 `Bind.locked`（观测到到店状态后锁定）、`witnesses`（观测属性通过 `class_pred` 后绑定）、以及「已完成」判定（`verify` 在屏幕上观测到，而不是 Host 声明）。
+- Host 自报的进度（如 `completed_slots`、`world.sku_keys`）**不是完成证据**。它们只能作为恢复时的提示；任何「跳过」决定都要先由 runtime 重新观测确认。这条规则避免 1.0 中「Host 误报完成后被 Guard 固化」的问题。
+- 1.0 的双杯用例（`docs/examples/slots/meituan-dual-drink.slots.json`）只作为 1.0 行为参考，不迁移其完成判定。
+- **依据**：1.0 的规则（`docs/agent-playbook.md` 与 `android_run` 的 Host 规则）允许 Host 写入 `completed_slots` 和 `world.sku_keys`，Guard 会据此跳过 `open_spec`、`confirm_add` 等重复步骤。这意味着 Host 的误报会被固化。AF 实机验证（AF6）尚未完成，这一判断目前没有实测数据。
+
 ## 6. 预算（limits）默认值
 
 ```json
@@ -374,8 +384,8 @@ L1 及以上的每一次执行都必须有一个审批记录。这替代了早�
   "authorization": { "levels_allowed": ["L0"], "consent_text": "", "consented_at": "2026-12-02T16:10:00+08:00" },
   "scope": { "kind": "brand", "value": "瑞幸", "aliases": ["瑞幸咖啡"], "hard": true },
   "predicates": [
-    { "id": "p_sku1", "kind": "item_exists", "slot": "sku1", "attrs": { "family": "美式", "ice": true }, "qty": 1 },
-    { "id": "p_sku2", "kind": "item_exists", "slot": "sku2", "attrs": { "family": "拿铁", "ice": true }, "qty": 1 },
+    { "id": "p_sku1", "kind": "item_exists", "slot": "sku1", "attrs": { "family": "美式", "ice": true } },
+    { "id": "p_sku2", "kind": "item_exists", "slot": "sku2", "attrs": { "family": "拿铁", "ice": true } },
     { "id": "p_distinct", "kind": "distinct_witnesses", "refs": ["p_sku1", "p_sku2"] }
   ],
   "forbid": [],
@@ -466,6 +476,10 @@ TaskSpec 定义规则，runtime 只产生下面这几种终态或暂停状态。
 | 6 | 合并按钮（提交+付款） | **已改（推翻前版）**：美团「立即支付」归 L1 transactional，审批绑定金额、商户、商品、支付方式（见第 2.2a 节）。L4 只留给独立资金移动。 |
 | 7 | v2.0 首版执行哪些等级 | **已定**：L0 开；L1 开（需审批），其中 transactional 首版关闭、停在支付前返回 `HANDOFF`；L3 设置开关（需审批 + 读回）开；L2 只起草；L4 关闭（见第 2.0a 和 2.2b 节）。 |
 | 8 | `transfer` / `in_app_purchase` 的处理 | **已定**：两者都暂不开放，不永久禁止。 |
+| 9 | 谓词命名：TaskSpec 的 `item_exists` / `attrs`，与 Ledger 的 `class_exists` / `class_pred` | **已定**：TaskSpec 保留 `item_exists` 与 `attrs`（用户视角的语义），编译到 Ledger 时映射为 `class_exists` 与 `class_pred`，映射写在第 5 节表格里。代码和测试目前只有 `class_exists`，TaskSpec 侧尚未实现。 |
+| 10 | `qty` 的语义 | **已定**：v0 删除 `qty`（代码里的 `Predicate.qty` 字段待实现时一并删除）。数量需求用新谓词 `class_count`，见 refactor-plan 的 2.0 实现排期。`class_count` 的定义：对匹配 `class_pred` 的购物车行求 `qty` 之和，要求 `≥ N`。数据来源是 observation 里已有的 `cart_lines[].qty`。 |
+| 11 | 同款多杯（如两杯同一款拿铁） | **已定：v0 不支持**（代码路径已确认）。`cycle.py` 用商品名去重（`used` 集合），同款一行 `qty=2` 时，第二个槽位永远绑定不上，任务无法 DONE。TaskSpec 应拒绝这类任务，并让 Host 问用户。支持要等 `class_count` 实现之后。 |
+| 12 | 多对象任务（B 类）的结构 | **未决**。见第 15 节。 |
 
 ### 10.1 `transfer` 与 `in_app_purchase`：暂不开放
 
@@ -493,6 +507,82 @@ TaskSpec 定义规则，runtime 只产生下面这几种终态或暂停状态。
 - 当前代码没有 TaskSpec，M2 的 `cycle.py` 直接接收 `Ledger`。实现时由 TaskSpec 编译出 `Ledger`，再交给 cycle。
 - `cycle.py` 的 `max_steps=8` 和 `guard.py` 的 `VERDICT_HALT` 硬编码，在实现时改为读取 `limits` 与等级判定。
 - `scripts/project_replay.py` 的 `goal_for_session` 将被删除，回放改为读取每个 run 下的 `task_spec.json`，或者外部 `goals.json` 清单（在没有 `task_spec.json` 的历史 run 上）。
-- `og/project.py` 与 `og/pick.py` 中的 Meituan 包名、`立即支付`、`重新加载` 等字面量，要移到 `profiles/meituan.json`（重构第 2 步）。
-- `og/guard.py` 对 `checkout` 返回的 `VERDICT_HALT` 要改为 `HANDOFF`（见第 2.2b 节）。
-- 核心守门测试（`tests/test_og_purity.py`）会扫描 `og/` 与 TaskSpec 示例，禁止出现界面字面量和包名（重构第 1 步）。
+- `og/project.py` 与 `og/pick.py` 中的 Meituan 包名、`立即支付`、`重新加载` 等字面量，要移到 `profiles/meituan.json`（重构第 2 步）。**已完成**：`profiles/meituan.json` 已存在（2b/2c）。
+- `og/guard.py` 对 `checkout` 返回的 `VERDICT_HALT` 要改为 `HANDOFF`（见第 2.2b 节）。**未完成**（重构第 2f 步）。
+- 核心守门测试（`tests/test_og_purity.py`）会扫描 `og/` 与 TaskSpec 示例，禁止出现界面字面量和包名（重构第 1 步）。**已完成**。
+
+## 12. 单设备互斥与排队（设计已定，实现暂缓，待办）
+
+**背景**：一台手机同一时间只能被一个执行循环操作。两个 Host 同时点击会互相干扰（前台 App 被切换、点击落到错误页面）。当前 1.0 的 MCP 没有设备级互斥（已用 grep 确认；仓库里只有门店级的 `StoreLock`，它不是设备锁）。
+
+**规则**：
+
+1. **锁的粒度是设备**，以 `MANO_DEVICE_SERIAL` 为键，不是门店，也不是 stage。任务开始时获取，到达终态（`DONE`、`HALT`、`HANDOFF`、`BUDGET_EXHAUSTED`）时释放。
+2. **忙碌即拒绝**：第二个 Host 请求同一设备时，立即返回 `DEVICE_BUSY`，附带当前持有者（任务 id、开始时间）和它在队列中的位置，告知「手机正在使用中」。被拒绝的请求不执行任何设备动作。
+3. **排队等候**：被拒绝的请求进入该设备的 FIFO 队列，等前一个任务释放锁后，由 runtime 按顺序启动。Host 可以轮询或等待，不能自行重试抢锁。
+4. **出队后重新观测**：排队任务开始前必须先 `observe`，确认屏幕与 TaskSpec 仍然匹配；不能沿用排队时的世界状态（呼应第 2.2 节的 Re-verify 原则）。
+5. **审批暂停期间仍持有锁**：`PAUSED_FOR_APPROVAL` 不释放设备锁，否则其他 Host 可能在用户同意前改变屏幕。
+6. **持有者失联**：锁必须带租约（lease）。超过 TTL 无心跳，才允许释放。超时释放必须记入 journal。
+
+**未决**：
+
+- 锁的存储位置：本地文件、journal，还是 MCP 进程内存。
+- TTL 与心跳间隔。
+- 队列上限与排队超时。
+- 用户能否强制释放。建议允许，但必须记入 journal，且只能由用户通道触发。
+
+**与 LangGraph 的关系**：这是资源互斥，不是图的并行。LangGraph 没有设备锁这个概念，需要我们自己实现。
+
+## 13. 控制流参考：LangGraph（已定）
+
+**决定**：不引入 LangGraph 依赖。需要设计控制图（例如第 15 节的多对象编排）时，参考它的机制，不直接使用它的运行时。
+
+**采纳为设计约束的规则**（来自 LangGraph 官方文档）：
+
+1. **恢复时节点从头重跑**。中断前的代码会再执行一遍，所以中断前的副作用必须幂等。适用于 `PAUSED_FOR_APPROVAL`。
+2. **不把暂停点包在 try/except 里，不在循环里暂停**。需要重复询问时，用条件回路回到同一节点。
+3. **中断后、执行变更前，重新读取外部状态**。与第 2.2 节的 Re-verify 一致。
+4. **审批在图外时，恢复值只是回执，不是决定**。决定与权限检查都在提交点由 runtime 完成。
+5. **子图是隔离单元**：每个子对象的中断、状态和重试互不干扰。用于第 15 节。
+
+**不采纳**：把 LangGraph 的 checkpointer 当作唯一的持久化。我们以 journal 作为审计依据，checkpoint 只作为恢复辅助。
+
+**何时参考**：出现多对象编排（第 15 节）时，再设计控制图。在此之前不设计。
+
+## 14. 角色边界：Host / mau / Grounder / L0（已定，细节待确认）
+
+| 角色 | 是什么 | 可以做 | 不能做 |
+|---|---|---|---|
+| **Host** | Cursor 里的模型与 agent | 编译 TaskSpec，提出意图，决定下一步目标，向用户回话 | 写证据（witness、门店锁、完成判定）；写审批决定（`approval.decision`）；绕过 `forbid` |
+| **mau** | runtime：Ledger、Guard、cycle、journal | 维护状态，判定 surface，守门，绑定 witness，锁定门店，生成审批，写 journal | 替用户批准 L1+ 动作 |
+| **Grounder** | VLM，从截图提议目标 | 提议点击位置或目标元素 | 决定是否执行；直接点击 |
+| **L0** | 设备动作层（tap、swipe、type_text 等） | 唯一能发出设备动作的出口，执行前检查 `forbid`、等级、审批状态 | 执行未经审批的 L1+ 动作；执行被 `forbid` 的动作 |
+
+**LangGraph 替代不了的部分**：LangGraph 提供编排（节点、边、状态、中断、恢复），但它不判断一个动作是否安全，也不防止 Host 伪造审批。所以上表的边界必须在代码里实现，与编排框架无关。
+
+**需要保留**：
+- Host 不能写证据和审批的边界。这是 TaskSpec 与 Ledger 的核心。
+- Grounder 只提议、不执行的边界。
+- L0 作为唯一设备出口和守门点。
+
+**需要确认是否简化**：
+- 1.0 里 Host 逐步携带 TaskState、拼接 ResumeSpec 的做法。如果 2.0 的 runtime 用 journal 保存状态，Host 只需要 run id 就能续跑，这部分可以简化。
+- 1.0 允许 Host 直接调用 L0 tap（有配额，STUCK 后受限）。2.0 应禁止，或仅限调试，需要决定。
+
+## 15. 多对象任务（未决）
+
+**问题**：TaskSpec v0 只描述一个对象。B 类任务（例如：一次订机票、订酒店、买门票）需要"任务 → 多个对象"，每个对象有自己的 `app`、原型、谓词和审批。
+
+**单机结论**：一台手机是串行资源，多对象任务按**依赖感知的串行队列**执行。
+- 按拓扑序出队。后面的项可以读取前面项的结果（例如酒店日期取决于航班到达时间）。
+- 每次出队前重新 `observe`，不沿用排队时的世界状态。
+- 每完成一项，写 journal。恢复时从队首继续。
+- 对象递归（子对象压回队列）在数据层允许 parent/child 引用，实现暂缓，等 B 类出现再做。
+- 只有多个 Host 或多台设备时才会出现真正的并行，那时由第 12 节的设备锁处理。
+
+**规则**：禁止把"计数"映射到"有序槽位"。1.0 的加购启发式（按加购次数映射到第 N 个槽位）在以下情形需要重新检查：加购槽位超过 2 个，或出现新的非加购中间阶段。2.0 不使用计数映射，改用 witnesses 绑定。
+
+**未决**：
+- 对象之间的依赖如何表示（TaskSpec 内声明，还是由 Host 编译时计算拓扑序）。
+- 每个对象的审批是否独立，还是整个任务共用一次审批。
+- 队列持久化在哪里（与第 12 节的锁存储位置一起决定）。

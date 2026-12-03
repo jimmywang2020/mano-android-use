@@ -55,7 +55,7 @@ Last updated: 2026-12-02。
 ### 第一批：只读与校验（可以先做，不改变行为）
 
 **1. 新增 profile**
-- 目标：`profiles/meituan.json`（目前仓库里没有 `profiles/` 目录）。
+- 目标：`profiles/meituan.json`（已存在，重构第 2b 步已建）。这里只需增加「立即支付」的 `side_effect.commit` 与 `carries_payment` 映射。
 - 内容：「立即支付」affordance 映射为 `side_effect.commit` + `carries_payment: true`；`payment_capability: "transactional"`。
 - 验收：profile 能被 validator 加载；`og/` 核心代码里不出现「立即支付」等字面量（由 `tests/test_og_purity.py` 检查）。
 
@@ -157,5 +157,5 @@ Last updated: 2026-12-02。
 
 - `og/` 下已有：`ledger.py`、`project.py`、`guard.py`、`pick.py`、`cycle.py`。
 - `og/guard.py` 的 `checkout` 仍返回 `VERDICT_HALT`，尚未改为 `HANDOFF`。
-- 没有 `profiles/`、`apps/` 目录，没有审批通道，没有 `payment_auth` surface。
+- `profiles/meituan.json` 已存在；没有 `profiles/didi.json`，没有 `apps/` 目录，没有审批通道，没有 `payment_auth` surface。
 - 未提交的改动：M2（`og/guard.py`、`og/pick.py`、`og/cycle.py`、`tests/test_og_cycle.py`、`og/ledger.py`），以及 `docs/og/` 下的文档。
