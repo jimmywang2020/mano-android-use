@@ -1,8 +1,8 @@
 # og 重构计划（M1 拆分：通用 UI 模型 + App profile）
 
-Status: 执行中。第 0 步（回放基线）、第 1 步已完成并提交。第 2a 步已提交（`5d85e0f`）。第 2b 步（`profiles/meituan.json` + 一致性测试）已完成并提交（`aa3eec1`）。第 2c 步（`project.py` / `pick.py` / `cycle.py` 改为读 profile，纯度棘轮基线清零，新增 `tests/test_og_surface_order.py`）已完成并推送（`67a28f8`）；replay 基线 `--check` OK。
+Status: 执行中。第 0 步（回放基线）、第 1 步已完成并提交。第 2a 步已提交（`5d85e0f`）。第 2b 步（`profiles/meituan.json` + 一致性测试）已完成并提交（`aa3eec1`）。第 2c 步（`project.py` / `pick.py` / `cycle.py` 改为读 profile，纯度棘轮基线清零，新增 `tests/test_og_surface_order.py`）已完成并推送（`67a28f8`）；replay 基线 `--check` OK。第 2d、2e 步已包含在 `67a28f8` 中（`pick.py` 读 profile；`og/` 中已无 `ROW_*` 像素常量）。第 2f 步代码已完成（`guard.py` 产出 `VERDICT_HANDOFF`，`cycle.py` 终态为 `HANDOFF`，328 个测试通过，回放基线 OK），提交状态以 `git log` 为准。第 2g、2h、2i 未开始。
 
-**已知缺口（2c 前处理）**：purity 扫描器只检查模块级整数常量，漏掉了函数体里的行内像素字面量，例如 `project.py` 中 `_name_for_row` / `_desc_for_row` 的 `-40 <= row.cy - n.cy`。2b 的 profile 已记录为 `layout.px.row_name_below = 40`，但扫描器本身需要扩展：检查 og/ 中比较运算里的整数字面量（绝对值 ≥ 10），并纳入棘轮基线。
+**已解决（2c 前处理，`7440958`）**：purity 扫描器已扩展，检查 og/ 中比较运算里的行内整数字面量（绝对值 ≥ 10），并纳入棘轮基线。
 Last updated: 2026-12-04（核对 `67a28f8` 之后的状态）。
 
 目标：`og/` 核心不含任何 App 字面量、包名或固定像素。所有 App 相关数据放进 `profiles/<app>.json`。
@@ -90,7 +90,6 @@ Last updated: 2026-12-04（核对 `67a28f8` 之后的状态）。
 
 - TaskSpec 编译器（TaskSpec → Ledger），实现第 5 节的映射。
 - `cycle.py` 读取 `limits`，替代硬编码的 `max_steps=8`。
-- 2f：`guard.py` 的 `checkout` 从 HALT 改为 HANDOFF。
 - 已决定（taskspec 第 10 节第 9–11 项）：谓词命名分两层（TaskSpec 用 `item_exists` / `attrs`，Ledger 用 `class_exists` / `class_pred`）；v0 删除 `qty`；同款多杯 v0 不支持，TaskSpec 拒绝并让 Host 问用户。
 - 待实现：新增 `class_count` 谓词（对匹配 `class_pred` 的购物车行求 `qty` 之和，要求 `≥ N`，数据来自 `cart_lines[].qty`）；删除 `Predicate.qty` 字段；TaskSpec 拒绝同款多杯任务；之后再支持同款多杯。
 - 审批通道设计（payment-enablement 第 5 项，开启支付前的阻塞项）。

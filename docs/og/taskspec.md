@@ -211,7 +211,7 @@ L1 及以上的每一次执行都必须有一个审批记录。这替代了早�
 2. 遇到含「立即支付」的页面（即 `checkout` 画面）时不点击，返回终态 `HANDOFF`。返回内容包括截图、结算快照（金额、商户、商品、支付方式，需要新增 extractor）、以及「请在 App 内自行点击立即支付」的提示。
 3. **`HANDOFF` 和 `HALT` 不同**：`HANDOFF` 表示任务已经做到人工步骤，不是失败，也不是违规。Host 应把它当作最后一步交给用户。`HALT` 表示遇到禁止项或无法继续。
 
-当前代码是 `og/guard.py` 对 `checkout` 返回 `HALT`，`og/cycle.py` 把它作为 `HALT` 结束。v2.0 要把它改成 `HANDOFF`。
+重构第 2f 步已完成：`og/guard.py` 对 `checkout` 返回 `VERDICT_HANDOFF`，`og/cycle.py` 以 `HANDOFF` 终态结束，零点击。
 
 **开启 L1 transactional 执行的改动清单**：见 [payment-enablement.md](payment-enablement.md)。那份文档记录了 11 项改动的目标文件、验收条件、未决问题和前置条件。这里不重复。
 
@@ -505,10 +505,10 @@ TaskSpec 定义规则，runtime 只产生下面这几种终态或暂停状态。
 ## 11. 与现有代码的关系
 
 - 当前代码没有 TaskSpec，M2 的 `cycle.py` 直接接收 `Ledger`。实现时由 TaskSpec 编译出 `Ledger`，再交给 cycle。
-- `cycle.py` 的 `max_steps=8` 和 `guard.py` 的 `VERDICT_HALT` 硬编码，在实现时改为读取 `limits` 与等级判定。
+- `cycle.py` 的 `max_steps=8` 硬编码，在实现时改为读取 `limits`。`guard.py` 中 checkout 的硬编码已在 2f 去掉（见下）。
 - `scripts/project_replay.py` 的 `goal_for_session` 将被删除，回放改为读取每个 run 下的 `task_spec.json`，或者外部 `goals.json` 清单（在没有 `task_spec.json` 的历史 run 上）。
 - `og/project.py` 与 `og/pick.py` 中的 Meituan 包名、`立即支付`、`重新加载` 等字面量，要移到 `profiles/meituan.json`（重构第 2 步）。**已完成**：`profiles/meituan.json` 已存在（2b/2c）。
-- `og/guard.py` 对 `checkout` 返回的 `VERDICT_HALT` 要改为 `HANDOFF`（见第 2.2b 节）。**未完成**（重构第 2f 步）。
+- `og/guard.py` 对 `checkout` 返回的 `VERDICT_HALT` 要改为 `HANDOFF`（见第 2.2b 节）。**已完成**（重构第 2f 步：`guard.py` 产出 `VERDICT_HANDOFF`，`cycle.py` 终态为 `HANDOFF`）。
 - 核心守门测试（`tests/test_og_purity.py`）会扫描 `og/` 与 TaskSpec 示例，禁止出现界面字面量和包名（重构第 1 步）。**已完成**。
 
 ## 12. 单设备互斥与排队（设计已定，实现暂缓，待办）

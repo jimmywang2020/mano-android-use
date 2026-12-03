@@ -37,8 +37,8 @@ Last updated: 2026-12-02。
 | `src/mano_android_use/og/project.py:334` | `checkout = has("立即支付") or has("去支付") or has("确认付款") or has("提交订单")` | 保留检测，但要标注这是 `side_effect.commit` + `carries_payment`，不是单纯的「checkout 页」 |
 | `src/mano_android_use/og/project.py:346-347` | 设置 `surface = "checkout"` | 新增 `checkout_snapshot` 读金额、商户、商品、支付方式 |
 | `src/mano_android_use/og/project.py:327-332` | `captcha` 只覆盖身份核验和滑块 | 新增 `payment_auth` surface（支付密码、指纹、人脸、验证码） |
-| `src/mano_android_use/og/guard.py:57-58` | `checkout` → `VERDICT_HALT` | v2.0 首版改为 `HANDOFF`；开启后改为 `PAUSED_FOR_APPROVAL` |
-| `src/mano_android_use/og/cycle.py:9, 107-108` | `HALT` 结束循环 | 新增 `HANDOFF` 终态；开启后新增 `PAUSED_FOR_APPROVAL` 分支 |
+| `src/mano_android_use/og/guard.py` | `checkout` → `VERDICT_HANDOFF`（2f 已完成） | 开启后改为 `PAUSED_FOR_APPROVAL` |
+| `src/mano_android_use/og/cycle.py` | `HANDOFF` 终态（2f 已完成） | 开启后新增 `PAUSED_FOR_APPROVAL` 分支 |
 | `src/mano_android_use/safety.py:15-21` | 1.0 的闸门，拒绝含「立即支付」「确认付款」「提交订单」「去支付」的 tap | **保留**。v2 有独立闸门，不能靠删除它来开支付 |
 | `src/mano_android_use/tree.py:304-310` | 1.0 的 tree 快捷点击过滤了这些词 | **保留** |
 | `src/mano_android_use/stage_preflight.py:196, 363, 383, 415` | 1.0 的 `forbid_labels` 包含「立即支付」「确认支付」 | **保留** |
@@ -156,6 +156,6 @@ Last updated: 2026-12-02。
 ## 7. 相关的代码状态快照（2026-12-02）
 
 - `og/` 下已有：`ledger.py`、`project.py`、`guard.py`、`pick.py`、`cycle.py`。
-- `og/guard.py` 的 `checkout` 仍返回 `VERDICT_HALT`，尚未改为 `HANDOFF`。
+- `og/guard.py` 的 `checkout` 已返回 `VERDICT_HANDOFF`（2f 已完成）。
 - `profiles/meituan.json` 已存在；没有 `profiles/didi.json`，没有 `apps/` 目录，没有审批通道，没有 `payment_auth` surface。
-- 未提交的改动：M2（`og/guard.py`、`og/pick.py`、`og/cycle.py`、`tests/test_og_cycle.py`、`og/ledger.py`），以及 `docs/og/` 下的文档。
+- 本节是 2026-12-02 的快照，不再更新。当前提交状态以 `git log` 为准。
