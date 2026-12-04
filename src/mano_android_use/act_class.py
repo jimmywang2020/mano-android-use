@@ -6,6 +6,7 @@ App-agnostic label heuristics — Host still owns slots; mau only names the act.
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 # Stable act class ids (Host ``policy.banned_act_classes`` uses these strings).
@@ -36,6 +37,15 @@ _CLASS_PHRASES: tuple[tuple[str, tuple[str, ...]], ...] = (
 
 def _norm_blob(*parts: str) -> str:
     return " ".join(str(p or "").strip() for p in parts if str(p or "").strip())
+
+
+# A negated clause ("不要点去结算", "不要支付") names what to avoid, not the act being done.
+# It runs to the next clause break. Without this, a goal that forbids checkout is classified as checkout.
+_NEGATED_CLAUSE = re.compile(r"(?:不要|不能|不许|不用|不去|不点|不进|禁止|别|勿)[^，,。；;、！!？?\n]*")
+
+
+def _drop_negated(text: str) -> str:
+    return _NEGATED_CLAUSE.sub(" ", text)
 
 
 def match_sku_keys(blob: str, sku_keys: list[str] | None) -> str | None:
@@ -94,7 +104,7 @@ def classify_act_class(
             return NAVIGATE_BACK
         return TAP_OTHER
 
-    blob = _norm_blob(hint, text, button)
+    blob = _drop_negated(_norm_blob(hint, text, button))
     # Prefer longer phrase hits.
     best_class = ""
     best_len = -1

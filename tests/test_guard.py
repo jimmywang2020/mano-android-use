@@ -29,6 +29,25 @@ def test_classify_open_spec_and_confirm_add():
     assert classify_act_class(kind="type", hint="柠檬茶") == "type_query"
 
 
+def test_negated_checkout_in_goal_is_not_checkout():
+    # Real goal from the 2026-12-04 run: the VLM click had no text, so hint fell back to goal.
+    goal = (
+        "在搜索结果页点左上角返回，回到店铺页，停在店头。"
+        "不要点外送，不要加购，不要去结算，不要支付。"
+    )
+    assert classify_act_class(kind="click", hint=goal) == "tap_other"
+
+
+def test_positive_checkout_still_checkout():
+    assert classify_act_class(kind="click", hint="去结算") == "checkout"
+    assert classify_act_class(kind="click", hint="点去结算") == "checkout"
+
+
+def test_negation_does_not_leak_past_the_clause_break():
+    # "不要支付" is negated; "去结算" after the comma is a positive instruction.
+    assert classify_act_class(kind="click", hint="不要支付，去结算") == "checkout"
+
+
 def test_resolve_target_key_prefers_hint_then_unique_goal_sku():
     keys = ["鸭屎香柠檬茶", "冰美式"]
     assert resolve_target_key(hint="选规格 鸭屎香柠檬茶", sku_keys=keys) == "鸭屎香柠檬茶"
