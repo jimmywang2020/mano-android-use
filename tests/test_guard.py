@@ -227,3 +227,14 @@ def test_classify_action_tuple():
     )
     assert act == CONFIRM_ADD
     assert target == "汉堡"
+
+
+def test_vlm_click_on_close_x_not_checkout_when_goal_mentions_checkout():
+    """Phase AG: classify by the landed label, not the whole goal (goal「去结算」)."""
+    from mano_android_use.act_class import classify_action
+
+    goal = "打开规格后点去结算"
+    act_by_goal, _ = classify_action({"action": "click"}, kind="click", hint=goal, goal=goal)
+    assert act_by_goal == "checkout"  # the old behaviour, kept as the failure mode
+    act_landed, _ = classify_action({"action": "click"}, kind="click", hint="", goal=goal)
+    assert act_landed != "checkout"

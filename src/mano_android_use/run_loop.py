@@ -2082,10 +2082,21 @@ def android_run(
             )
 
         kind = str(action.get("action") or "")
+        # Classify a VLM click by what it actually landed on, never by the whole
+        # goal (goal「去结算」 made a spec-sheet close X look like checkout).
+        click_hint = str(action.get("text") or "")
+        if kind == "click" and not click_hint:
+            px_g = mapped.get("pixel")
+            if px_g and session.last_xml:
+                from .tree import label_at_point as _label_at_point_g
+
+                click_hint = _label_at_point_g(
+                    session.last_xml, int(px_g[0]), int(px_g[1])
+                )
         guard_d = guard_proposed_act(
             progress=progress,
             kind=kind,
-            hint=str(action.get("text") or goal),
+            hint=click_hint,
             goal=goal,
             action=action,
         )
