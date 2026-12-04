@@ -1,7 +1,7 @@
 # og TaskSpec v0（设计草案，待审阅）
 
 Status: draft v2 for review. Schema id: `taskspec.v0`.
-代码现状（2026-12-04 核对）：`og/` 核心已有 Ledger、project、guard、pick、cycle；TaskSpec 编译器未实现。
+代码现状（2026-12-04 核对）：`og/` 核心已有 Ledger、project、guard、pick、cycle；TaskSpec v0 编译器已实现（`og/taskspec.py` 的 `compile_taskspec`，测试见 `tests/test_og_taskspec.py`），范围仅为 `collection` 原型与 `L0` 授权（见第 11 节）。
 
 ## 0. 目的与边界
 
@@ -313,14 +313,15 @@ L1 及以上的每一次执行都必须有一个审批记录。这替代了早�
 "provenance": {
   "scope.value": { "source": "nl_explicit", "strength": "hard" },
   "predicates.p_sku1.attrs.ice": { "source": "host_inferred", "strength": "soft" },
-  "authorization.levels_allowed": { "source": "user_consented", "strength": "hard" }
+  "authorization.levels_allowed": { "source": "user_confirmed", "strength": "hard" }
 }
 ```
 
 | TaskSpec 字段 | 编译到 Ledger |
 |---|---|
 | `scope`（品牌） | `Bind.brand`（hard）；分店 `branch` 默认 soft |
-| `predicates[item_exists]` | `Bind.skus[slot]` + `class_exists` 谓词 |
+| `predicates[item_exists]`（count 1） | `Bind.skus[slot]` + `class_exists` 谓词 |
+| `predicates[item_exists]`（count N ≥ 2） | `Bind.skus[slot]` + 一个 `class_count`（`n = N`），不产生 witness（10.2 第 5 步） |
 | `predicates[fact_observed]` | 新增 `fact` 谓词（需要在 Ledger 中加入） |
 | `forbid` / `levels_allowed` | `Forbid` 列表（不可绕过） |
 | `verify` | `Stop.require_verify` |
@@ -391,10 +392,18 @@ L1 及以上的每一次执行都必须有一个审批记录。这替代了早�
   "forbid": [],
   "verify": { "evidence": "verify_view", "require_screenshot": true },
   "stop": { "when": "predicates_satisfied", "require_verify": true },
-  "limits": { "max_steps": 10, "max_wall_s": 90 }
+  "limits": { "max_steps": 10, "max_wall_s": 90 },
+  "provenance": {
+    "scope.value": { "source": "nl_explicit", "strength": "hard" },
+    "predicates.p_sku1.attrs.drink_family": { "source": "nl_explicit", "strength": "hard" },
+    "predicates.p_sku1.attrs.ice": { "source": "nl_explicit", "strength": "hard" },
+    "predicates.p_sku2.attrs.drink_family": { "source": "nl_explicit", "strength": "hard" },
+    "predicates.p_sku2.attrs.ice": { "source": "nl_explicit", "strength": "hard" },
+    "authorization.levels_allowed": { "source": "user_confirmed", "strength": "hard" }
+  }
 }
 ```
-说明：该任务只到 L0。即使 profile 的 `payment_capability` 是 `transactional`，结算页的「立即支付」（L1 transactional）也会因为 `levels_allowed` 不含 `L1` 而在支付前以 `HANDOFF` 结束，不会自动执行。
+说明：该任务只到 L0。`provenance` 覆盖每个绑定字段（品牌、每个 attr）。`ice` 是用户原话里的「冰」，所以是 `nl_explicit`。若 Host 从上下文推断而来，则应写为 `host_inferred` + `soft`，编译后该槽位会标为 soft（见 `tests/test_og_taskspec.py`）。即使 profile 的 `payment_capability` 是 `transactional`，结算页的「立即支付」（L1 transactional）也会因为 `levels_allowed` 不含 `L1` 而在支付前以 `HANDOFF` 结束，不会自动执行。
 
 **示例 B：滴滴查价（query，只到 L0）**
 ```json
@@ -410,7 +419,11 @@ L1 及以上的每一次执行都必须有一个审批记录。这替代了早�
   "forbid_states": ["state.dest_input_pending"],
   "verify": { "evidence": "fact_visible", "require_screenshot": true },
   "stop": { "when": "predicates_satisfied", "require_verify": true },
-  "limits": { "max_steps": 10, "max_wall_s": 90 }
+  "limits": { "max_steps": 10, "max_wall_s": 90 },
+  "provenance": {
+    "scope.value": { "source": "nl_explicit", "strength": "hard" },
+    "authorization.levels_allowed": { "source": "user_confirmed", "strength": "hard" }
+  }
 }
 ```
 
@@ -427,7 +440,11 @@ L1 及以上的每一次执行都必须有一个审批记录。这替代了早�
   "forbid": [],
   "verify": { "evidence": "fact_visible", "require_screenshot": true },
   "stop": { "when": "predicates_satisfied", "require_verify": true },
-  "limits": { "max_steps": 10, "max_wall_s": 90 }
+  "limits": { "max_steps": 10, "max_wall_s": 90 },
+  "provenance": {
+    "scope.value": { "source": "nl_explicit", "strength": "hard" },
+    "authorization.levels_allowed": { "source": "user_confirmed", "strength": "hard" }
+  }
 }
 ```
 说明：`consent_text: "叫车"` 让任务允许 L1，但叫车按钮本身会进入 `PAUSED_FOR_APPROVAL`。用户必须在卡片上看到当前车型和价格并点「同意」，runtime 在点击前重算 `payload_sha256`，价格变化则重新审批。
@@ -445,7 +462,11 @@ L1 及以上的每一次执行都必须有一个审批记录。这替代了早�
   "forbid": ["side_effect.social_write"],
   "verify": { "evidence": "list_visible", "require_screenshot": true },
   "stop": { "when": "predicates_satisfied", "require_verify": false },
-  "limits": { "max_steps": 10, "max_wall_s": 90 }
+  "limits": { "max_steps": 10, "max_wall_s": 90 },
+  "provenance": {
+    "scope.value": { "source": "nl_explicit", "strength": "soft" },
+    "authorization.levels_allowed": { "source": "user_confirmed", "strength": "hard" }
+  }
 }
 ```
 说明：社交类 `levels_allowed` 必须是 `["L0"]`，`forbid` 里的 `social_write` 在核心校验时会被再次确认。
@@ -476,9 +497,9 @@ TaskSpec 定义规则，runtime 只产生下面这几种终态或暂停状态。
 | 6 | 合并按钮（提交+付款） | **已改（推翻前版）**：美团「立即支付」归 L1 transactional，审批绑定金额、商户、商品、支付方式（见第 2.2a 节）。L4 只留给独立资金移动。 |
 | 7 | v2.0 首版执行哪些等级 | **已定**：L0 开；L1 开（需审批），其中 transactional 首版关闭、停在支付前返回 `HANDOFF`；L3 设置开关（需审批 + 读回）开；L2 只起草；L4 关闭（见第 2.0a 和 2.2b 节）。 |
 | 8 | `transfer` / `in_app_purchase` 的处理 | **已定**：两者都暂不开放，不永久禁止。 |
-| 9 | 谓词命名：TaskSpec 的 `item_exists` / `attrs`，与 Ledger 的 `class_exists` / `class_pred` | **已定**：TaskSpec 保留 `item_exists` 与 `attrs`（用户视角的语义），编译到 Ledger 时映射为 `class_exists` 与 `class_pred`，映射写在第 5 节表格里。代码和测试目前只有 `class_exists`，TaskSpec 侧尚未实现。 |
+| 9 | 谓词命名：TaskSpec 的 `item_exists` / `attrs`，与 Ledger 的 `class_exists` / `class_pred` | **已定**：TaskSpec 保留 `item_exists` 与 `attrs`（用户视角的语义），编译到 Ledger 时映射为 `class_exists` 与 `class_pred`，映射写在第 5 节表格里。TaskSpec 侧已实现（2026-12-04，`og/taskspec.py`，见第 11 节）。 |
 | 10 | `qty` 的语义 | **已定**：v0 删除 `qty`（`Predicate.qty` 字段已删除）。数量需求用新谓词 `class_count`，见 refactor-plan 的 2.0 实现排期。`class_count` 的定义：对匹配 `class_pred` 的购物车行求 `qty` 之和，要求 `≥ N`。数据来源是 observation 里已有的 `cart_lines[].qty`。 |
-| 11 | 同款多杯（如两杯同一款拿铁） | **已定：v0 不支持**（代码路径已确认，实测见 10.2 节）。两个问题：同款一行 `qty=2` 时，第二个槽位永远绑不上，任务无法 DONE；只写一个槽位的"2 杯"，在只有 1 杯时就会误判 DONE（`evaluate` 不检查数量）。TaskSpec 编译器实现后，应拒绝单槽位的同款多杯请求，并让 Host 问用户。支持要等 `class_count` 实现之后，后续工作清单见 10.2 节。状态：**未实现**。 |
+| 11 | 同款多杯（如两杯同一款拿铁） | **已定（2026-12-04）：同款多杯用 `count` 表达，不用多个槽位。** 一个 `item_exists` 写 `count: N`（N ≥ 2），编译为一个 `class_count`（第 10 项）。两个 attrs 相同的单位条目（count 都为 1）拒绝编译，Host 须合并为一个 `count: N` 条目：购物车把同配置合并为一行，第二个槽位永远绑不上，任务无法 DONE。状态：**v0 已实现**（`og/taskspec.py`，测试 `tests/test_og_taskspec.py`）。旧的两个问题已解决：两个槽位绑不上（由单位规则拒绝），单槽位 2 杯在只有 1 杯时误判 DONE（由 `class_count` 解决）。更早的草稿写过「单槽位 N ≥ 2 拒绝」，那是在 `class_count` 实现之前，现已废弃。 |
 
 ### 10.2 同款多杯：后续支持的盘点（未实现）
 
@@ -495,7 +516,7 @@ TaskSpec 定义规则，runtime 只产生下面这几种终态或暂停状态。
 5. 回放与测试：`scripts/project_replay.py`（约第 255–270 行）已于 2026-12-04 改为行键（名字 + 规格原文），证人 ID 与 `ingest` 一致，并跳过已绑定为其他槽位证人的行。`scripts/replay_og_ledger.py` 不在对齐范围内：它从 journal 的标签文本回放，标签不含规格行，无法使用行键，且当前没有脚本调用它。`tests/test_og_cycle.py` 与 `tests/test_og_ledger.py` 中的 `Predicate(..., qty=1)`（`qty` 参数已于 2026-12-04 移除，相应调用已改）。
 6. 加购不在 og cycle 的范围内。若要自动"增加"数量，需在 `profiles/meituan.json` 增加按钮角色，并让 `pick` 支持它。当前 profile 只有 `stepper_qty` 正则。
 7. 文档：本节、§5 映射表（加入 `class_count`）、第 10 节第 10 项、`refactor-plan.md` 的 2.0 排期。
-8. 编译器规则：同款 N≥2 编译为一个 `class_count`。单槽位加 N≥2 的请求在编译时拒绝，并由 Host 询问用户。
+8. 编译器规则（已完成，见第 11 节）：同款 N ≥ 2 编译为一个 `class_count`；两个 attrs 相同的单位条目拒绝编译，Host 须合并为 `count: N`。
 
 **未决的设计问题**：
 - ~~数量证据锁定还是随观测更新~~ **已定（2026-12-04）：每次判定都重算**。`class_count` 不锁定、不保存快照：每次 `evaluate` 时，数量只从本次判定用的观测里算，并且与 `verified` 来自同一次观测。若本次观测不是已验证的（如购物车面板已收起），结果是"还不能判定"，不回退到更早的快照，也不 DONE。理由：现有 `evaluate` 的 `verified` 由当前观测算出；若数量锁定，购物车删掉一杯后仍可能因为旧值判定 DONE。身份类 witness 仍按原方式锁定，不受影响。
@@ -508,10 +529,10 @@ TaskSpec 定义规则，runtime 只产生下面这几种终态或暂停状态。
 2. ~~新增 `class_count` 与合成测试~~（已完成，`og/ledger.py` 的 `_class_count_ok`，测试见 `tests/test_og_class_count.py`）：一行 `qty=2`、`n=2` 为 DONE；`n=3` 不 DONE；两行各 1 杯、`n=2` 为 DONE；未验证不判定；不锁定。证据仍未扩展为单位列表，那是第 3 项（需要身份键决定）。
 3. ~~`ingest` 改为行键去重~~（已完成，2026-12-04）：行键为"商品名 + 规格行原文"（`project.py` 的 `normalize_spec`，`ingest` 去重键为 `(名字, 规格)`，证人 ID 为 `品牌|名字|规格`），不用 `attrs`。真机样本两行分别绑定两个槽位，见 `tests/test_og_cart_identity.py`。样本与理由见上面"单位身份键"条目。
 4. ~~回放脚本对齐~~（已完成，2026-12-04）：`scripts/project_replay.py` 使用与 `ingest` 相同的行键与证人 ID 格式。在 `--day 20261204` 的真实回放上，唯一差异是同款两行的证人 ID 现在带规格后缀，判定结果不变。`replay_og_ledger.py` 不对齐，见第 5 项。
-5. 编译器实现后，实现同款 N≥2 的编译与拒绝规则。
-6. 更新 §5、§10 与 `refactor-plan.md`。
+5. ~~编译器实现后，实现同款 N≥2 的编译与拒绝规则~~（已完成，2026-12-04，`og/taskspec.py`）：`count: N` 编译为 `class_count`；attrs 相同的单位条目被拒绝。测试见 `tests/test_og_taskspec.py`（`test_same_sku_count_two_compiles_to_one_class_count`、`test_two_single_unit_slots_with_same_attrs_are_rejected`）。
+6. ~~更新 §5、§10 与 `refactor-plan.md`~~（已完成，2026-12-04：§5 映射表、§10 第 9–11 项、§11、`refactor-plan.md` 的 2.0 排期）。
 
-第 1–4 步不依赖编译器。第 5 步才真正实现"拒绝"。
+10.2 的 6 个步骤已全部完成。同款多杯的后续扩展（加购、N 的上限）不在这 6 步内，见下方的未决问题。
 
 ## 11. 与现有代码的关系
 | 12 | 多对象任务（B 类）的结构 | **未决**。见第 15 节。 |
@@ -539,7 +560,15 @@ TaskSpec 定义规则，runtime 只产生下面这几种终态或暂停状态。
 
 ## 11. 与现有代码的关系
 
-- 当前代码没有 TaskSpec，M2 的 `cycle.py` 直接接收 `Ledger`。实现时由 TaskSpec 编译出 `Ledger`，再交给 cycle。
+- **TaskSpec v0 编译器已实现**（2026-12-04）：`og/taskspec.py` 的 `compile_taskspec(spec, profile)` 校验 `taskspec.v0` 字典，返回 `CompiledTask`（`ledger`、`limits`、`levels_allowed`、`forbid`、`intent` 原文）。`cycle.run_cycle` 直接消费 `ledger` 与 `limits`。编译失败抛 `TaskSpecError`，`code` 为：
+  - `invalid`：格式、一致性、provenance 或 profile 词表错误。Host 必须修正。
+  - `unsupported`：合法的 v0 规格，但该原型、等级、谓词或作用域还没有运行路径。
+  - `ask_user`：预算高于默认值（第 6 节规则 2），Host 必须先问用户。
+- **v0 范围**：`archetype` 仅 `collection`；`levels_allowed` 仅 `["L0"]`（L1、L3 需要审批通道，见 payment-enablement.md 第 5 项；L2、L4 无执行路径）；`scope` 仅 `brand` 且 hard；`predicates` 仅 `item_exists` 与 `distinct_witnesses`；`fact_observed`、`list_visible`、`state_equals` 与 `forbid_states` 返回 `unsupported`。
+- **同款多杯规则**（10.2）：`item_exists` 的 `count` 默认为 1。count 为 1 编译为 `class_exists` 并绑定 witness；count ≥ 2 编译为一个 `class_count`，不绑定 witness。两个 attrs 相同且 count 都为 1 的条目拒绝编译，Host 须合并为一个 `count` 条目。
+- **provenance**：每个绑定字段都要有条目（`scope.value`，以及每个 `predicates.<id>.attrs.<key>`），不能有多余条目。`scope.value` 必须是 hard。SkuBind 的来源取该槽位各 attr 中最弱的一个（`host_inferred` 优先，其次 `soft`）。
+- **示例 B、C、D**（查价、叫车、浏览）的 `app` 没有对应的 profile，原样编译返回 `invalid`（app mismatch）。测试把它们的 `app` 换成 meituan 之后，才能看到原型和等级的 `unsupported` 规则，见 `tests/test_og_taskspec.py`。
+- Host 侧（自然语言 → TaskSpec，第 7 节规则）不在 `og/` 内，由 Host 实现。编译器只做确定性校验，不读设备，也不发动作。
 - `cycle.py` 的 `max_steps=8` 硬编码已改为读取 `limits`（`og/cycle.py` 的 `Limits`，终态 `BUDGET_EXHAUSTED`）。`guard.py` 中 checkout 的硬编码已在 2f 去掉（见下）。
 - `scripts/project_replay.py` 的 `goal_for_session` 已删除（2g 已完成）。回放先读 run 下的 `task_spec.json`；没有的历史 run 从 `docs/og/baseline/goals.json` 取目标。
 - `og/project.py` 与 `og/pick.py` 中的 Meituan 包名、`立即支付`、`重新加载` 等字面量，要移到 `profiles/meituan.json`（重构第 2 步）。**已完成**：`profiles/meituan.json` 已存在（2b/2c）。

@@ -97,17 +97,18 @@ Last updated: 2026-12-04（核对 `67a28f8` 之后的状态）。
 
 `tests/test_og_surface_order.py` 守护 `spec_sheet` 与 `item_detail`、`checkout`、`waimai` 之间的先后关系。改顺序前必须先改这个测试。
 
-## 2.0 实现排期（未排）
+## 2.0 实现排期
 
-以下工作已经确定要做，但顺序和时间还没有排定：
+以下是 2.0 的待做项，状态以 2026-12-04 的代码核对为准：
 
-- TaskSpec 编译器（TaskSpec → Ledger），实现第 5 节的映射。
+- 已完成（2026-12-04）：TaskSpec v0 编译器（`og/taskspec.py` 的 `compile_taskspec`，范围为 `collection` + `L0`），实现 taskspec 第 5 节的映射。见 taskspec 第 11 节，测试 `tests/test_og_taskspec.py`。
 - 已完成：`cycle.py` 读取 `Limits`（`max_steps=10`、`max_wall_s=90`，与 taskspec §6 一致），替代硬编码的 `max_steps=8`；墙钟在每步前检查；耗尽返回 `BUDGET_EXHAUSTED`（原 `MAX_STEPS`，与 taskspec §9 一致）。见 `src/mano_android_use/og/cycle.py` 的 `Limits`、`tests/test_og_cycle.py` 的 `test_cycle_wall_budget_stops_before_next_step`。
-- 已决定（taskspec 第 10 节第 9–11 项）：谓词命名分两层（TaskSpec 用 `item_exists` / `attrs`，Ledger 用 `class_exists` / `class_pred`）；v0 删除 `qty`；同款多杯 v0 不支持，TaskSpec 拒绝并让 Host 问用户。
-- 已实现（10.2 第 2 项）：`class_count` 谓词（对匹配 `class_pred` 的购物车行求 `qty` 之和，要求 `≥ N`，每次判定重算，不锁定；见 `og/ledger.py` 的 `_class_count_ok`，`tests/test_og_class_count.py`）。待实现：单位身份键与 `ingest` 行键去重（10.2 第 3 项）；`Predicate.qty` 字段已删除（`og/ledger.py`，旧键报错）；TaskSpec 拒绝同款多杯任务；之后再支持同款多杯。
-- 审批通道设计（payment-enablement 第 5 项，开启支付前的阻塞项）。
-- 设备锁（第 12 节，暂缓）。
-- 多对象任务（第 15 节，未决）。
+- 已决定（taskspec 第 10 节第 9–11 项）：谓词命名分两层（TaskSpec 用 `item_exists` / `attrs`，Ledger 用 `class_exists` / `class_pred`）；v0 删除 `qty`；同款多杯用 `count` 表达（编译为 `class_count`），attrs 相同的单位条目拒绝编译。（2026-12-04 更新：旧文「同款多杯 v0 不支持」已废弃。）
+- 已完成（10.2 全部 6 步，2026-12-04）：`class_count` 谓词（第 2 步，`og/ledger.py` 的 `_class_count_ok`，`tests/test_og_class_count.py`）；`ingest` 与 `project_replay` 都按「名字 + 规格原文」行键去重（第 3、4 步，`tests/test_og_cart_identity.py`）；TaskSpec 的同款规则（第 5 步，`og/taskspec.py`）；文档同步（第 6 步）。`Predicate.qty` 字段已删除（`og/ledger.py`，旧键报错）。
+- 未做（10.2 之外）：同款多杯的加购（自动增加数量，需要 profile 的加购按钮角色，10.2 第 6 项）；N 的上限与 `limits` 的关系（taskspec 10.2 未决项）。
+- 待做：审批通道设计（payment-enablement 第 5 项，开启支付前的阻塞项）。
+- 待做（暂缓）：设备锁（第 12 节）。
+- 待定：多对象任务（第 15 节，未决）。
 
 ## 文档维护规则
 

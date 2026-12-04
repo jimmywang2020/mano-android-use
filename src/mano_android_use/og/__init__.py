@@ -18,6 +18,7 @@ from mano_android_use.og.ledger import (
     Target,
     Witness,
 )
+from mano_android_use.og.taskspec import CompiledTask, TaskSpecError, compile_taskspec
 
 __all__ = [
     "REPAIR_BUDGET",
@@ -25,6 +26,7 @@ __all__ = [
     "Bind",
     "BrandBind",
     "BranchBind",
+    "CompiledTask",
     "EvalResult",
     "Forbid",
     "InferredHint",
@@ -35,5 +37,7 @@ __all__ = [
     "Stop",
     "StoreLock",
     "Target",
+    "TaskSpecError",
     "Witness",
+    "compile_taskspec",
 ]
