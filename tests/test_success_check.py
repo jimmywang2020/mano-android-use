@@ -515,3 +515,28 @@ def test_terminate_vetoed_then_stuck(monkeypatch, tmp_path: Path):
     # vetoed each step → eventually BUDGET
     assert res.status in {"BUDGET_EXCEEDED", TERMINAL_STUCK}
     assert any(h.get("terminate_vetoed") for h in res.history)
+
+
+def test_forbid_only_check_never_passes():
+    """Regression: forbid-only success used to pass on the first observe (false GOAL)."""
+    v = evaluate_success(
+        SuccessCheck(forbid_labels=["去结算支付"]),
+        package="com.sankuai.meituan",
+        summary="package=com.sankuai.meituan; labels=[茶百道（兴东 24h 店）, 点菜]",
+    )
+    assert v.ok is False
+    assert any("forbid-only" in r for r in v.reasons)
+
+
+def test_forbid_plus_positive_still_passes_when_clean():
+    v = evaluate_success(
+        SuccessCheck(labels_all=["点菜"], forbid_labels=["去结算支付"]),
+        package="com.sankuai.meituan",
+        summary="package=com.sankuai.meituan; labels=[点菜, 评价]",
+    )
+    assert v.ok is True
+
+
+def test_empty_check_still_passes_for_legacy_runs():
+    """No success config at all keeps the old behaviour (no assertions to make)."""
+    assert evaluate_success(None).ok is True

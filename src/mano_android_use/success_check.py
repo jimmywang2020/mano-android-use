@@ -352,6 +352,20 @@ def evaluate_success(
             "or set success to 加入购物车/已添加N件/份量)"
         )
 
+    # Forbid labels are vetoes, not proof: a check with only forbid labels must
+    # not pass just because the forbidden text is absent (false GOAL_REACHED at
+    # step 1 / VLM terminate with no positive evidence).
+    if (
+        check.forbid_labels
+        and not check.package
+        and not check.labels_all
+        and not check.labels_any
+    ):
+        reasons.append(
+            "forbid-only success check ≠ done "
+            "(add a positive label in labels_all or labels_any)"
+        )
+
     for needle in check.forbid_labels:
         if _present(needle):
             reasons.append(f"forbid_labels present {needle!r}")
