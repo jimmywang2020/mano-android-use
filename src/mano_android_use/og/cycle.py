@@ -37,7 +37,7 @@ from mano_android_use.og.guard import (
 from mano_android_use.og.ledger import Ledger
 from mano_android_use.og.pick import Action, pick
 from mano_android_use.og.profile import Profile
-from mano_android_use.og.project import Observation, project_xml
+from mano_android_use.og.project import Observation, entered_store, project_xml
 
 _SLOT = re.compile(r"slot=(\w+)")
 
@@ -107,8 +107,10 @@ def ingest(obs: Observation, ledger: Ledger) -> list[str]:
     events: list[str] = []
     brand = ledger.bind.brand
 
-    if ledger.bind.locked is None and obs.store and obs.store["complete"] and brand.matches(obs.store["brand"]):
-        ledger.lock_store(f"{obs.store['brand']}|{obs.store['branch']}", obs.store["brand"], obs.store["branch"])
+    # Lock only on a store the user is in. A store name on a list or search page is not evidence.
+    store = entered_store(obs)
+    if ledger.bind.locked is None and store and store["complete"] and brand.matches(store["brand"]):
+        ledger.lock_store(f"{store['brand']}|{store['branch']}", store["brand"], store["branch"])
         events.append("lock_store")
 
     if ledger.bind.locked is not None and obs.cart_panel and obs.cart_consistent is True:
@@ -186,7 +188,10 @@ def run_cycle(
         if dec.verdict == VERDICT_PROCEED:
             events = ingest(obs, ledger)
             facts = {
-                "store_brand": obs.store["brand"] if obs.store else (ledger.bind.locked.brand if ledger.bind.locked else None),
+                "store_brand": (
+                    entered_store(obs)["brand"] if entered_store(obs)
+                    else (ledger.bind.locked.brand if ledger.bind.locked else None)
+                ),
                 "verified": _verified(obs),
                 # Same observation as "verified": class_count is recomputed from it (taskspec 10.2).
                 "cart_lines": obs.cart_lines,

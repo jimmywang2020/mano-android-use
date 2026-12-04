@@ -105,6 +105,8 @@ Last updated: 2026-12-04（核对 `67a28f8` 之后的状态）。
 - 已完成：`cycle.py` 读取 `Limits`（`max_steps=10`、`max_wall_s=90`，与 taskspec §6 一致），替代硬编码的 `max_steps=8`；墙钟在每步前检查；耗尽返回 `BUDGET_EXHAUSTED`（原 `MAX_STEPS`，与 taskspec §9 一致）。见 `src/mano_android_use/og/cycle.py` 的 `Limits`、`tests/test_og_cycle.py` 的 `test_cycle_wall_budget_stops_before_next_step`。
 - 已决定（taskspec 第 10 节第 9–11 项）：谓词命名分两层（TaskSpec 用 `item_exists` / `attrs`，Ledger 用 `class_exists` / `class_pred`）；v0 删除 `qty`；同款多杯用 `count` 表达（编译为 `class_count`），attrs 相同的单位条目拒绝编译。（2026-12-04 更新：旧文「同款多杯 v0 不支持」已废弃。）
 - 已完成（10.2 全部 6 步，2026-12-04）：`class_count` 谓词（第 2 步，`og/ledger.py` 的 `_class_count_ok`，`tests/test_og_class_count.py`）；`ingest` 与 `project_replay` 都按「名字 + 规格原文」行键去重（第 3、4 步，`tests/test_og_cart_identity.py`）；TaskSpec 的同款规则（第 5 步，`og/taskspec.py`）；文档同步（第 6 步）。`Predicate.qty` 字段已删除（`og/ledger.py`，旧键报错）。
+- 已完成（2026-12-04，店上下文门）：锁店、品牌拦截（`f_brand`）和回放的店上下文，只读进店页面的店名（`store_header`、`cart_panel`，见 `og/project.py` 的 `ENTERED_STORE_SURFACES` 与 `entered_store`）。`store_list`、`global_search` 等页面的店名只是搜索或列表结果，不锁店、不拦截。修复前：11-30 S04 锁到列表项“悦方广场店”，购物车双杯全部绑不上；12-02 S01 在搜索页被误拦截（`f_brand`）。修复后：11-30 S04 绑定 2 个 witness，12-02 S01 不再拦截，基线门禁 OK。测试 `tests/test_og_store_context.py`（9 项，恢复旧行为时其中 4 项失败）。
+- 未解决（待定）：12-01 S05 仍为 0 witness。会话先在“悦方广场店”的店内页锁店，之后切到“凯达尔集团中心大厦店”；购物车帧出现时，上下文已被列表页重置，且该帧没有店名，无法判断归属。店切换与无店名购物车的归属规则待定，不属于本次修复。
 - 未做（10.2 之外）：同款多杯的加购（自动增加数量，需要 profile 的加购按钮角色，10.2 第 6 项）；N 的上限与 `limits` 的关系（taskspec 10.2 未决项）。
 - 待做：审批通道设计（payment-enablement 第 5 项，开启支付前的阻塞项）。
 - 待做（暂缓）：设备锁（第 12 节）。

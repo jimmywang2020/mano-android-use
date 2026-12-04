@@ -38,7 +38,7 @@ from mano_android_use.og import (  # noqa: E402
     Target,
 )
 from mano_android_use.og.profile import load_profile_by_id  # noqa: E402
-from mano_android_use.og.project import branch_compatible, project_xml  # noqa: E402
+from mano_android_use.og.project import ENTERED_STORE_SURFACES, branch_compatible, project_xml  # noqa: E402
 
 PROFILE = load_profile_by_id("meituan", os.path.join(ROOT, "profiles"))
 
@@ -220,7 +220,9 @@ def replay_session(
                 else:
                     badge_disagree += 1
 
-            store = obs["store"]
+            # Only the store the user is in counts: lock, brand reject and the context gate below.
+            # A store name on store_list / global_search is a search or list result (see project.py).
+            store = obs["store"] if obs["surface"] in ENTERED_STORE_SURFACES else None
             if store:
                 last_store_brand = store["brand"]
                 if not led.bind.brand.matches(store["brand"]):

@@ -19,7 +19,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from mano_android_use.og.ledger import Ledger
-from mano_android_use.og.project import Observation
+from mano_android_use.og.project import Observation, entered_store
 
 VERDICT_PROCEED = "proceed"
 VERDICT_REOBSERVE = "reobserve"
@@ -63,13 +63,16 @@ def guard(obs: Observation, ledger: Ledger | None = None, *, reobserve_done: boo
             return Decision(VERDICT_REOBSERVE, surface, "accessibility tree empty: re-dump once")
         return Decision(VERDICT_SCREENSHOT, surface, "accessibility tree still empty: screenshot fallback")
 
-    if ledger is not None and obs.store is not None:
-        triggered = ledger.evaluate({"store_brand": obs.store["brand"]}).forbid_triggered
+    # Brand reject only on the store the user is in. A different brand on a search or list
+    # page is a result, not the store, so it must not halt the run (AF6 12-02 S01 false halt).
+    store = entered_store(obs)
+    if ledger is not None and store is not None:
+        triggered = ledger.evaluate({"store_brand": store["brand"]}).forbid_triggered
         if triggered:
             return Decision(
                 VERDICT_REJECT,
                 surface,
-                f"observed brand {obs.store['brand']!r} conflicts with bound brand",
+                f"observed brand {store['brand']!r} conflicts with bound brand",
             )
 
     if surface in RECOVER_WITH:

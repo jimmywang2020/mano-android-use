@@ -279,6 +279,18 @@ def _store_from(nodes: list[_Node], store_pattern: re.Pattern) -> dict[str, Any]
     return None
 
 
+# Surfaces whose store name is the store the user is in: the header of the store page, or the
+# cart drawer of that store. store_list, global_search, store_search and the rest can show a
+# store that is only a search or list result, so their store name is not evidence of where the
+# user is. Lock, brand reject and the store context all read the store through entered_store().
+ENTERED_STORE_SURFACES = frozenset({"store_header", "cart_panel"})
+
+
+def entered_store(obs: Observation) -> dict[str, Any] | None:
+    """The store the user is in, or None when the screen is not a store page or cart drawer."""
+    return obs.store if obs.surface in ENTERED_STORE_SURFACES else None
+
+
 def project_xml(xml_text: str, profile: Profile, *, density: float | None = None) -> Observation:
     """Project one screen. ``density`` (dpi) converts the profile's dp layout to px.
 
