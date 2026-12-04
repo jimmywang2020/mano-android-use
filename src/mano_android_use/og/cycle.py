@@ -112,7 +112,10 @@ def ingest(obs: Observation, ledger: Ledger) -> list[str]:
         events.append("lock_store")
 
     if ledger.bind.locked is not None and obs.cart_panel and obs.cart_consistent is True:
-        used: set[str] = set()
+        # Unit identity is the row, not the product name: same name with a different spec
+        # line (deep roast vs Italian roast) is a different row and may bind another slot.
+        # attrs only decide class matching; they cannot tell two same-attrs rows apart.
+        used: set[tuple[str, str]] = set()
         for pred in ledger.target.predicates:
             if pred.kind != "class_exists" or pred.id in ledger.witnesses:
                 continue
@@ -120,11 +123,16 @@ def ingest(obs: Observation, ledger: Ledger) -> list[str]:
             sku = ledger.bind.sku(slot)
             for line in obs.cart_lines:
                 name = line["name"]
-                if not name or name in used or not sku.matches(line["attrs"]):
+                if not name:
                     continue
                 clean = re.sub(r"\s+", "", name)
-                ledger.bind_witness(pred.id, f"{ledger.bind.locked.brand}|{clean}", line["attrs"])
-                used.add(name)
+                spec = line.get("spec") or ""
+                row_key = (clean, spec)
+                if row_key in used or not sku.matches(line["attrs"]):
+                    continue
+                sku_id = f"{ledger.bind.locked.brand}|{clean}" + (f"|{spec}" if spec else "")
+                ledger.bind_witness(pred.id, sku_id, line["attrs"])
+                used.add(row_key)
                 events.append(f"bind_witness:{pred.id}")
                 break
     return events

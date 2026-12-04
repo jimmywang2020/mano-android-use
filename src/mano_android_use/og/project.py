@@ -76,7 +76,7 @@ class Observation:
     sheet_open: bool
     cart_panel: bool
     cart_badge: int | None
-    cart_lines: list[dict[str, Any]] = field(default_factory=list)  # {name, qty, cy, attrs}
+    cart_lines: list[dict[str, Any]] = field(default_factory=list)  # {name, qty, cy, attrs, spec}
     cart_qty_sum: int = 0
     cart_consistent: bool | None = None
     pending_qty: list[dict[str, Any]] = field(default_factory=list)
@@ -226,6 +226,18 @@ def _desc_for_row(row: _Node, descs: list[_Node], window: int, below: int) -> st
     return node.text if node is not None else None
 
 
+def normalize_spec(spec: str | None) -> str:
+    """Canonical spec line for identity: no whitespace, no trailing ellipsis (truncated display).
+
+    Two cart rows with the same product name but different spec lines (for example
+    deep-roast vs Italian-roast) are different units; this text tells them apart.
+    """
+    if not spec:
+        return ""
+    s = _WS.sub("", spec)
+    return s.rstrip(".\u2026")
+
+
 def normalize_branch(branch: str | None) -> str:
     """Canonical branch text: no whitespace/thin spaces, no ellipsis, no closing bracket."""
     if not branch:
@@ -330,11 +342,13 @@ def project_xml(xml_text: str, profile: Profile, *, density: float | None = None
         for row, qty in steppers:
             name = _name_for_row(row, names, row_name_window, row_name_below)
             name_text = name.text if name else None
+            spec_text = _desc_for_row(row, descs, row_name_window, row_name_below)
             pending.append({
                 "name": name_text,
                 "qty": qty,
                 "cy": row.cy,
-                "attrs": sku_attrs(name_text, _desc_for_row(row, descs, row_name_window, row_name_below), profile),
+                "attrs": sku_attrs(name_text, spec_text, profile),
+                "spec": normalize_spec(spec_text),
             })
     elif cart_panel and panel_idx is not None:
         # Android dumps occluded background menu nodes before the foreground drawer in tree order.
@@ -351,11 +365,13 @@ def project_xml(xml_text: str, profile: Profile, *, density: float | None = None
             desc_node = _desc_node_for_row(row, panel_descs, row_name_window, row_name_below)
             name = _name_for_row(row, panel_names, row_name_window, row_name_below, desc=desc_node)
             name_text = name.text if name else None
+            spec_text = desc_node.text if desc_node is not None else None
             cart_lines.append({
                 "name": name_text,
                 "qty": qty,
                 "cy": row.cy,
-                "attrs": sku_attrs(name_text, _desc_for_row(row, panel_descs, row_name_window, row_name_below), profile),
+                "attrs": sku_attrs(name_text, spec_text, profile),
+                "spec": normalize_spec(spec_text),
             })
 
     qty_sum = sum(e["qty"] for e in cart_lines)
