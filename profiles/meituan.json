@@ -26,7 +26,8 @@
   },
   "roles": {
     "retry": ["重新加载"],
-    "back": ["返回"]
+    "back": ["返回"],
+    "stepper_plus": ["增加"]
   },
   "text_rules": {
     "desc_like": [

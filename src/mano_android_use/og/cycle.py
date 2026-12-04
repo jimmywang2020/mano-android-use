@@ -3,16 +3,21 @@
 Stdlib only. The device is injected (Protocol), so the loop is testable offline with
 scripted XML. The cycle never sends system BACK/HOME: Pick only emits visible-control taps.
 
+Store-switch rule (refactor-plan 2.0): cart evidence counts only when the cart is attributable
+to the locked branch, i.e. the run's StoreContext is that branch. A cart drawer after a leave
+surface (search or list) with no store header since, or on another branch, is not evidence.
+
 Terminal statuses:
-- DONE            Ledger target satisfied and cart verified on screen (cart panel consistent)
+- DONE            Ledger target satisfied and cart verified on screen, attributed to the locked branch
 - NEED_HUMAN      captcha / identity check
 - HANDOFF         checkout surface reached (payment); the user taps pay themselves
 - HALT            forbidden action or policy stop (no M2 guard rule produces it for checkout)
 - REJECT          observed brand conflicts with bound brand (reject_no_bypass)
 - NEED_SCREENSHOT xml empty twice, or unclassified surface: hand off to Grounder / screenshot
-- ESCALATE        recovery found no safe affordance
-- NO_ACTION       proceed, but this runtime (M2) has no Pick rule for this surface: return to Host
-- MAX_STEPS       step budget exhausted
+- ESCALATE        recovery found no safe affordance, or a "+1" tap did not change the row
+- NO_ACTION       proceed, but no action is possible here (no pick rule, or cart not attributable,
+                  or the count is short and no row can be incremented): return to Host
+- BUDGET_EXHAUSTED  step or wall budget spent
 """
 
 from __future__ import annotations
@@ -34,10 +39,10 @@ from mano_android_use.og.guard import (
     Decision,
     guard,
 )
-from mano_android_use.og.ledger import Ledger
-from mano_android_use.og.pick import Action, pick
+from mano_android_use.og.ledger import EvalResult, Ledger
+from mano_android_use.og.pick import Action, pick, pick_increment
 from mano_android_use.og.profile import Profile
-from mano_android_use.og.project import Observation, entered_store, project_xml
+from mano_android_use.og.project import Observation, StoreContext, entered_store, project_xml
 
 _SLOT = re.compile(r"slot=(\w+)")
 
@@ -79,6 +84,16 @@ class CycleResult:
     steps: list[dict[str, Any]] = field(default_factory=list)
 
 
+@dataclass(frozen=True)
+class FrameResult:
+    """One frame judged offline (replay) with the same primitives as run_cycle."""
+
+    decision: Decision
+    events: list[str]
+    done: bool
+    predicates: dict[str, bool]
+
+
 def sense(
     device: Device,
     ledger: Ledger,
@@ -102,8 +117,40 @@ def sense(
         return xml, obs, dec
 
 
-def ingest(obs: Observation, ledger: Ledger) -> list[str]:
-    """Update Ledger from a PROCEED observation. Returns the list of ledger events made."""
+def cart_attributable(ledger: Ledger, ctx: StoreContext) -> bool:
+    """Is the cart on screen the locked branch's cart? Needs a lock and a known, same-branch context."""
+    return ctx.same_store_as(ledger.bind.locked.branch if ledger.bind.locked else None)
+
+
+def _verified(obs: Observation) -> bool:
+    return bool(obs.cart_panel and obs.cart_consistent is True)
+
+
+def frame_facts(obs: Observation, ledger: Ledger, ctx: StoreContext) -> dict[str, Any]:
+    """Facts for Ledger.evaluate from one PROCEED frame. ``verified`` needs an attributable cart."""
+    store = entered_store(obs)
+    if store is not None:
+        brand = store["brand"]
+    else:
+        brand = ledger.bind.locked.brand if ledger.bind.locked else None
+    return {
+        "store_brand": brand,
+        # Same observation as class_count: class_count is recomputed from cart_lines (taskspec 10.2).
+        "verified": _verified(obs) and cart_attributable(ledger, ctx),
+        "cart_lines": obs.cart_lines,
+    }
+
+
+def ingest(obs: Observation, ledger: Ledger, ctx: StoreContext | None = None) -> list[str]:
+    """Update Ledger from a PROCEED observation. Returns the list of ledger events made.
+
+    ``ctx`` is the run's store context: pass the same object for every frame of a run. When it
+    is omitted, the context comes from this frame alone (a cart frame with no store name then
+    binds nothing).
+    """
+    if ctx is None:
+        ctx = StoreContext()
+        ctx.observe(obs)
     events: list[str] = []
     brand = ledger.bind.brand
 
@@ -114,6 +161,9 @@ def ingest(obs: Observation, ledger: Ledger) -> list[str]:
         events.append("lock_store")
 
     if ledger.bind.locked is not None and obs.cart_panel and obs.cart_consistent is True:
+        if not cart_attributable(ledger, ctx):
+            events.append("cart_not_attributable")
+            return events
         # Unit identity is the row, not the product name: same name with a different spec
         # line (deep roast vs Italian roast) is a different row and may bind another slot.
         # attrs only decide class matching; they cannot tell two same-attrs rows apart.
@@ -140,8 +190,58 @@ def ingest(obs: Observation, ledger: Ledger) -> list[str]:
     return events
 
 
-def _verified(obs: Observation) -> bool:
-    return bool(obs.cart_panel and obs.cart_consistent is True)
+def step_frame(obs: Observation, ledger: Ledger, ctx: StoreContext) -> FrameResult:
+    """Judge one frame without a device: observe, guard, and (on PROCEED) ingest + evaluate.
+
+    Replay uses this so offline results follow the same rules as run_cycle. Non-PROCEED
+    verdicts are returned unchanged and touch neither the Ledger nor the context's lock.
+    """
+    ctx.observe(obs)
+    dec = guard(obs, ledger, reobserve_done=True)
+    if dec.verdict != VERDICT_PROCEED:
+        return FrameResult(dec, [], False, {})
+    events = ingest(obs, ledger, ctx)
+    res: EvalResult = ledger.evaluate(frame_facts(obs, ledger, ctx))
+    return FrameResult(dec, events, res.done, dict(res.predicates))
+
+
+def _increment_target(obs: Observation, ledger: Ledger, verified: bool) -> dict[str, Any] | None:
+    """A cart row whose "+1" would close a short class_count, or None.
+
+    Only on a verified, attributable cart. A row must already exist (qty >= 1) and carry a
+    clickable increment control. Adding a new row (qty 0) is the spec path, not this one.
+    """
+    if not verified:
+        return None
+    for pred in ledger.target.predicates:
+        if pred.kind != "class_count":
+            continue
+        sku = ledger.bind.sku(_SLOT.search(pred.ref or "").group(1))
+        matching = [line for line in obs.cart_lines if sku.matches(line.get("attrs") or {})]
+        units = sum(int(line.get("qty") or 0) for line in matching)
+        if units >= (pred.n or 0):
+            continue
+        for line in matching:
+            if line.get("plus") and int(line.get("qty") or 0) >= 1:
+                return line
+    return None
+
+
+def _row_key(line: dict[str, Any]) -> tuple[str, str]:
+    # Same identity as ingest: name + normalized spec line.
+    return (re.sub(r"\s+", "", line.get("name") or ""), line.get("spec") or "")
+
+
+def _no_action_reason(obs: Observation, ledger: Ledger, ctx: StoreContext) -> str:
+    if obs.cart_panel and obs.cart_consistent is True and not cart_attributable(ledger, ctx):
+        locked = ledger.bind.locked.branch if ledger.bind.locked else None
+        return (
+            f"cart on screen is not attributable to the locked branch {locked!r} "
+            f"(store context {ctx.branch!r}); return to Host"
+        )
+    if obs.cart_panel and obs.cart_consistent is True:
+        return "class_count short and no matching cart row has a clickable +1; return to Host"
+    return f"surface {obs.surface!r} has no M2 pick rule; return to Host"
 
 
 def run_cycle(
@@ -161,6 +261,9 @@ def run_cycle(
     """
     steps: list[dict[str, Any]] = []
     t0 = clock()
+    ctx = StoreContext()
+    pending: tuple[tuple[str, str], int] | None = None  # (row key, qty) before the last "+1" tap
+    no_effect = 0
     for _ in range(limits.max_steps):
         elapsed = clock() - t0
         if elapsed >= limits.max_wall_s:
@@ -172,6 +275,7 @@ def run_cycle(
         xml, obs, dec = sense(
             device, ledger, profile=profile, density=density, reobserve_limit=reobserve_limit
         )
+        ctx.observe(obs)
 
         if dec.verdict == VERDICT_NEED_HUMAN:
             return CycleResult("NEED_HUMAN", dec.reason, steps)
@@ -186,24 +290,45 @@ def run_cycle(
             return CycleResult("NEED_SCREENSHOT", f"{dec.reason} ({shot})", steps)
 
         if dec.verdict == VERDICT_PROCEED:
-            events = ingest(obs, ledger)
-            facts = {
-                "store_brand": (
-                    entered_store(obs)["brand"] if entered_store(obs)
-                    else (ledger.bind.locked.brand if ledger.bind.locked else None)
-                ),
-                "verified": _verified(obs),
-                # Same observation as "verified": class_count is recomputed from it (taskspec 10.2).
-                "cart_lines": obs.cart_lines,
-            }
+            events = ingest(obs, ledger, ctx)
+            facts = frame_facts(obs, ledger, ctx)
             res = ledger.evaluate(facts)
             if res.done:
                 return CycleResult("DONE", "target satisfied and cart verified on screen", steps)
-            steps.append({"surface": obs.surface, "verdict": dec.verdict, "ingest": events})
-            return CycleResult("NO_ACTION", f"surface {obs.surface!r} has no M2 pick rule; return to Host", steps)
+
+            line = _increment_target(obs, ledger, facts["verified"])
+            if line is None:
+                steps.append({"surface": obs.surface, "verdict": dec.verdict, "ingest": events})
+                return CycleResult("NO_ACTION", _no_action_reason(obs, ledger, ctx), steps)
+
+            key = (_row_key(line), int(line["qty"]))
+            if pending == key:
+                # The last "+1" on this row left its qty unchanged. Re-observe once (no second tap,
+                # so a late first tap cannot overshoot); a second unchanged frame stops the run.
+                if no_effect >= 1:
+                    return CycleResult("ESCALATE", f"+1 on {key[0][0]!r} did not change its qty", steps)
+                no_effect += 1
+                steps.append({"surface": obs.surface, "verdict": dec.verdict, "note": "+1 no effect; re-observe"})
+                continue
+            no_effect = 0
+            act: Action = pick_increment(line, profile)
+            if act.kind != "tap":
+                return CycleResult("ESCALATE", act.reason, steps)
+            device.tap(act.x, act.y)
+            ledger.record_act("tap", act.affordance or "increment_plus", bound=True, note=obs.surface)
+            pending = key
+            steps.append({
+                "surface": obs.surface,
+                "verdict": dec.verdict,
+                "act": act.affordance,
+                "xy": [act.x, act.y],
+                "row": key[0][0],
+                "qty_before": key[1],
+            })
+            continue
 
         # RECOVER: Pick chooses a visible control
-        act: Action = pick(xml, dec, profile)
+        act = pick(xml, dec, profile)
         if act.kind == "give_up":
             ledger.record_act("none", "give_up", bound=True, note=act.reason)
             return CycleResult("ESCALATE", act.reason, steps)

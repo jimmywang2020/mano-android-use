@@ -3,7 +3,7 @@
 Status: 执行中。2i 已提交并推送（`bdcd971`），2h 已提交并推送（`6f027d9`，分支 `v2/object-graph-runtime`，推送范围 `a54794d..6f027d9`）。第 0 步（回放基线）、第 1 步已完成并提交。第 2a 步已提交（`5d85e0f`）。第 2b 步（`profiles/meituan.json` + 一致性测试）已完成并提交（`aa3eec1`）。第 2c 步（`project.py` / `pick.py` / `cycle.py` 改为读 profile，纯度棘轮基线清零，新增 `tests/test_og_surface_order.py`）已完成并推送（`67a28f8`）；replay 基线 `--check` OK。第 2d、2e 步已包含在 `67a28f8` 中（`pick.py` 读 profile；`og/` 中已无 `ROW_*` 像素常量）。第 2f 步已提交（`d5a3582`，文档对账 `4863547`，已推送）。第 2g 步代码已完成（`goal_for_session` 删除；回放先读 `task_spec.json`，历史 run 用 `docs/og/baseline/goals.json`；8 个 session 回放输出与改动前一致；新增 `tests/test_project_replay_goal.py`）。第 2i 步代码已完成（新增 `src/mano_android_use/device_fingerprint.py`（og 之外的 adb 层）：`wm size` / `wm density`，取 Override 优先、无 Physical 行即报错；`begin_run` 写入 journal 的 `device_fingerprint` 事件；`doctor` 输出 `fingerprint`；去掉 `tree.py` 的 2400 / 1080 默认值与 `explore_list.py` 的 1080×2400 默认和 200×400 钳制；新增 `tests/test_device_fingerprint.py`）。第 2h 步代码已完成：profile 的 layout 改为 dp（`unit: dp`，`layout.dp`），`layout_px_at(density)` 用 `px = dp × density / 160` 换算并规整到 1e-6 px；`project_xml` 与 `run_cycle` 必须显式传 density；参考密度 480 下 2239 步观测字典与 2e 逐字段一致。**2h 已完成**（验收第 3 条已降为可选，理由见下文「验收第 3 条的取舍」）。购物车名字错误（“匿名用户”被当作商品名）已在 2h 之后修复，修复只作用于购物车面板分支，历史样本中仅 3 步的 cart_lines 变化（`一口价` 改为 `双杯清新手打柠檬茶（特惠）`，已对照截图确认）。提交状态以 `git log` 为准。
 
 **已解决（2c 前处理，`7440958`）**：purity 扫描器已扩展，检查 og/ 中比较运算里的行内整数字面量（绝对值 ≥ 10），并纳入棘轮基线。
-Last updated: 2026-12-04（核对 `67a28f8` 之后的状态）。
+Last updated: 2026-12-04（核对 `f53d3f2` 之后的状态；店切换规则与加购为本次未提交改动）。
 
 目标：`og/` 核心不含任何 App 字面量、包名或固定像素。所有 App 相关数据放进 `profiles/<app>.json`。
 
@@ -106,8 +106,10 @@ Last updated: 2026-12-04（核对 `67a28f8` 之后的状态）。
 - 已决定（taskspec 第 10 节第 9–11 项）：谓词命名分两层（TaskSpec 用 `item_exists` / `attrs`，Ledger 用 `class_exists` / `class_pred`）；v0 删除 `qty`；同款多杯用 `count` 表达（编译为 `class_count`），attrs 相同的单位条目拒绝编译。（2026-12-04 更新：旧文「同款多杯 v0 不支持」已废弃。）
 - 已完成（10.2 全部 6 步，2026-12-04）：`class_count` 谓词（第 2 步，`og/ledger.py` 的 `_class_count_ok`，`tests/test_og_class_count.py`）；`ingest` 与 `project_replay` 都按「名字 + 规格原文」行键去重（第 3、4 步，`tests/test_og_cart_identity.py`）；TaskSpec 的同款规则（第 5 步，`og/taskspec.py`）；文档同步（第 6 步）。`Predicate.qty` 字段已删除（`og/ledger.py`，旧键报错）。
 - 已完成（2026-12-04，店上下文门）：锁店、品牌拦截（`f_brand`）和回放的店上下文，只读进店页面的店名（`store_header`、`cart_panel`，见 `og/project.py` 的 `ENTERED_STORE_SURFACES` 与 `entered_store`）。`store_list`、`global_search` 等页面的店名只是搜索或列表结果，不锁店、不拦截。修复前：11-30 S04 锁到列表项“悦方广场店”，购物车双杯全部绑不上；12-02 S01 在搜索页被误拦截（`f_brand`）。修复后：11-30 S04 绑定 2 个 witness，12-02 S01 不再拦截，基线门禁 OK。测试 `tests/test_og_store_context.py`（9 项，恢复旧行为时其中 4 项失败）。
-- 未解决（待定）：12-01 S05 仍为 0 witness。会话先在“悦方广场店”的店内页锁店，之后切到“凯达尔集团中心大厦店”；购物车帧出现时，上下文已被列表页重置，且该帧没有店名，无法判断归属。店切换与无店名购物车的归属规则待定，不属于本次修复。
-- 未做（10.2 之外）：同款多杯的加购（自动增加数量，需要 profile 的加购按钮角色，10.2 第 6 项）；N 的上限与 `limits` 的关系（taskspec 10.2 未决项）。
+- 已完成（2026-12-04，店切换规则，见 taskspec 第 10 节第 13 项）：购物车只有在运行的店上下文（`StoreContext`）是锁定分店时才算证据（绑定 witness、计入 `class_count`、DONE）。离店页（`global_search`、`store_list`）清空上下文，他店店头把上下文设为他店（漂移，不拒绝、不改锁）。12-01 S05 的购物车帧出现在离店之后，因此不计证据，结果仍为 0 witness（这是规则的结果，不再是待定）。live 循环与回放都调用 `og/cycle.py` 的 `step_frame` / `ingest`；回放改为逐帧判 DONE（此前只看最后一帧，与 live 不一致）。代价：离店后要重新看到店头才能恢复归属，可能多一次 Host 介入。测试 `tests/test_og_store_switch.py`（19 项；改成恒真时 7 项失败）。
+- 已完成（2026-12-04，加购，10.2 第 6 项）：`profiles/meituan.json` 的 `roles.stepper_plus`；`cart_lines[].plus`；`pick_increment`；`cycle.py` 在 class_count 不足且购物车可归属时点一次 +1，同行数量没变则重看一次，仍没变则 ESCALATE。只对已存在的行加购，qty 0 的新行仍未实现。
+- 回放结果（改动后，`scripts/project_replay.py`）：11-30 S02 DONE（锁店后的第一个购物车帧，两杯均为冰）；11-30 S04（W5）DONE（锁店后的购物车帧，两杯均为冰）；12-01 S04 DONE；12-01 S07 DONE；12-01 S05 仍为 0 witness（离店后的购物车，按规则不计）；12-02 S01（AF6，库迪）仍无 DONE，原因不是店上下文：购物车里的美式是“热”（`ice=False`），不满足目标。
+- 未做：qty 0 的新行的加购（走选规格路径）；N 的上限与 `limits` 的关系（taskspec 10.2 未决项）；离店后恢复店上下文的动作（目前只能由 Host 回到店头）。
 - 待做：审批通道设计（payment-enablement 第 5 项，开启支付前的阻塞项）。
 - 待做（暂缓）：设备锁（第 12 节）。
 - 待定：多对象任务（第 15 节，未决）。

@@ -1,7 +1,7 @@
 # og TaskSpec v0（设计草案，待审阅）
 
 Status: draft v2 for review. Schema id: `taskspec.v0`.
-代码现状（2026-12-04 核对）：`og/` 核心已有 Ledger、project、guard、pick、cycle；TaskSpec v0 编译器已实现（`og/taskspec.py` 的 `compile_taskspec`，测试见 `tests/test_og_taskspec.py`），范围仅为 `collection` 原型与 `L0` 授权（见第 11 节）。
+代码现状（2026-12-04 核对，店切换规则与加购未提交）：`og/` 核心已有 Ledger、project、guard、pick、cycle（DONE 与绑定都经过店上下文门，见第 10 节第 13 项）；TaskSpec v0 编译器已实现（`og/taskspec.py` 的 `compile_taskspec`，测试见 `tests/test_og_taskspec.py`），范围仅为 `collection` 原型与 `L0` 授权（见第 11 节）。
 
 ## 0. 目的与边界
 
@@ -500,8 +500,9 @@ TaskSpec 定义规则，runtime 只产生下面这几种终态或暂停状态。
 | 9 | 谓词命名：TaskSpec 的 `item_exists` / `attrs`，与 Ledger 的 `class_exists` / `class_pred` | **已定**：TaskSpec 保留 `item_exists` 与 `attrs`（用户视角的语义），编译到 Ledger 时映射为 `class_exists` 与 `class_pred`，映射写在第 5 节表格里。TaskSpec 侧已实现（2026-12-04，`og/taskspec.py`，见第 11 节）。 |
 | 10 | `qty` 的语义 | **已定**：v0 删除 `qty`（`Predicate.qty` 字段已删除）。数量需求用新谓词 `class_count`，见 refactor-plan 的 2.0 实现排期。`class_count` 的定义：对匹配 `class_pred` 的购物车行求 `qty` 之和，要求 `≥ N`。数据来源是 observation 里已有的 `cart_lines[].qty`。 |
 | 11 | 同款多杯（如两杯同一款拿铁） | **已定（2026-12-04）：同款多杯用 `count` 表达，不用多个槽位。** 一个 `item_exists` 写 `count: N`（N ≥ 2），编译为一个 `class_count`（第 10 项）。两个 attrs 相同的单位条目（count 都为 1）拒绝编译，Host 须合并为一个 `count: N` 条目：购物车把同配置合并为一行，第二个槽位永远绑不上，任务无法 DONE。状态：**v0 已实现**（`og/taskspec.py`，测试 `tests/test_og_taskspec.py`）。旧的两个问题已解决：两个槽位绑不上（由单位规则拒绝），单槽位 2 杯在只有 1 杯时误判 DONE（由 `class_count` 解决）。更早的草稿写过「单槽位 N ≥ 2 拒绝」，那是在 `class_count` 实现之前，现已废弃。 |
+| 13 | 店切换与购物车归属（12-01 S05） | **已定（2026-12-04）。** 锁定的分店是门店锁（`Bind.locked`）。购物车按店分开，所以购物车帧只有在运行的店上下文（`StoreContext`，`og/project.py`）是锁定分店时才算证据：绑定 witness、计入 `class_count`、判定 DONE 都需要。上下文由完整的进店店名设定（`store_header`，或显示店名的购物车抽屉），离店页（`global_search`、`store_list`）清空；其他分店则把上下文设为那家店（漂移）。漂移不是拒绝（品牌是硬约束，分店是软约束），锁不变，购物车不计证据，直到回到锁定分店。理由：12-01 S05 的购物车帧出现在离店之后，无法归属到任何分店，计入会把别家的购物车当成本次证据；回放此前只在最后一帧判 DONE，live 循环逐帧判，两者不一致。修复后 live 与回放共用 `og/cycle.py` 的 `step_frame`。代价：离店后要重新看到店头才能恢复归属，可能多一次 Host 介入。测试 `tests/test_og_store_switch.py`。 |
 
-### 10.2 同款多杯：后续支持的盘点（未实现）
+### 10.2 同款多杯：后续支持的盘点（加购与店切换已实现，N 的上限未决）
 
 **现状（2026-12-04 实测）**：
 - `ingest`（`og/cycle.py`）按行键（商品名 + 规格原文）去重（`used` 集合，2026-12-04 起）。同款一行 `qty=2` 时，只绑定第一个槽位，第二个槽位绑不上，任务不 DONE。
@@ -514,7 +515,7 @@ TaskSpec 定义规则，runtime 只产生下面这几种终态或暂停状态。
 3. `Ledger.evaluate`：新增 `class_count` 分支，单位数 ≥ `n` 为真。`distinct_witnesses` 不变。同款 N 杯用一个 `class_count`，不拆成多个同款槽位。
 4. `og/project.py`：不需要改。`cart_lines[].qty` 已有，`cart_consistent` 已用 badge 校验。基线不会因此漂移。
 5. 回放与测试：`scripts/project_replay.py`（约第 255–270 行）已于 2026-12-04 改为行键（名字 + 规格原文），证人 ID 与 `ingest` 一致，并跳过已绑定为其他槽位证人的行。`scripts/replay_og_ledger.py` 不在对齐范围内：它从 journal 的标签文本回放，标签不含规格行，无法使用行键，且当前没有脚本调用它。`tests/test_og_cycle.py` 与 `tests/test_og_ledger.py` 中的 `Predicate(..., qty=1)`（`qty` 参数已于 2026-12-04 移除，相应调用已改）。
-6. 加购不在 og cycle 的范围内。若要自动"增加"数量，需在 `profiles/meituan.json` 增加按钮角色，并让 `pick` 支持它。当前 profile 只有 `stepper_qty` 正则。
+6. ~~加购~~（已完成，2026-12-04）：`profiles/meituan.json` 的 `roles.stepper_plus`（"增加"）；`og/project.py` 的 `cart_lines[].plus` 记录行内可点击的 +1 容器；`og/pick.py` 的 `pick_increment`；`og/cycle.py` 在 class_count 不足、购物车已验证且可归属时点一次。同一行数量没变，重看一次，仍没变则 ESCALATE（不做第二次点击，避免多加）。测试 `tests/test_og_store_switch.py`。只对已存在的行加购；qty 为 0 的新行仍走选规格路径，未实现。
 7. 文档：本节、§5 映射表（加入 `class_count`）、第 10 节第 10 项、`refactor-plan.md` 的 2.0 排期。
 8. 编译器规则（已完成，见第 11 节）：同款 N ≥ 2 编译为一个 `class_count`；两个 attrs 相同的单位条目拒绝编译，Host 须合并为 `count: N`。
 
@@ -532,7 +533,7 @@ TaskSpec 定义规则，runtime 只产生下面这几种终态或暂停状态。
 5. ~~编译器实现后，实现同款 N≥2 的编译与拒绝规则~~（已完成，2026-12-04，`og/taskspec.py`）：`count: N` 编译为 `class_count`；attrs 相同的单位条目被拒绝。测试见 `tests/test_og_taskspec.py`（`test_same_sku_count_two_compiles_to_one_class_count`、`test_two_single_unit_slots_with_same_attrs_are_rejected`）。
 6. ~~更新 §5、§10 与 `refactor-plan.md`~~（已完成，2026-12-04：§5 映射表、§10 第 9–11 项、§11、`refactor-plan.md` 的 2.0 排期）。
 
-10.2 的 6 个步骤已全部完成。同款多杯的后续扩展（加购、N 的上限）不在这 6 步内，见下方的未决问题。
+10.2 的 6 个步骤已全部完成。加购（第 6 项）与店切换规则（第 10 节第 13 项）已于 2026-12-04 实现；N 的上限与 `limits` 的关系仍未决，见下方。
 
 ## 11. 与现有代码的关系
 | 12 | 多对象任务（B 类）的结构 | **未决**。见第 15 节。 |

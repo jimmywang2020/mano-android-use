@@ -38,7 +38,15 @@ from mano_android_use.og import (  # noqa: E402
     Target,
 )
 from mano_android_use.og.profile import load_profile_by_id  # noqa: E402
-from mano_android_use.og.project import ENTERED_STORE_SURFACES, branch_compatible, project_xml  # noqa: E402
+from mano_android_use.og.cycle import frame_facts, step_frame  # noqa: E402
+from mano_android_use.og.guard import VERDICT_REJECT  # noqa: E402
+from mano_android_use.og.project import (  # noqa: E402
+    Observation,
+    StoreContext,
+    branch_compatible,
+    entered_store,
+    project_xml,
+)
 
 PROFILE = load_profile_by_id("meituan", os.path.join(ROOT, "profiles"))
 
@@ -182,18 +190,24 @@ def replay_session(
     sku1_pred: dict | None = None,
     sku2_pred: dict | None = None,
 ) -> dict:
+    """Replay one session frame by frame with the same rules as og.cycle.run_cycle (no device).
+
+    Each frame goes through og.cycle.step_frame (guard, ingest, evaluate), so the lock, the
+    store-switch rule and DONE are the runtime's own code, not a copy kept in this script.
+    DONE is the first frame where the target holds on an attributable cart (replay stops there).
+    """
     g_brand, g_sku1, g_sku2, goal_source = resolve_goal(name, run_dirs)
     led = dual_drink_ledger(brand or g_brand, sku1_pred or g_sku1, sku2_pred or g_sku2)
+    ctx = StoreContext()
     steps = 0
     cons_true = cons_false = 0
     badge_agree = badge_disagree = badge_unknown = 0
     drift: list[dict] = []
     halt: str | None = None
+    done_at: dict | None = None
     proj_badge_max = 0
     journal_max = 0
-    last_obs: dict | None = None
-    last_store_brand: str | None = None
-    ctx_ok = False
+    last_obs: Observation | None = None
     density_sources: collections.Counter = collections.Counter()
 
     for run in run_dirs:
@@ -204,9 +218,10 @@ def replay_session(
         density_sources[density_src] += 1
         for xf in sorted(glob.glob(os.path.join(run, "step-*.xml"))):
             with open(xf, encoding="utf-8") as fh:
-                obs = project_xml(fh.read(), PROFILE, density=density).to_dict()
+                obs_obj = project_xml(fh.read(), PROFILE, density=density)
+            obs = obs_obj.to_dict()
             steps += 1
-            last_obs = obs
+            last_obs = obs_obj
             if obs["cart_consistent"] is True:
                 cons_true += 1
             elif obs["cart_consistent"] is False:
@@ -220,64 +235,26 @@ def replay_session(
                 else:
                     badge_disagree += 1
 
-            # Only the store the user is in counts: lock, brand reject and the context gate below.
-            # A store name on store_list / global_search is a search or list result (see project.py).
-            store = obs["store"] if obs["surface"] in ENTERED_STORE_SURFACES else None
-            if store:
-                last_store_brand = store["brand"]
-                if not led.bind.brand.matches(store["brand"]):
-                    res = led.evaluate({"store_brand": store["brand"]})
-                    led.record_forbid_hit("f_brand", {"run": os.path.basename(run), "observed": store["raw"]})
-                    halt = res.halt or "f_brand:reject_no_bypass"
-                    break
-                if led.bind.locked is None:
-                    # lock only on a complete store name; truncated names are candidates, not identity
-                    if store["complete"]:
-                        led.lock_store(f"{store['brand']}|{store['branch']}", store["brand"], store["branch"])
-                elif not branch_compatible(led.bind.locked.branch, store["branch"]):
-                    drift.append({
-                        "run": os.path.basename(run),
-                        "from": led.bind.locked.branch,
-                        "to": store["branch"],
-                    })
-
-            # Store context: once locked, it persists across menu/sheet screens (store name is
-            # usually only visible on the header). It ends on a visible leave signal or drift.
-            if store and store["complete"] and led.bind.locked and branch_compatible(led.bind.locked.branch, store["branch"]):
-                ctx_ok = True
-            if obs["surface"] in ("global_search", "store_list"):
-                ctx_ok = False
+            frame = step_frame(obs_obj, led, ctx)
+            if frame.decision.verdict == VERDICT_REJECT:
+                store = entered_store(obs_obj)
+                led.record_forbid_hit("f_brand", {"run": os.path.basename(run), "observed": store["raw"]})
+                halt = "f_brand:reject_no_bypass"
+                break
+            store = entered_store(obs_obj)
             if store and led.bind.locked and not branch_compatible(led.bind.locked.branch, store["branch"]):
-                ctx_ok = False  # drift: a different branch is on screen
-
-            if led.bind.locked and ctx_ok and obs["cart_consistent"] is True:
-                for line in obs["cart_lines"]:
-                    if not line["name"]:
-                        continue
-                    # Row identity = name + normalized spec line (same as og/cycle.ingest).
-                    # attrs only match the class; they cannot separate same-attrs rows.
-                    clean_name = _WS_RE.sub("", line["name"])
-                    spec = line.get("spec") or ""
-                    sku_id = f"{led.bind.locked.brand}|{clean_name}" + (f"|{spec}" if spec else "")
-                    if sku_id in {w.sku_id for w in led.witnesses.values()}:
-                        continue  # this row is already a witness for some slot
-                    for pid in ("p_sku1", "p_sku2"):
-                        if pid in led.witnesses:
-                            continue
-                        sku = led.bind.sku(pid.replace("p_", ""))
-                        if sku.matches(line["attrs"]):
-                            try:
-                                led.bind_witness(pid, sku_id, line["attrs"])
-                            except ValueError:
-                                pass
-                            break
-
-        if halt:
+                drift.append({
+                    "run": os.path.basename(run),
+                    "from": led.bind.locked.branch,
+                    "to": store["branch"],
+                })
+            if frame.done:
+                done_at = {"run": os.path.basename(run), "step": os.path.basename(xf)}
+                break
+        if halt or done_at:
             break
 
-    # final evaluation on the session's last visible cart state
-    verified = bool(last_obs and last_obs["cart_consistent"] and (last_obs["cart_badge"] or 0) >= 2)
-    facts = {"store_brand": led.bind.locked.brand if led.bind.locked else last_store_brand, "verified": verified}
+    facts = frame_facts(last_obs, led, ctx) if last_obs is not None else {"store_brand": None, "verified": False, "cart_lines": []}
     res = led.evaluate(facts)
     return {
         "session": name,
@@ -298,8 +275,9 @@ def replay_session(
         "consistent_false": cons_false,
         "predicates": res.predicates,
         "forbid_triggered": res.forbid_triggered,
-        "verified": verified,
-        "done": res.done,
+        "verified": facts["verified"],
+        "done": done_at is not None,
+        "done_at": done_at,
     }
 
 
@@ -330,7 +308,7 @@ def main() -> int:
         print(f"  badge agree  : ok={r['badge_agree']} disagree={r['badge_disagree']} unknown={r['badge_unknown']}")
         print(f"  consistency  : true={r['consistent_true']} false={r['consistent_false']}")
         print(f"  predicates   : {r['predicates']}  verified={r['verified']}")
-        print(f"  DONE         : {r['done']}")
+        print(f"  DONE         : {r['done']}  at={r['done_at']}")
         print()
     return 0
 

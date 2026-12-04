@@ -76,7 +76,7 @@ class Observation:
     sheet_open: bool
     cart_panel: bool
     cart_badge: int | None
-    cart_lines: list[dict[str, Any]] = field(default_factory=list)  # {name, qty, cy, attrs, spec}
+    cart_lines: list[dict[str, Any]] = field(default_factory=list)  # {name, qty, cy, attrs, spec, plus}
     cart_qty_sum: int = 0
     cart_consistent: bool | None = None
     pending_qty: list[dict[str, Any]] = field(default_factory=list)
@@ -221,6 +221,14 @@ def _name_for_row(
     return max(cands, key=lambda n: n.cy)  # nearest above the anchor
 
 
+def _plus_for_row(row: _Node, plus_nodes: list[_Node], tol: int) -> _Node | None:
+    """The clickable increment control on the same stepper row (nearest vertical centre within tol)."""
+    cands = [p for p in plus_nodes if abs(p.cy - row.cy) <= tol]
+    if not cands:
+        return None
+    return min(cands, key=lambda p: abs(p.cy - row.cy))
+
+
 def _desc_for_row(row: _Node, descs: list[_Node], window: int, below: int) -> str | None:
     node = _desc_node_for_row(row, descs, window, below)
     return node.text if node is not None else None
@@ -289,6 +297,40 @@ ENTERED_STORE_SURFACES = frozenset({"store_header", "cart_panel"})
 def entered_store(obs: Observation) -> dict[str, Any] | None:
     """The store the user is in, or None when the screen is not a store page or cart drawer."""
     return obs.store if obs.surface in ENTERED_STORE_SURFACES else None
+
+
+# Surfaces that leave the store the user was in (search or list results replace the store page).
+LEAVE_SURFACES = frozenset({"global_search", "store_list"})
+
+
+class StoreContext:
+    """Which branch the screen belongs to, carried from frame to frame (store-switch rule).
+
+    A cart is per store, so a cart frame says nothing about a branch by itself. The context is
+    set by a complete entered-store name (store header of a branch) and cleared by a leave
+    surface. ``branch`` is None when the context is unknown. Drift to another branch sets it to
+    that branch, which makes the cart not attributable to the locked branch.
+
+    Frames are observed in order; observing the same frame twice gives the same result.
+    """
+
+    def __init__(self) -> None:
+        self.branch: str | None = None
+
+    def observe(self, obs: Observation) -> None:
+        store = entered_store(obs)
+        if store is not None and store["complete"]:
+            self.branch = store["branch"]
+        elif obs.surface in LEAVE_SURFACES:
+            self.branch = None
+
+    def same_store_as(self, locked_branch: str | None) -> bool:
+        """True only when the context is known and is the locked branch (or a truncated form of it)."""
+        return (
+            locked_branch is not None
+            and self.branch is not None
+            and branch_compatible(locked_branch, self.branch)
+        )
 
 
 def project_xml(xml_text: str, profile: Profile, *, density: float | None = None) -> Observation:
@@ -373,17 +415,25 @@ def project_xml(xml_text: str, profile: Profile, *, density: float | None = None
             m = pat["stepper_qty"].search(n.desc)
             if m and int(m.group(1)) >= 1:
                 panel_steppers_raw.append((n, int(m.group(1))))
+        plus_labels = profile.roles.get("stepper_plus", ())
+        plus_nodes = [
+            n for n in panel_nodes
+            if n.clickable and plus_labels and any(n.desc.startswith(t) for t in plus_labels)
+        ]
         for row, qty in _dedupe_steppers(panel_steppers_raw, row_dedupe):
             desc_node = _desc_node_for_row(row, panel_descs, row_name_window, row_name_below)
             name = _name_for_row(row, panel_names, row_name_window, row_name_below, desc=desc_node)
             name_text = name.text if name else None
             spec_text = desc_node.text if desc_node is not None else None
+            plus = _plus_for_row(row, plus_nodes, row_dedupe)
             cart_lines.append({
                 "name": name_text,
                 "qty": qty,
                 "cy": row.cy,
                 "attrs": sku_attrs(name_text, spec_text, profile),
                 "spec": normalize_spec(spec_text),
+                # Tap target for "+1" on this row (clickable ViewGroup, content-desc 增加，已添加N份).
+                "plus": {"cx": plus.cx, "cy": plus.cy} if plus is not None else None,
             })
 
     qty_sum = sum(e["qty"] for e in cart_lines)

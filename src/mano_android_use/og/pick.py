@@ -71,6 +71,18 @@ class Action:
     reason: str = ""
 
 
+def pick_increment(line: dict, profile: Profile) -> Action:
+    """Tap "+1" on one cart row (taskspec 10.2 item 6). The row must carry a clickable increment control.
+
+    Only the cart drawer's own stepper is used; it never adds a row (rows with qty 0 are not here).
+    """
+    plus = line.get("plus")
+    if not plus:
+        return Action("give_up", reason="cart row has no clickable increment control")
+    label = profile.roles.get("stepper_plus", ("",))[0]
+    return Action("tap", plus["cx"], plus["cy"], "increment_plus", f"tap {label} on matching cart row")
+
+
 def pick(xml_text: str, decision: Decision, profile: Profile) -> Action:
     if decision.verdict != VERDICT_RECOVER:
         return Action("none", reason="no recovery needed")
