@@ -59,7 +59,11 @@ def count_ledger(n: int) -> Ledger:
 
 
 class U2Device:
-    """Real phone through uiautomator2 (the same agent mau uses). Every dump is kept as evidence."""
+    """Real phone through uiautomator2 (the same agent mau uses). Every dump is kept as evidence.
+
+    Every device call is timed (``calls``: op, ms) so the og wall clock can be split into
+    device time vs runtime time and compared with mau's observe/act breakdown.
+    """
 
     def __init__(self, serial: str, shots: str) -> None:
         import uiautomator2 as u2
@@ -68,22 +72,45 @@ class U2Device:
         self.shots = shots
         self.n = 0
         self.taps: list[tuple[int, int]] = []
+        self.calls: list[tuple[str, float]] = []
+
+    def _timed(self, op: str, fn, *args, **kwargs):
+        t0 = time.perf_counter()
+        try:
+            return fn(*args, **kwargs)
+        finally:
+            self.calls.append((op, round((time.perf_counter() - t0) * 1000, 1)))
 
     def dump(self) -> str:
         self.n += 1
-        xml = self.d.dump_hierarchy(compressed=False)
+        xml = self._timed("dump", self.d.dump_hierarchy, compressed=False)
         with open(os.path.join(self.shots, f"frame-{self.n:02d}.xml"), "w", encoding="utf-8") as fh:
             fh.write(xml)
         return xml
 
     def screenshot(self) -> str:
         path = os.path.join(self.shots, f"frame-{self.n:02d}.png")
-        self.d.screenshot(path)
+        self._timed("screenshot", self.d.screenshot, path)
         return path
 
     def tap(self, x: int, y: int) -> None:
         self.taps.append((x, y))
-        self.d.click(x, y)
+        self._timed("tap", self.d.click, x, y)
+
+    def timing(self, wall_ms: float) -> dict:
+        by_op: dict[str, float] = {}
+        count: dict[str, int] = {}
+        for op, ms in self.calls:
+            by_op[op] = round(by_op.get(op, 0.0) + ms, 1)
+            count[op] = count.get(op, 0) + 1
+        device_ms = round(sum(by_op.values()), 1)
+        return {
+            "wall_ms": round(wall_ms, 1),
+            "device_ms": device_ms,
+            "runtime_ms": round(wall_ms - device_ms, 1),
+            "device_ms_by_op": by_op,
+            "calls_by_op": count,
+        }
 
 
 def density_of(serial: str) -> float:
@@ -149,8 +176,11 @@ def main() -> int:
 
     dev = U2Device(args.serial, base)
     dev.density = density_of(args.serial)
+    t_wall0 = time.perf_counter()
     res = run_cycle(dev, led, profile=PROFILE, density=dev.density, limits=Limits(max_steps=4), ctx=ctx)
+    wall_ms = (time.perf_counter() - t_wall0) * 1000
     summary = summarize(res, dev, ctx, led)
+    summary["timing"] = dev.timing(wall_ms)
     summary["phase"] = args.phase
     summary["run_id"] = run_id
     summary["density"] = dev.density
