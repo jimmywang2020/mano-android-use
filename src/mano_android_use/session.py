@@ -38,6 +38,7 @@ from .safety import SafetyDecision, SafetyGateway
 from .tips import build_tips
 from .trace_report import EVENT_L0_STEP, build_step_span
 from .tree import compact_nodes, find_by_text, summarize
+from .uia_reap import reap_stale_uiautomator
 
 # Phase Q2: skip redundant ui_dump before act when observe XML is still fresh.
 # Wireless ADB often OOMs (exit 137) on a second dump seconds after full observe.
@@ -338,14 +339,32 @@ class DeviceSession:
         u2_error = ""
 
         def _capture_adb(m: str):
-            return capture_observation(
-                self.adb,
-                self.run_dir,
-                self.step,
-                capture_frame=self._capture_frame,
-                mode=m,  # type: ignore[arg-type]
-                fallback_size=fallback,
-            )
+            def _once():
+                return capture_observation(
+                    self.adb,
+                    self.run_dir,
+                    self.step,
+                    capture_frame=self._capture_frame,
+                    mode=m,  # type: ignore[arg-type]
+                    fallback_size=fallback,
+                )
+
+            try:
+                return _once()
+            except Exception as exc:  # noqa: BLE001
+                if str(getattr(exc, "code", "") or "") != "UI_DUMP_KILLED":
+                    raise
+                # A killed dump can leave a shell-owned uiautomator holding the
+                # UiAutomation registration; reap it once and retry this dump.
+                reaped = reap_stale_uiautomator(self.adb)
+                self._log(
+                    {
+                        "event": "uiautomator_reap",
+                        "reaped": reaped,
+                        "error": str(exc)[:160],
+                    }
+                )
+                return _once()
 
         degrade_from = ""
         obs: Any = None
