@@ -20,7 +20,10 @@ def test_count_label_alone_passes_on_store_page_so_it_cannot_prove_the_drawer():
         summary=STORE_PAGE,
         xml="",
     )
-    assert v.ok  # this is the false positive the drawer stage must not use
+    # Phase AG: this used to pass (the false positive the drawer stage must not
+    # use). The store-page footer count alone is now blocked.
+    assert not v.ok
+    assert any("store_footer_cart_count" in r for r in v.reasons)
 
 
 def test_drawer_marker_passes_only_when_the_drawer_is_open():

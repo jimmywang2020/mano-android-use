@@ -6,10 +6,16 @@ veto or confirm. Also used to early-stop when the screen already matches.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from typing import Any
 
 from .tree import label_index
+
+# Phase AG: store-footer cart count and the markers that prove we are on a store page.
+_CART_COUNT_RE = re.compile(r"已添加\d+件")
+_STORE_PAGE_MARKERS: tuple[str, ...] = ("点菜", "商家背景墙")
+_CART_DRAWER_MARKER = "已加购商品"
 
 # Phase Z1: 「选规格」on waimai shop-list chrome is not enter-store DONE.
 # Prefer strong list markers — bare「起送」also appears on in-store cart bars.
@@ -268,6 +274,20 @@ def evaluate_success(
             )
         else:
             matched.append(hit)
+            # Phase AG: 「已添加N件」 on the store-page footer is residual-cart
+            # chrome, not acquire proof, unless the cart drawer marker or a
+            # labels_all SKU backs it (false GOAL seen when no sheet was open).
+            if (
+                _CART_COUNT_RE.fullmatch(hit)
+                and not check.labels_all
+                and any(_present(m) for m in _STORE_PAGE_MARKERS)
+                and not _present(_CART_DRAWER_MARKER)
+            ):
+                reasons.append(
+                    "store_footer_cart_count ≠ acquire "
+                    "(已添加N件 on store page; open cart drawer 已加购商品 "
+                    "or add a labels_all sku)"
+                )
             # Soft gate: bare 已添加/去结算 alone ≠ acquire (Phase U2 残车假 GOAL).
             if _is_weak_cart_chrome(hit):
                 alt_sku = next(

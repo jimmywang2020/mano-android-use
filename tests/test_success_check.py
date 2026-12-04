@@ -540,3 +540,32 @@ def test_forbid_plus_positive_still_passes_when_clean():
 def test_empty_check_still_passes_for_legacy_runs():
     """No success config at all keeps the old behaviour (no assertions to make)."""
     assert evaluate_success(None).ok is True
+
+
+def test_store_footer_cart_count_alone_is_not_acquire():
+    """Phase AG: 店铺页底部「已添加1件」单独出现不能当加购完成（no sheet open）。"""
+    v = evaluate_success(
+        SuccessCheck(labels_any=["已添加1件"]),
+        package="com.sankuai.meituan",
+        summary="package=com.sankuai.meituan; labels=[点菜, 评价, 已添加1件, 去结算]",
+    )
+    assert v.ok is False
+    assert any("store_footer_cart_count" in r for r in v.reasons)
+
+
+def test_cart_count_passes_with_drawer_marker():
+    v = evaluate_success(
+        SuccessCheck(labels_any=["已添加1件"]),
+        package="com.sankuai.meituan",
+        summary="package=com.sankuai.meituan; labels=[已加购商品, 已添加1件, 点菜]",
+    )
+    assert v.ok is True
+
+
+def test_cart_count_passes_with_labels_all_sku():
+    v = evaluate_success(
+        SuccessCheck(labels_all=["豆乳米麻薯"], labels_any=["已添加1件"]),
+        package="com.sankuai.meituan",
+        summary="package=com.sankuai.meituan; labels=[点菜, 豆乳米麻薯, 已添加1件]",
+    )
+    assert v.ok is True
