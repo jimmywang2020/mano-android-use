@@ -58,18 +58,62 @@ def test_context_violation_forbid_and_expect():
     assert "expect" in why3
 
 
-def test_no_progress_recover_then_stuck():
-    st = EarlyStopState.fresh(
+def _armed(k: int = 3, **kw) -> EarlyStopState:
+    return EarlyStopState.fresh(
         progress={"world": {"cart_count": 1}, "cart_seen": True},
         success_check=SuccessCheck(labels_any=["已添加2件"]),
-        no_progress_k=3,
+        no_progress_k=k,
+        **kw,
     )
+
+
+def test_no_progress_recover_then_stuck():
+    st = _armed()
     assert st.progress_gate_armed
-    assert st.note_executed_act() is None
-    assert st.note_executed_act() is None
-    assert st.note_executed_act() == "recover"
+    for _ in range(2):
+        st.note_executed_act(act_class="tap_other")
+        assert st.settle_after_observe() is None
+    st.note_executed_act(act_class="tap_other")
+    assert st.settle_after_observe() == "recover"
     assert st.early_recover_used
-    assert st.note_executed_act() == REASON_NO_PROGRESS
+    st.note_executed_act(act_class="tap_other")
+    assert st.settle_after_observe() == REASON_NO_PROGRESS
+
+
+def test_verdict_waits_for_observe_not_the_act():
+    """The act itself never decides: only the observe after it does."""
+    st = _armed(k=1)
+    st.note_executed_act(act_class="confirm_add")
+    assert st.settle_after_observe() == "recover"
+
+
+def test_navigation_acts_do_not_feed_the_streak():
+    """Search → open sheet → add: navigation taps must not trip K=3 on the add."""
+    st = _armed()
+    for cls in ("type_query", "open_spec", "open_spec", "navigate_back", "open_cart"):
+        st.note_executed_act(act_class=cls)
+        assert st.settle_after_observe() is None
+    assert st.no_progress_streak == 0
+    st.note_executed_act(act_class="confirm_add")
+    assert st.settle_after_observe() is None
+    assert st.no_progress_streak == 1
+
+
+def test_cart_growth_observed_clears_pending_act():
+    st = _armed()
+    st.note_executed_act(act_class="confirm_add")
+    st.note_world_progress({"world": {"cart_count": 2}})
+    assert st.settle_after_observe() is None
+    assert st.no_progress_streak == 0
+
+
+def test_no_progress_on_spec_sheet_stops_without_back():
+    st = _armed(k=2)
+    st.note_executed_act(act_class="tap_other")
+    assert st.settle_after_observe(sheet_open=True) is None
+    st.note_executed_act(act_class="tap_other")
+    assert st.settle_after_observe(sheet_open=True) == REASON_NO_PROGRESS
+    assert not st.early_recover_used
 
 
 def test_no_progress_disabled_when_k0():
@@ -78,7 +122,8 @@ def test_no_progress_disabled_when_k0():
         no_progress_k=0,
     )
     for _ in range(5):
-        assert st.note_executed_act() is None
+        st.note_executed_act(act_class="tap_other")
+        assert st.settle_after_observe() is None
 
 
 def test_no_progress_not_armed_enter_store():
@@ -88,7 +133,8 @@ def test_no_progress_not_armed_enter_store():
     )
     assert not st.progress_gate_armed
     for _ in range(5):
-        assert st.note_executed_act() is None
+        st.note_executed_act(act_class="tap_other")
+        assert st.settle_after_observe() is None
 
 
 def test_context_gate_recover_then_stuck():
@@ -116,9 +162,42 @@ def test_cart_bump_resets_streak():
         progress={"world": {"cart_count": 1}, "cart_seen": True},
         no_progress_k=3,
     )
-    st.note_executed_act()
-    st.note_executed_act()
+    st.note_executed_act(act_class="tap_other")
+    st.settle_after_observe()
+    st.note_executed_act(act_class="tap_other")
+    st.settle_after_observe()
     assert st.no_progress_streak == 2
     st.note_world_progress({"world": {"cart_count": 2}})
     assert st.no_progress_streak == 0
     assert st.baseline_cart == 2
+
+
+def test_label_at_point_prefers_smallest_labelled_node():
+    from mano_android_use.tree import label_at_point
+
+    xml = (
+        '<hierarchy>'
+        '<node text="" bounds="[0,0][1080,2412]" class="FrameLayout">'
+        '<node text="加入购物车" bounds="[780,1834][960,1883]" clickable="false"/>'
+        '<node text="" content-desc="选规格" bounds="[900,500][1040,560]"/>'
+        '</node>'
+        '</hierarchy>'
+    )
+    assert label_at_point(xml, 843, 1867) == "加入购物车"
+    assert label_at_point(xml, 968, 519) == "选规格"
+    assert label_at_point(xml, 100, 100) == ""  # blank: no labelled node covers it
+
+
+def test_vlm_tap_is_counted_by_landed_label_not_goal():
+    """Goal mentions 选规格 + 加入购物车 but the tap lands on 选规格: navigation, not counted."""
+    from mano_android_use.act_class import classify_act_class
+    from mano_android_use.tree import label_at_point
+
+    goal = "点「选规格」打开弹层，然后点「加入购物车」"
+    xml = (
+        '<hierarchy><node text="选规格" bounds="[900,500][1040,560]"/>'
+        '<node text="加入购物车" bounds="[780,1834][960,1883]"/></hierarchy>'
+    )
+    assert classify_act_class(kind="click", hint=goal) == "confirm_add"  # goal-level: too coarse
+    landed = label_at_point(xml, 968, 519)
+    assert classify_act_class(kind="click", hint=landed, text=landed) == "open_spec"

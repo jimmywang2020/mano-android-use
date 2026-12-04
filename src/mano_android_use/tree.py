@@ -69,6 +69,40 @@ def _row_from_node(node: ET.Element) -> dict[str, Any] | None:
     }
 
 
+def label_at_point(xml: str, x: int, y: int) -> str:
+    """Visible label (text, else content-desc) of the smallest labelled node under (x, y).
+
+    Used to classify a VLM tap by what it landed on, not by the goal text. Returns ""
+    on blank space or when no labelled node covers the point.
+    """
+    if not xml or x is None or y is None:
+        return ""
+    try:
+        root = ET.fromstring(xml)
+    except ET.ParseError:
+        return ""
+    best = ""
+    best_area: int | None = None
+    for node in root.iter("node"):
+        bounds = node.attrib.get("bounds", "")
+        if not bounds:
+            continue
+        left, top, right, bottom = parse_bounds(bounds)
+        if right <= left or bottom <= top:
+            continue
+        if not (left <= x < right and top <= y < bottom):
+            continue
+        label = normalize_text(node.attrib.get("text", "")) or normalize_text(
+            node.attrib.get("content-desc", "")
+        )
+        if not label:
+            continue
+        area = (right - left) * (bottom - top)
+        if best_area is None or area < best_area:
+            best, best_area = label, area
+    return best
+
+
 def iter_interesting_nodes(
     xml: str,
     *,

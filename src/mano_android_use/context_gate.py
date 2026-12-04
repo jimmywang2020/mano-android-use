@@ -16,6 +16,22 @@ CONTEXT_STREAK_NEED = 2
 REASON_NO_PROGRESS = "no_progress"
 REASON_WRONG_CONTEXT = "wrong_context"
 
+# Act classes that legitimately do not grow the cart by themselves: moving
+# toward a SKU (search, open spec sheet, open cart drawer) or leaving a page.
+# They must not feed the cart-stage no-progress streak; otherwise a normal
+# search → spec sheet → add run trips K=3 on its *third* tap, which is the add.
+NON_CART_ACT_CLASSES = frozenset(
+    {
+        "open_spec",
+        "type_query",
+        "open_cart",
+        "navigate_back",
+        "swipe_scroll",
+        "wait",
+        "terminate",
+    }
+)
+
 
 def resolve_no_progress_k(value: int | None = None) -> int:
     """Consecutive no-progress executes before recover/STUCK. ``0`` disables."""
@@ -134,6 +150,8 @@ class EarlyStopState:
     context_forbid: list[str] = field(default_factory=list)
     context_expect_any: list[str] = field(default_factory=list)
     pending_stop_reason: str = ""
+    # A cart-relevant act ran and its result has not been observed yet.
+    pending_act: bool = False
 
     @classmethod
     def fresh(
@@ -164,6 +182,8 @@ class EarlyStopState:
         if cur > self.baseline_cart:
             self.baseline_cart = cur
             self.no_progress_streak = 0
+            # The pending act is the one that grew the cart: it made progress.
+            self.pending_act = False
             if self.pending_stop_reason == REASON_NO_PROGRESS:
                 self.pending_stop_reason = ""
 
@@ -171,17 +191,36 @@ class EarlyStopState:
         self.no_progress_streak = 0
         self.context_bad_streak = 0
         self.pending_stop_reason = ""
+        self.pending_act = False
 
-    def note_executed_act(self, *, made_progress: bool = False) -> str | None:
-        """After a successful device act. Return ``recover`` / stop reason / None."""
+    def note_executed_act(self, *, act_class: str = "") -> None:
+        """Record that a device act ran. The verdict waits for the next observe.
+
+        Navigation classes (``NON_CART_ACT_CLASSES``) are not counted at all.
+        """
         if self.no_progress_k <= 0 or not self.progress_gate_armed:
+            return
+        if (act_class or "") in NON_CART_ACT_CLASSES:
+            return
+        self.pending_act = True
+
+    def settle_after_observe(self, *, sheet_open: bool = False) -> str | None:
+        """Judge the pending act against the observe that followed it.
+
+        Returns ``None`` (keep going), ``recover`` (one BACK allowed), or a
+        stop reason. A spec sheet is never dismissed with BACK: when the
+        threshold is hit on a sheet we stop with ``no_progress`` and leave the
+        sheet open for the Host (Phase AF: no BACK on an open spec sheet).
+        """
+        if not self.pending_act:
             return None
-        if made_progress:
-            self.no_progress_streak = 0
-            return None
+        self.pending_act = False
         self.no_progress_streak += 1
         if self.no_progress_streak < self.no_progress_k:
             return None
+        if sheet_open:
+            self.pending_stop_reason = REASON_NO_PROGRESS
+            return REASON_NO_PROGRESS
         if not self.early_recover_used:
             self.early_recover_used = True
             self.pending_stop_reason = REASON_NO_PROGRESS

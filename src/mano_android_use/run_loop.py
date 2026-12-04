@@ -1599,6 +1599,26 @@ def android_run(
                     verdict=verdict.to_dict(),
                 )
 
+        # Phase S1 (fixed): judge the previous cart-relevant act against this observe.
+        # Sheet-aware: a spec sheet is never dismissed with BACK (see settle_after_observe).
+        from .success_check import is_spec_sheet_open as _sheet_open_np
+
+        np_decision = early.settle_after_observe(
+            sheet_open=_sheet_open_np(last_summary or ""),
+        )
+        if np_decision:
+            entry["no_progress_streak"] = early.no_progress_streak
+            handled = _early_stop_or_recover(
+                entry,
+                step=step,
+                observe_ms=observe_ms,
+                decision=np_decision,
+            )
+            if handled == "continue":
+                continue
+            if handled is not None:
+                return handled
+
         # Phase S2: Host context expect/forbid (before unchanged / VLM).
         ctx_decision = early.note_context_observe(
             summary=last_summary,
@@ -1878,22 +1898,9 @@ def android_run(
                         entry["act_grace_armed"] = act_grace_remaining
                     # Drop the used hint so we do not re-tap the same label forever.
                     tree_candidates = [c for c in tree_candidates if c != used]
-                    prog_decision = early.note_executed_act()
-                    if prog_decision:
-                        entry["no_progress_streak"] = early.no_progress_streak
-                        handled = _early_stop_or_recover(
-                            entry,
-                            step=step,
-                            observe_ms=observe_ms,
-                            act_ms=act_ms,
-                            action={"action": "click", "text": used},
-                            via=VIA_TREE_SHORTCUT,
-                            decision=prog_decision,
-                        )
-                        if handled == "continue":
-                            continue
-                        if handled is not None:
-                            return handled
+                    # Phase S1 (fixed): record only; the verdict is settled after the
+                    # next observe (see settle_after_observe) so the act's result counts.
+                    early.note_executed_act(act_class=str(guard_d.act_class or ""))
                     _record_step_timing(
                         session,
                         entry,
@@ -2176,24 +2183,17 @@ def android_run(
 
         # Phase S1: cart-stage no-progress streak after a real device act.
         if kind in _ACT_GRACE_KINDS or kind in {"system_button", "press"}:
-            prog_decision = early.note_executed_act()
-            if prog_decision:
-                entry["no_progress_streak"] = early.no_progress_streak
-                handled = _early_stop_or_recover(
-                    entry,
-                    step=step,
-                    observe_ms=observe_ms,
-                    grounder_ms=grounder_ms,
-                    act_ms=act_ms,
-                    proposed=proposed,
-                    action=action,
-                    via=VIA_ANDROID_RUN,
-                    decision=prog_decision,
-                )
-                if handled == "continue":
-                    continue
-                if handled is not None:
-                    return handled
+            # Count by what the tap landed on (label under the pixel), not by the goal
+            # text: VLM clicks carry no text, so Guard's goal-level class is too coarse.
+            count_cls = str(guard_d.act_class or "")
+            if kind == "click":
+                from .act_class import classify_act_class as _classify_landed
+                from .tree import label_at_point as _label_at_point
+
+                px = mapped.get("pixel") or [None, None]
+                landed = _label_at_point(session.last_xml or "", px[0], px[1])
+                count_cls = _classify_landed(kind="click", hint=landed, text=landed)
+            early.note_executed_act(act_class=count_cls)
 
         _record_step_timing(
             session,
