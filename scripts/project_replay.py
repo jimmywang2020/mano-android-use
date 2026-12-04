@@ -119,8 +119,8 @@ def dual_drink_ledger(
     target = Target(
         predicates=[
             Predicate("p_store", "store", "brand_match", True, ref="bind.store.brand"),
-            Predicate("p_sku1", "cart", "class_exists", True, ref="bind.skus[slot=sku1].class_pred", qty=1),
-            Predicate("p_sku2", "cart", "class_exists", True, ref="bind.skus[slot=sku2].class_pred", qty=1),
+            Predicate("p_sku1", "cart", "class_exists", True, ref="bind.skus[slot=sku1].class_pred"),
+            Predicate("p_sku2", "cart", "class_exists", True, ref="bind.skus[slot=sku2].class_pred"),
             Predicate("p_distinct", "cart", "distinct_witnesses", True, refs=["p_sku1", "p_sku2"]),
         ],
         forbid=[Forbid("f_brand", "brand_mismatch", "reject_no_bypass")],

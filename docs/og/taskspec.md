@@ -240,7 +240,7 @@ L1 及以上的每一次执行都必须有一个审批记录。这替代了早�
 - `attrs` 的键是语义属性（`drink_family` / `ice` / `variant`，与 `og/ledger.py` 的 `CLASS_PRED_KEYS` 一致），取值由 profile 的属性抽取器判定。
 - `scope` 必须包含品牌（`hard: true`），这是 Ledger 的 `brand_match` 谓词来源。
 - 默认只到 L0（加购）。最终下单不属于本原型，需要 `levels_allowed` 包含 L1 且单独审批。
-- **v0 已删除 `qty`**。代码里的 `Predicate.qty` 字段仍在，但 `evaluate` 不读取，待实现时删除。数量需求用 `class_count` 表达，同款多杯 v0 不支持，见第 10 节第 10、11 项。
+- **v0 已删除 `qty`**。`Predicate.qty` 字段已于 2026-12-04 删除（`og/ledger.py`）；落盘数据中出现 `qty` 键时 `Predicate.from_dict` 直接报错，不静默丢弃。数量需求用 `class_count` 表达，同款多杯 v0 不支持，见第 10 节第 10、11 项。
 
 **`query`（查询报价或事实）**
 ```json
@@ -477,7 +477,7 @@ TaskSpec 定义规则，runtime 只产生下面这几种终态或暂停状态。
 | 7 | v2.0 首版执行哪些等级 | **已定**：L0 开；L1 开（需审批），其中 transactional 首版关闭、停在支付前返回 `HANDOFF`；L3 设置开关（需审批 + 读回）开；L2 只起草；L4 关闭（见第 2.0a 和 2.2b 节）。 |
 | 8 | `transfer` / `in_app_purchase` 的处理 | **已定**：两者都暂不开放，不永久禁止。 |
 | 9 | 谓词命名：TaskSpec 的 `item_exists` / `attrs`，与 Ledger 的 `class_exists` / `class_pred` | **已定**：TaskSpec 保留 `item_exists` 与 `attrs`（用户视角的语义），编译到 Ledger 时映射为 `class_exists` 与 `class_pred`，映射写在第 5 节表格里。代码和测试目前只有 `class_exists`，TaskSpec 侧尚未实现。 |
-| 10 | `qty` 的语义 | **已定**：v0 删除 `qty`（代码里的 `Predicate.qty` 字段待实现时一并删除）。数量需求用新谓词 `class_count`，见 refactor-plan 的 2.0 实现排期。`class_count` 的定义：对匹配 `class_pred` 的购物车行求 `qty` 之和，要求 `≥ N`。数据来源是 observation 里已有的 `cart_lines[].qty`。 |
+| 10 | `qty` 的语义 | **已定**：v0 删除 `qty`（`Predicate.qty` 字段已删除）。数量需求用新谓词 `class_count`，见 refactor-plan 的 2.0 实现排期。`class_count` 的定义：对匹配 `class_pred` 的购物车行求 `qty` 之和，要求 `≥ N`。数据来源是 observation 里已有的 `cart_lines[].qty`。 |
 | 11 | 同款多杯（如两杯同一款拿铁） | **已定：v0 不支持**（代码路径已确认，实测见 10.2 节）。两个问题：同款一行 `qty=2` 时，第二个槽位永远绑不上，任务无法 DONE；只写一个槽位的"2 杯"，在只有 1 杯时就会误判 DONE（`evaluate` 不检查数量）。TaskSpec 编译器实现后，应拒绝单槽位的同款多杯请求，并让 Host 问用户。支持要等 `class_count` 实现之后，后续工作清单见 10.2 节。状态：**未实现**。 |
 
 ### 10.2 同款多杯：后续支持的盘点（未实现）
@@ -488,11 +488,11 @@ TaskSpec 定义规则，runtime 只产生下面这几种终态或暂停状态。
 - **误判风险**：若 TaskSpec 把"2 杯美式"写成一个槽位，`evaluate` 只要求一个 witness，1 杯就判 DONE。在 TaskSpec 编译器实现之前，Host 不应发送这类任务。
 
 **需要改动的地方**：
-1. `og/ledger.py`：新增 `class_count` 谓词（字段 `n`，`n ≥ 1`）。删除未使用的 `Predicate.qty`；落盘数据里没有该键，删除不需要迁移，但遇到旧键时应报明确错误。证据从单个 `Witness` 扩展为单位列表 `{row_key, name, qty, seq}`。
+1. `og/ledger.py`：新增 `class_count` 谓词（字段 `n`，`n ≥ 1`）。`Predicate.qty` 已删除（已完成）。证据从单个 `Witness` 扩展为单位列表 `{row_key, name, qty, seq}`。
 2. `og/cycle.py` 的 `ingest`：去重键从商品名改为行键。`class_count` 把匹配 `class_pred` 的购物车行的 `qty` 累加为单位证据。
 3. `Ledger.evaluate`：新增 `class_count` 分支，单位数 ≥ `n` 为真。`distinct_witnesses` 不变。同款 N 杯用一个 `class_count`，不拆成多个同款槽位。
 4. `og/project.py`：不需要改。`cart_lines[].qty` 已有，`cart_consistent` 已用 badge 校验。基线不会因此漂移。
-5. 回放与测试：`scripts/project_replay.py`（约第 255–266 行，按名字绑定）、`scripts/replay_og_ledger.py`、`tests/test_og_cycle.py` 与 `tests/test_og_ledger.py` 中的 `Predicate(..., qty=1)`。
+5. 回放与测试：`scripts/project_replay.py`（约第 255–266 行，按名字绑定）、`scripts/replay_og_ledger.py`、`tests/test_og_cycle.py` 与 `tests/test_og_ledger.py` 中的 `Predicate(..., qty=1)`（`qty` 参数已于 2026-12-04 移除，相应调用已改）。
 6. 加购不在 og cycle 的范围内。若要自动"增加"数量，需在 `profiles/meituan.json` 增加按钮角色，并让 `pick` 支持它。当前 profile 只有 `stepper_qty` 正则。
 7. 文档：本节、§5 映射表（加入 `class_count`）、第 10 节第 10 项、`refactor-plan.md` 的 2.0 排期。
 8. 编译器规则：同款 N≥2 编译为一个 `class_count`。单槽位加 N≥2 的请求在编译时拒绝，并由 Host 询问用户。
@@ -503,7 +503,7 @@ TaskSpec 定义规则，runtime 只产生下面这几种终态或暂停状态。
 - **N 的上限**与 `limits` 的关系。
 
 **实施顺序**：
-1. 删除 `Predicate.qty`，旧键报错。独立，改动最小。
+1. ~~删除 `Predicate.qty`，旧键报错~~（已完成，见 `og/ledger.py` 的 `Predicate.from_dict`）。
 2. 新增 `class_count` 与合成测试：一行 `qty=2`、`n=2` 为 DONE；`n=3` 不 DONE；两行各 1 杯、`n=2` 为 DONE。
 3. `ingest` 改为行键去重，写入单位证据。
 4. 回放脚本对齐。

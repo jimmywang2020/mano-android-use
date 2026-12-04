@@ -38,8 +38,8 @@ def _dual_drink_target() -> Target:
     return Target(
         predicates=[
             Predicate("p_store", "store", "brand_match", True, ref="bind.store.brand"),
-            Predicate("p_sku1", "cart", "class_exists", True, ref="bind.skus[slot=sku1].class_pred", qty=1),
-            Predicate("p_sku2", "cart", "class_exists", True, ref="bind.skus[slot=sku2].class_pred", qty=1),
+            Predicate("p_sku1", "cart", "class_exists", True, ref="bind.skus[slot=sku1].class_pred"),
+            Predicate("p_sku2", "cart", "class_exists", True, ref="bind.skus[slot=sku2].class_pred"),
             Predicate("p_distinct", "cart", "distinct_witnesses", True, refs=["p_sku1", "p_sku2"]),
             Predicate("p_surface", "checkout", "state", False, expr="ready_to_checkout"),
         ],
@@ -390,3 +390,22 @@ def test_from_dict_rejects_wrong_schema():
     d["schema"] = "og.v9"
     with pytest.raises(ValueError):
         Ledger.from_dict(d)
+
+
+def test_predicate_has_no_qty_field_and_serializes_without_it():
+    p = Predicate("p_sku1", "cart", "class_exists", True, ref="bind.skus[slot=sku1].class_pred")
+    assert not hasattr(p, "qty")
+    assert "qty" not in p.to_dict()
+
+
+def test_predicate_from_dict_rejects_stored_qty_instead_of_dropping_it():
+    # A stored qty means a count was intended; silently ignoring it would turn 2 cups into 1.
+    stored = {"id": "p_sku1", "on": "cart", "kind": "class_exists", "hard": True,
+              "ref": "bind.skus[slot=sku1].class_pred", "qty": 2}
+    with pytest.raises(ValueError, match="qty"):
+        Predicate.from_dict(stored)
+
+
+def test_predicate_roundtrip_without_qty():
+    p = Predicate("p_sku1", "cart", "class_exists", True, ref="bind.skus[slot=sku1].class_pred")
+    assert Predicate.from_dict(p.to_dict()) == p

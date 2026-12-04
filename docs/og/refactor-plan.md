@@ -104,7 +104,7 @@ Last updated: 2026-12-04（核对 `67a28f8` 之后的状态）。
 - TaskSpec 编译器（TaskSpec → Ledger），实现第 5 节的映射。
 - 已完成：`cycle.py` 读取 `Limits`（`max_steps=10`、`max_wall_s=90`，与 taskspec §6 一致），替代硬编码的 `max_steps=8`；墙钟在每步前检查；耗尽返回 `BUDGET_EXHAUSTED`（原 `MAX_STEPS`，与 taskspec §9 一致）。见 `src/mano_android_use/og/cycle.py` 的 `Limits`、`tests/test_og_cycle.py` 的 `test_cycle_wall_budget_stops_before_next_step`。
 - 已决定（taskspec 第 10 节第 9–11 项）：谓词命名分两层（TaskSpec 用 `item_exists` / `attrs`，Ledger 用 `class_exists` / `class_pred`）；v0 删除 `qty`；同款多杯 v0 不支持，TaskSpec 拒绝并让 Host 问用户。
-- 待实现：新增 `class_count` 谓词（对匹配 `class_pred` 的购物车行求 `qty` 之和，要求 `≥ N`，数据来自 `cart_lines[].qty`）；删除 `Predicate.qty` 字段；TaskSpec 拒绝同款多杯任务；之后再支持同款多杯。
+- 待实现：新增 `class_count` 谓词（对匹配 `class_pred` 的购物车行求 `qty` 之和，要求 `≥ N`，数据来自 `cart_lines[].qty`）；`Predicate.qty` 字段已删除（`og/ledger.py`，旧键报错）；TaskSpec 拒绝同款多杯任务；之后再支持同款多杯。
 - 审批通道设计（payment-enablement 第 5 项，开启支付前的阻塞项）。
 - 设备锁（第 12 节，暂缓）。
 - 多对象任务（第 15 节，未决）。

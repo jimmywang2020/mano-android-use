@@ -264,7 +264,6 @@ class Predicate:
     ref: str | None = None
     refs: list[str] | None = None
     expr: str | None = None
-    qty: int | None = None
 
     def validate_shape(self) -> None:
         if self.kind not in PREDICATE_KINDS:
@@ -278,7 +277,7 @@ class Predicate:
 
     def to_dict(self) -> dict[str, Any]:
         out: dict[str, Any] = {"id": self.id, "on": self.on, "kind": self.kind, "hard": self.hard}
-        for k in ("ref", "refs", "expr", "qty"):
+        for k in ("ref", "refs", "expr"):
             v = getattr(self, k)
             if v is not None:
                 out[k] = v
@@ -286,6 +285,14 @@ class Predicate:
 
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> "Predicate":
+        # qty was removed in og.v0 (taskspec 10.2). Reject it loudly instead of ignoring it:
+        # a stored "qty" means a count was intended, and silently dropping it would turn a
+        # 2-cup request into a 1-cup one.
+        if "qty" in d:
+            raise ValueError(
+                f"predicate {d.get('id')!r}: 'qty' is no longer supported; "
+                "counting predicates (class_count) are not implemented yet, see taskspec 10.2"
+            )
         return cls(**d)
 
 
