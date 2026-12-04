@@ -252,13 +252,18 @@ def replay_session(
                 for line in obs["cart_lines"]:
                     if not line["name"]:
                         continue
+                    # Row identity = name + normalized spec line (same as og/cycle.ingest).
+                    # attrs only match the class; they cannot separate same-attrs rows.
+                    clean_name = _WS_RE.sub("", line["name"])
+                    spec = line.get("spec") or ""
+                    sku_id = f"{led.bind.locked.brand}|{clean_name}" + (f"|{spec}" if spec else "")
+                    if sku_id in {w.sku_id for w in led.witnesses.values()}:
+                        continue  # this row is already a witness for some slot
                     for pid in ("p_sku1", "p_sku2"):
                         if pid in led.witnesses:
                             continue
                         sku = led.bind.sku(pid.replace("p_", ""))
                         if sku.matches(line["attrs"]):
-                            clean_name = _WS_RE.sub("", line["name"])
-                            sku_id = f"{led.bind.locked.brand}|{clean_name}"
                             try:
                                 led.bind_witness(pid, sku_id, line["attrs"])
                             except ValueError:

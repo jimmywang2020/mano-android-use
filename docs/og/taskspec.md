@@ -483,7 +483,7 @@ TaskSpec 定义规则，runtime 只产生下面这几种终态或暂停状态。
 ### 10.2 同款多杯：后续支持的盘点（未实现）
 
 **现状（2026-12-04 实测）**：
-- `ingest`（`og/cycle.py`）按商品名去重（`used` 集合）。同款一行 `qty=2` 时，只绑定第一个槽位，第二个槽位绑不上，任务不 DONE。
+- `ingest`（`og/cycle.py`）按行键（商品名 + 规格原文）去重（`used` 集合，2026-12-04 起）。同款一行 `qty=2` 时，只绑定第一个槽位，第二个槽位绑不上，任务不 DONE。
 - 两个同款槽位、两行各 1 杯时，能 DONE。
 - **误判风险**：若 TaskSpec 把"2 杯美式"写成一个槽位，`evaluate` 只要求一个 witness，1 杯就判 DONE。在 TaskSpec 编译器实现之前，Host 不应发送这类任务。
 
@@ -492,7 +492,7 @@ TaskSpec 定义规则，runtime 只产生下面这几种终态或暂停状态。
 2. `og/cycle.py` 的 `ingest`：去重键从商品名改为行键。`class_count` 把匹配 `class_pred` 的购物车行的 `qty` 累加为单位证据。
 3. `Ledger.evaluate`：新增 `class_count` 分支，单位数 ≥ `n` 为真。`distinct_witnesses` 不变。同款 N 杯用一个 `class_count`，不拆成多个同款槽位。
 4. `og/project.py`：不需要改。`cart_lines[].qty` 已有，`cart_consistent` 已用 badge 校验。基线不会因此漂移。
-5. 回放与测试：`scripts/project_replay.py`（约第 255–266 行，按名字绑定）、`scripts/replay_og_ledger.py`、`tests/test_og_cycle.py` 与 `tests/test_og_ledger.py` 中的 `Predicate(..., qty=1)`（`qty` 参数已于 2026-12-04 移除，相应调用已改）。
+5. 回放与测试：`scripts/project_replay.py`（约第 255–270 行）已于 2026-12-04 改为行键（名字 + 规格原文），证人 ID 与 `ingest` 一致，并跳过已绑定为其他槽位证人的行。`scripts/replay_og_ledger.py` 不在对齐范围内：它从 journal 的标签文本回放，标签不含规格行，无法使用行键，且当前没有脚本调用它。`tests/test_og_cycle.py` 与 `tests/test_og_ledger.py` 中的 `Predicate(..., qty=1)`（`qty` 参数已于 2026-12-04 移除，相应调用已改）。
 6. 加购不在 og cycle 的范围内。若要自动"增加"数量，需在 `profiles/meituan.json` 增加按钮角色，并让 `pick` 支持它。当前 profile 只有 `stepper_qty` 正则。
 7. 文档：本节、§5 映射表（加入 `class_count`）、第 10 节第 10 项、`refactor-plan.md` 的 2.0 排期。
 8. 编译器规则：同款 N≥2 编译为一个 `class_count`。单槽位加 N≥2 的请求在编译时拒绝，并由 Host 询问用户。
@@ -507,7 +507,7 @@ TaskSpec 定义规则，runtime 只产生下面这几种终态或暂停状态。
 1. ~~删除 `Predicate.qty`，旧键报错~~（已完成，见 `og/ledger.py` 的 `Predicate.from_dict`）。
 2. ~~新增 `class_count` 与合成测试~~（已完成，`og/ledger.py` 的 `_class_count_ok`，测试见 `tests/test_og_class_count.py`）：一行 `qty=2`、`n=2` 为 DONE；`n=3` 不 DONE；两行各 1 杯、`n=2` 为 DONE；未验证不判定；不锁定。证据仍未扩展为单位列表，那是第 3 项（需要身份键决定）。
 3. ~~`ingest` 改为行键去重~~（已完成，2026-12-04）：行键为"商品名 + 规格行原文"（`project.py` 的 `normalize_spec`，`ingest` 去重键为 `(名字, 规格)`，证人 ID 为 `品牌|名字|规格`），不用 `attrs`。真机样本两行分别绑定两个槽位，见 `tests/test_og_cart_identity.py`。样本与理由见上面"单位身份键"条目。
-4. 回放脚本对齐。
+4. ~~回放脚本对齐~~（已完成，2026-12-04）：`scripts/project_replay.py` 使用与 `ingest` 相同的行键与证人 ID 格式。在 `--day 20261204` 的真实回放上，唯一差异是同款两行的证人 ID 现在带规格后缀，判定结果不变。`replay_og_ledger.py` 不对齐，见第 5 项。
 5. 编译器实现后，实现同款 N≥2 的编译与拒绝规则。
 6. 更新 §5、§10 与 `refactor-plan.md`。
 
