@@ -180,6 +180,8 @@ def run_cycle(
             facts = {
                 "store_brand": obs.store["brand"] if obs.store else (ledger.bind.locked.brand if ledger.bind.locked else None),
                 "verified": _verified(obs),
+                # Same observation as "verified": class_count is recomputed from it (taskspec 10.2).
+                "cart_lines": obs.cart_lines,
             }
             res = ledger.evaluate(facts)
             if res.done:

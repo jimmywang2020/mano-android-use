@@ -504,7 +504,7 @@ TaskSpec 定义规则，runtime 只产生下面这几种终态或暂停状态。
 
 **实施顺序**：
 1. ~~删除 `Predicate.qty`，旧键报错~~（已完成，见 `og/ledger.py` 的 `Predicate.from_dict`）。
-2. 新增 `class_count` 与合成测试：一行 `qty=2`、`n=2` 为 DONE；`n=3` 不 DONE；两行各 1 杯、`n=2` 为 DONE。
+2. ~~新增 `class_count` 与合成测试~~（已完成，`og/ledger.py` 的 `_class_count_ok`，测试见 `tests/test_og_class_count.py`）：一行 `qty=2`、`n=2` 为 DONE；`n=3` 不 DONE；两行各 1 杯、`n=2` 为 DONE；未验证不判定；不锁定。证据仍未扩展为单位列表，那是第 3 项（需要身份键决定）。
 3. `ingest` 改为行键去重，写入单位证据。
 4. 回放脚本对齐。
 5. 编译器实现后，实现同款 N≥2 的编译与拒绝规则。

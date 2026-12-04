@@ -41,7 +41,7 @@ HINT_STATUS_REJECTED = "rejected_by_hard_bind"
 
 # --- target -----------------------------------------------------------------
 
-PREDICATE_KINDS = frozenset({"brand_match", "class_exists", "distinct_witnesses", "state"})
+PREDICATE_KINDS = frozenset({"brand_match", "class_exists", "class_count", "distinct_witnesses", "state"})
 FORBID_ACTIONS = frozenset({"halt_need_human", "reject_no_bypass"})
 
 _REF_BRAND = "bind.store.brand"
@@ -264,12 +264,20 @@ class Predicate:
     ref: str | None = None
     refs: list[str] | None = None
     expr: str | None = None
+    n: int | None = None  # class_count only: required units (>= 1)
 
     def validate_shape(self) -> None:
         if self.kind not in PREDICATE_KINDS:
             raise ValueError(f"predicate {self.id}: unknown kind {self.kind!r}")
         if self.kind == "class_exists" and not self.ref:
             raise ValueError(f"predicate {self.id}: class_exists needs ref")
+        if self.kind == "class_count":
+            if not self.ref:
+                raise ValueError(f"predicate {self.id}: class_count needs ref")
+            if isinstance(self.n, bool) or not isinstance(self.n, int) or self.n < 1:
+                raise ValueError(f"predicate {self.id}: class_count needs integer n >= 1, got {self.n!r}")
+        elif self.n is not None:
+            raise ValueError(f"predicate {self.id}: n is only valid for class_count")
         if self.kind == "distinct_witnesses" and (not self.refs or len(self.refs) < 2):
             raise ValueError(f"predicate {self.id}: distinct_witnesses needs >= 2 refs")
         if self.kind == "state" and not self.expr:
@@ -277,7 +285,7 @@ class Predicate:
 
     def to_dict(self) -> dict[str, Any]:
         out: dict[str, Any] = {"id": self.id, "on": self.on, "kind": self.kind, "hard": self.hard}
-        for k in ("ref", "refs", "expr"):
+        for k in ("ref", "refs", "expr", "n"):
             v = getattr(self, k)
             if v is not None:
                 out[k] = v
@@ -353,7 +361,7 @@ class Target:
             p.validate_shape()
             if p.kind == "brand_match" and p.ref != _REF_BRAND:
                 raise ValueError(f"predicate {p.id}: brand_match ref must be {_REF_BRAND}")
-            if p.kind == "class_exists":
+            if p.kind in ("class_exists", "class_count"):
                 m = _REF_SKU.match(p.ref or "")
                 if not m:
                     raise ValueError(f"predicate {p.id}: bad class_exists ref {p.ref!r}")
@@ -544,6 +552,8 @@ class Ledger:
                 ok = self.bind.brand.matches(facts.get("store_brand"))
             elif p.kind == "class_exists":
                 ok = p.id in self.witnesses
+            elif p.kind == "class_count":
+                ok = self._class_count_ok(p, facts)
             elif p.kind == "distinct_witnesses":
                 refs = p.refs or []
                 ok = all(r in self.witnesses for r in refs) and len({self.witnesses[r].sku_id for r in refs}) == len(refs)
@@ -563,6 +573,21 @@ class Ledger:
             done=done,
             halt=halt,
         )
+
+    def _class_count_ok(self, p: Predicate, facts: dict[str, Any]) -> bool:
+        """Recomputed on every evaluation from the same observation that sets ``verified``.
+
+        Not latched and no snapshot is kept (taskspec 10.2). An observation that is not
+        verified means "not yet decidable": False, never a fallback to an older count.
+        """
+        if not facts.get("verified"):
+            return False
+        sku = self.bind.sku(_REF_SKU.match(p.ref or "").group(1))
+        units = 0
+        for line in facts.get("cart_lines") or []:
+            if sku.matches(line.get("attrs") or {}):
+                units += int(line.get("qty") or 0)
+        return units >= (p.n or 0)
 
     def record_forbid_hit(self, forbid_id: str, detail: dict[str, Any]) -> None:
         entry = {"seq": self._next_seq(), "event": "forbid", "forbid": forbid_id, "detail": detail}
