@@ -183,3 +183,42 @@ def test_resolve_tap_keeps_action_button():
     assert hit is not None
     assert (hit.get("hit") or {}).get("text") == "加入购物车"
     assert (hit.get("hit") or {}).get("class") == "Button"
+
+
+def test_tree_match_folds_fullwidth_parentheses():
+    """Meituan mixes （）and () in one label; tree shortcut must still hit."""
+    xml = """<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
+<hierarchy rotation="0">
+  <node class="android.widget.FrameLayout" package="com.sankuai.meituan" bounds="[0,0][1080,2400]">
+    <node class="a" text="瑞幸咖啡(勤诚达大厦店)" clickable="true"
+          bounds="[114,318][564,375]" package="com.sankuai.meituan"/>
+    <node class="a" text="茶百道（兴东 24h 店）" clickable="false"
+          bounds="[414,762][945,843]" package="com.sankuai.meituan"/>
+  </node>
+</hierarchy>
+"""
+    # half-width query -> full-width-free node text (suggestion row)
+    hit = resolve_tap_target(xml, "瑞幸咖啡(勤诚达大厦店)", package="com.sankuai.meituan")
+    assert hit is not None
+    assert (hit["x"], hit["y"]) == (339, 346)
+    # full-width query -> half-width node text (symmetry)
+    hit2 = resolve_tap_target(xml, "瑞幸咖啡（勤诚达大厦店）", package="com.sankuai.meituan")
+    assert hit2 is not None and (hit2["x"], hit2["y"]) == (339, 346)
+    # full-width label on screen, half-width query from goal
+    hits = find_by_text(xml, "茶百道(兴东 24h 店)", package="com.sankuai.meituan")
+    assert len(hits) == 1
+
+
+def test_tree_match_ignores_spaces_inside_label():
+    """Meituan row: 茶百道（兴东24h店） while the goal writes 茶百道（兴东 24h 店）."""
+    xml = """<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
+<hierarchy rotation="0">
+  <node class="android.widget.FrameLayout" package="com.sankuai.meituan" bounds="[0,0][1080,2400]">
+    <node class="a" text="茶百道（兴东24h店）" clickable="true"
+          bounds="[114,417][522,474]" package="com.sankuai.meituan"/>
+  </node>
+</hierarchy>
+"""
+    hit = resolve_tap_target(xml, "茶百道（兴东 24h 店）", package="com.sankuai.meituan")
+    assert hit is not None
+    assert (hit["x"], hit["y"]) == (318, 445)

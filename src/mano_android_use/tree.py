@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 import xml.etree.ElementTree as ET
 from typing import Any, Iterable
 
@@ -368,17 +369,30 @@ def summarize(package: str, nodes: list[dict[str, Any]]) -> str:
     return "; ".join(bits)
 
 
+def _fold(s: str) -> str:
+    """Match-only normalisation: NFKC folds full-width（）→() and similar, and all
+    whitespace is dropped (apps render ``兴东 24h 店`` and ``兴东24h店`` both).
+
+    Meituan (and other CN apps) mix ``（）`` and ``()`` and inconsistent spaces in
+    one label, e.g. ``茶百道（兴东 24h 店）`` vs ``茶百道（兴东24h店）``. Only used
+    for substring matching, never for display.
+    """
+    return re.sub(r"\s+", "", unicodedata.normalize("NFKC", str(s or "")))
+
+
 def find_by_text(xml: str, query: str, *, limit: int = 10, package: str | None = None) -> list[dict[str, Any]]:
     """Find nodes whose text/desc/resource-id contains query (case-sensitive substring)."""
-    q = query.strip()
+    q = _fold(query)
     if not q:
         return []
     hits = []
     for node in compact_nodes(xml, max_nodes=500, package=package):
-        blob = " ".join(
-            str(x)
-            for x in (node.get("text"), node.get("desc"), node.get("resource_id"))
-            if x
+        blob = _fold(
+            " ".join(
+                str(x)
+                for x in (node.get("text"), node.get("desc"), node.get("resource_id"))
+                if x
+            )
         )
         if q in blob:
             hits.append(node)
@@ -502,7 +516,7 @@ def resolve_tap_target(
     search-box path over a short submit Button (avoids Meituan-style default-term
     search). Does not change long action Buttons such as「加入购物车」.
     """
-    q = (query or "").strip()
+    q = _fold(query)
     if not q:
         return None
     nodes = iter_interesting_nodes(xml, package=package)
@@ -516,7 +530,7 @@ def resolve_tap_target(
 
     labeled: list[dict[str, Any]] = []
     for n in nodes:
-        if q in _node_blob(n):
+        if q in _fold(_node_blob(n)):
             labeled.append(n)
         if len(labeled) >= limit:
             break
@@ -524,7 +538,7 @@ def resolve_tap_target(
         return None
 
     def _owns_query(n: dict[str, Any]) -> bool:
-        return q in _node_blob(n)
+        return q in _fold(_node_blob(n))
 
     def _is_bottom_chrome(n: dict[str, Any]) -> bool:
         """Wide AND tall strip in the lower half — DiDi operation_view / 代叫."""
