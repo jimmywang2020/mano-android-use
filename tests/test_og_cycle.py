@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from mano_android_use.og import Bind, BrandBind, Forbid, Ledger, Predicate, SkuBind, Stop, Target
-from mano_android_use.og.cycle import run_cycle
+from mano_android_use.og.cycle import Limits, run_cycle
 from mano_android_use.og.guard import (
     Decision,
     VERDICT_HANDOFF,
@@ -381,6 +381,33 @@ def test_cycle_inconsistent_cart_never_done():
 def test_cycle_max_steps_bounds_recovery_loop():
     led = _dual_ledger()
     dev = FakeDevice([ERROR])  # error never clears: must stop, not spin
-    res = run_cycle(dev, led, profile=PROFILE, density=480, max_steps=3)
-    assert res.status == "MAX_STEPS"
+    res = run_cycle(dev, led, profile=PROFILE, density=480, limits=Limits(max_steps=3))
+    assert res.status == "BUDGET_EXHAUSTED"
     assert len(dev.taps) == 3
+
+
+def test_cycle_default_limits_are_taskspec_defaults():
+    assert Limits() == Limits(max_steps=10, max_wall_s=90.0)
+
+
+def test_cycle_wall_budget_stops_before_next_step():
+    led = _dual_ledger()
+    dev = FakeDevice([ERROR])
+    ticks = iter([0.0, 0.5, 5.0])  # t0, then two checks: second one is past the budget
+    res = run_cycle(
+        dev, led, profile=PROFILE, density=480,
+        limits=Limits(max_steps=10, max_wall_s=5.0), clock=lambda: next(ticks),
+    )
+    assert res.status == "BUDGET_EXHAUSTED"
+    assert "wall budget" in res.reason
+    assert len(dev.taps) == 1  # one step ran, then the wall budget stopped the loop
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [{"max_steps": 0}, {"max_steps": -1}, {"max_steps": True}, {"max_steps": 2.5},
+     {"max_wall_s": 0}, {"max_wall_s": -3}, {"max_wall_s": "90"}],
+)
+def test_limits_reject_non_positive_or_wrong_types(kwargs):
+    with pytest.raises(ValueError):
+        Limits(**kwargs)

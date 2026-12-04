@@ -18,6 +18,8 @@ Terminal statuses:
 from __future__ import annotations
 
 import re
+import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
@@ -46,6 +48,28 @@ class Device(Protocol):
     def screenshot(self) -> str: ...
 
     def tap(self, x: int, y: int) -> None: ...
+
+
+@dataclass(frozen=True)
+class Limits:
+    """Per-run budget (taskspec §6). Defaults are the agreed TaskSpec defaults.
+
+    Host may lower these freely. Raising them above the defaults needs the user's
+    say-so, which is the TaskSpec compiler's job (not enforced here).
+    """
+
+    max_steps: int = 10
+    max_wall_s: float = 90.0
+
+    def __post_init__(self) -> None:
+        if isinstance(self.max_steps, bool) or not isinstance(self.max_steps, int) or self.max_steps <= 0:
+            raise ValueError(f"limits.max_steps must be a positive int, got {self.max_steps!r}")
+        if (
+            isinstance(self.max_wall_s, bool)
+            or not isinstance(self.max_wall_s, (int, float))
+            or self.max_wall_s <= 0
+        ):
+            raise ValueError(f"limits.max_wall_s must be a positive number, got {self.max_wall_s!r}")
 
 
 @dataclass
@@ -116,11 +140,25 @@ def run_cycle(
     *,
     profile: Profile,
     density: float,
-    max_steps: int = 8,
+    limits: Limits = Limits(),
     reobserve_limit: int = 1,
+    clock: Callable[[], float] = time.monotonic,
 ) -> CycleResult:
+    """Run until a terminal status or the budget in ``limits`` is spent.
+
+    The wall budget is checked before each step (a step in flight is not interrupted).
+    Exhausting either budget returns ``BUDGET_EXHAUSTED`` (taskspec §9), never a silent stop.
+    """
     steps: list[dict[str, Any]] = []
-    for _ in range(max_steps):
+    t0 = clock()
+    for _ in range(limits.max_steps):
+        elapsed = clock() - t0
+        if elapsed >= limits.max_wall_s:
+            return CycleResult(
+                "BUDGET_EXHAUSTED",
+                f"wall budget {limits.max_wall_s}s exhausted after {elapsed:.1f}s",
+                steps,
+            )
         xml, obs, dec = sense(
             device, ledger, profile=profile, density=density, reobserve_limit=reobserve_limit
         )
@@ -161,4 +199,6 @@ def run_cycle(
             continue
         return CycleResult("NO_ACTION", act.reason, steps)
 
-    return CycleResult("MAX_STEPS", f"no terminal state within {max_steps} steps", steps)
+    return CycleResult(
+        "BUDGET_EXHAUSTED", f"no terminal state within {limits.max_steps} steps", steps
+    )

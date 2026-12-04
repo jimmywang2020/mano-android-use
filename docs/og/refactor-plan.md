@@ -18,8 +18,12 @@ Last updated: 2026-12-04（核对 `67a28f8` 之后的状态）。
 
 ## 第 0 步：回放基线（已完成）
 
-- 脚本：`scripts/og_baseline.py`。`--write` 生成基线，`--check` 与基线逐步对比，有变化则退出码为 1。
-- 基线文件：`docs/og/baseline/replay-baseline.json`，覆盖 `runs/*/step-*.xml` 全部 2239 步。每一步记录 surface、cart_consistent、cart_panel、cart_badge。
+- 脚本：`scripts/og_baseline.py`。
+  - `--check`：只对基线里已有的步骤做比较；已有步骤有变化或消失则退出码为 1。`runs/` 里新出现的步骤只报告为 `NEW`，不算失败。
+  - `--add RUN_ID ...`：显式加入新 run 的步骤。只接受 journal 里有 `device_fingerprint`、density 等于参考值 480、且无 Override 的 run；2i 之前的 run 没有该事件，会被拒绝。
+  - `--write`：从全部 run 重新生成基线，会改变冻结集，只在明确要重置时使用。
+- 基线文件：`docs/og/baseline/replay-baseline.json`。冻结集最初为 2239 步（写于 2026-12-04 01:25）；之后经 `--add` 加入 3 步（run `20261204-023846-4bf330` 的 step-01、step-03，run `20261204-024147-839c88` 的 step-01，两段购物车屏为同一家店同一屏，只是两次采样），现为 2242 步。每一步记录 surface、cart_consistent、cart_panel、cart_badge。
+- 未加入基线的 run：`20261204-021953-1ee1fe`（无 journal 指纹，密度无法证明，不纳入）。2i 之前的历史 run 同样不能用 `--add` 加入。
 - 聚合数字：`cart_panel` 27 步，`cart_consistent=True` 27 步，`unknown` 246 步（不是此前记录的 48，那是 877 步的子集，口径不同，已修正）。
 - 样本来源：journal 里没有记录设备序列号或 density，**无法从数据确认样本全部来自当前这台 480dpi 设备**。分辨率上 XML 的最大 bounds 是 1080×2412，与之一致。
 - 每个子步骤后运行 `--check`，结果必须为 OK（2f 除外，2f 只允许 checkout 步的 surface 或终态变化，需逐条说明）。
@@ -98,7 +102,7 @@ Last updated: 2026-12-04（核对 `67a28f8` 之后的状态）。
 以下工作已经确定要做，但顺序和时间还没有排定：
 
 - TaskSpec 编译器（TaskSpec → Ledger），实现第 5 节的映射。
-- `cycle.py` 读取 `limits`，替代硬编码的 `max_steps=8`。
+- 已完成：`cycle.py` 读取 `Limits`（`max_steps=10`、`max_wall_s=90`，与 taskspec §6 一致），替代硬编码的 `max_steps=8`；墙钟在每步前检查；耗尽返回 `BUDGET_EXHAUSTED`（原 `MAX_STEPS`，与 taskspec §9 一致）。见 `src/mano_android_use/og/cycle.py` 的 `Limits`、`tests/test_og_cycle.py` 的 `test_cycle_wall_budget_stops_before_next_step`。
 - 已决定（taskspec 第 10 节第 9–11 项）：谓词命名分两层（TaskSpec 用 `item_exists` / `attrs`，Ledger 用 `class_exists` / `class_pred`）；v0 删除 `qty`；同款多杯 v0 不支持，TaskSpec 拒绝并让 Host 问用户。
 - 待实现：新增 `class_count` 谓词（对匹配 `class_pred` 的购物车行求 `qty` 之和，要求 `≥ N`，数据来自 `cart_lines[].qty`）；删除 `Predicate.qty` 字段；TaskSpec 拒绝同款多杯任务；之后再支持同款多杯。
 - 审批通道设计（payment-enablement 第 5 项，开启支付前的阻塞项）。
