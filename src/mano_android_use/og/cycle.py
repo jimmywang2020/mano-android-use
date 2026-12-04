@@ -253,15 +253,20 @@ def run_cycle(
     limits: Limits = Limits(),
     reobserve_limit: int = 1,
     clock: Callable[[], float] = time.monotonic,
+    ctx: StoreContext | None = None,
 ) -> CycleResult:
     """Run until a terminal status or the budget in ``limits`` is spent.
 
     The wall budget is checked before each step (a step in flight is not interrupted).
     Exhausting either budget returns ``BUDGET_EXHAUSTED`` (taskspec §9), never a silent stop.
+
+    ``ctx`` is the store context of the task. A caller that runs the cycle in several calls
+    (the store header first, the cart later) passes the same object each time; it is mutated.
     """
     steps: list[dict[str, Any]] = []
     t0 = clock()
-    ctx = StoreContext()
+    if ctx is None:
+        ctx = StoreContext()
     pending: tuple[tuple[str, str], int] | None = None  # (row key, qty) before the last "+1" tap
     no_effect = 0
     for _ in range(limits.max_steps):

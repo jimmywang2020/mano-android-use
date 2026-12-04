@@ -190,6 +190,19 @@ def test_run_cycle_reports_the_context_it_saw_on_drift():
     assert OTHER in res.reason
 
 
+def test_run_cycle_shared_context_carries_the_store_into_the_cart_call():
+    """Live flow: the store header is read in one call, the cart drawer (no store name) in a later call."""
+    led = _count_ledger(2)
+    ctx = StoreContext()
+    first = run_cycle(T.FakeDevice([_header(LOCK)]), led, profile=PROFILE, density=480, ctx=ctx)
+    assert first.status == "NO_ACTION"  # store header has no pick rule; the lock is set by ingest
+    assert led.bind.locked is not None and ctx.branch == LOCK
+    dev = T.FakeDevice([_cart(*_rows(ICE_AMERICANO), badge=1), _cart(*_rows(ICE_AMERICANO, qty=2), badge=2)])
+    res = run_cycle(dev, led, profile=PROFILE, density=480, ctx=ctx)
+    assert res.status == "DONE"
+    assert dev.taps == [(975, 1000)]
+
+
 # ---------------------------------------------------------------------------
 # "+1" on a cart row
 # ---------------------------------------------------------------------------
