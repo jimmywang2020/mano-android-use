@@ -150,6 +150,10 @@ class SuccessCheck:
             and not self.forbid_labels
         )
 
+    def has_positive_assertion(self) -> bool:
+        """True when Host gave package / labels_any / labels_all (not forbid-only)."""
+        return bool(self.package or self.labels_any or self.labels_all)
+
     def to_dict(self) -> dict[str, Any]:
         out: dict[str, Any] = {}
         if self.package:

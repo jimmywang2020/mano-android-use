@@ -569,3 +569,78 @@ def test_cart_count_passes_with_labels_all_sku():
         summary="package=com.sankuai.meituan; labels=[点菜, 豆乳米麻薯, 已添加1件]",
     )
     assert v.ok is True
+
+
+def test_terminate_success_without_positive_check_is_vetoed(monkeypatch, tmp_path: Path):
+    """Phase AG: bare terminate:success with no Host labels must not GOAL_REACHED."""
+    shot = tmp_path / "shot.png"
+    shot.write_bytes(b"PNG")
+
+    class _S:
+        run_id = "r"
+        run_dir = tmp_path
+        last_size = (100, 100)
+        last_xml = "<hierarchy/>"
+        last_package = "com.sankuai.meituan"
+        _step = 0
+        _shot = shot
+
+        def ensure_awake(self, *, auto_wake=True):
+            return {"awake": True, "wakefulness": "Awake", "ok": True, "woke": False}
+
+        def observe(
+            self,
+            detail="tree",
+            max_nodes=80,
+            bump_step=True,
+            capture_mode=None,
+        ):
+            mode = capture_mode or (
+                "tree" if detail == "tree" else ("shot" if detail == "screenshot" else "full")
+            )
+            if bump_step:
+                self._step += 1
+            return {
+                "step": self._step or 1,
+                "summary": "package=com.sankuai.meituan; labels=[首页]",
+                "package": "com.sankuai.meituan",
+                "safety": {"allow": True, "code": "OK", "reason": ""},
+                "screenshot_path": str(self._shot) if mode in {"full", "shot"} else "",
+                "capture_mode": mode,
+                "tree_compact": [{"text": "首页"}],
+                "observe_breakdown": {"capture_mode": mode, "screenshot_ms": 0, "xml_ms": 1},
+            }
+
+        def log_event(self, row):
+            pass
+
+    class _G:
+        model = "fake"
+
+        def propose(self, image, instruction):
+            from mano_android_use.grounder import GrounderResult
+
+            assert "Do NOT return terminate:success" in instruction
+            return GrounderResult(
+                True, "fake", {"action": "terminate", "status": "success"}, "{}"
+            )
+
+    monkeypatch.setattr("mano_android_use.run_loop.Grounder", lambda model=None: _G())
+    res = android_run(
+        _S(),
+        "open anything",
+        max_steps=3,
+        stuck_same_summary=0,
+        success_check=None,
+    )
+    assert res.status in {"BUDGET_EXCEEDED", TERMINAL_STUCK}
+    assert any(h.get("terminate_vetoed") for h in res.history)
+    assert any(
+        h.get("terminate_veto_reason") == "no_positive_success_check" for h in res.history
+    )
+
+
+def test_has_positive_assertion_helper():
+    assert SuccessCheck(labels_all=["点菜"]).has_positive_assertion()
+    assert not SuccessCheck(forbid_labels=["去结算支付"]).has_positive_assertion()
+    assert not SuccessCheck().has_positive_assertion()
