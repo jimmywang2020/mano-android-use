@@ -866,18 +866,34 @@ def _instruction(
     goal_context: str = "",
     progress: dict[str, Any] | None = None,
     digest_labels: list[str] | None = None,
+    som_block: str = "",
 ) -> str:
     parts: list[str] = []
     if goal_context.strip():
         parts.append(goal_context.strip())
+    has_positive = bool(
+        success_check and success_check.has_positive_assertion()
+    )
+    if has_positive:
+        terminate_line = (
+            "Propose the single next UI action toward the goal. "
+            "Only return {\"action\":\"terminate\",\"status\":\"success\"} when the "
+            "external success_check labels are clearly visible on screen. "
+            "Never pay, confirm payment, or submit an order."
+        )
+    else:
+        # No Host proof → model terminate:success is vetoed in the loop; do not invite it.
+        terminate_line = (
+            "Propose the single next UI action toward the goal. "
+            "Do NOT return terminate:success — keep acting until a visible UI change "
+            "matches the goal (Host did not provide positive success labels). "
+            "Never pay, confirm payment, or submit an order."
+        )
     parts.extend(
         [
             f"User goal: {goal}",
             f"Step {step}/{max_steps}. Current screen summary: {summary}",
-            "Propose the single next UI action toward the goal. "
-            "If the goal is already achieved, return "
-            '{"action":"terminate","status":"success"}. '
-            "Never pay, confirm payment, or submit an order.",
+            terminate_line,
         ]
     )
     # Short RunMemory view for Grounder (format on demand; keep token-light).
@@ -885,6 +901,8 @@ def _instruction(
     labels = [str(x).strip() for x in (digest_labels or []) if str(x).strip()]
     if labels:
         parts.append("Screen digest labels: " + ", ".join(labels[:16]) + ".")
+    if som_block.strip():
+        parts.append(som_block.strip())
     if success_check and not success_check.is_empty():
         parts.append(
             "External success_check (must hold before success is accepted): "
@@ -1944,6 +1962,29 @@ def android_run(
                 steps=step,
                 reason="observe upgrade produced no screenshot for grounder",
             )
+        # Phase AG SoM: when tree_hints remain on the a11y tree, number them so
+        # the VLM can return {"action":"click","som":k} instead of free pixels.
+        som_targets: list[dict[str, Any]] = []
+        som_block = ""
+        if tree_candidates and (session.last_xml or "").strip():
+            from .som import (
+                build_som_targets,
+                format_som_instruction,
+                overlay_som,
+            )
+
+            som_targets = build_som_targets(
+                session.last_xml or "",
+                list(tree_candidates),
+                package=last_package or None,
+            )
+            if som_targets:
+                som_block = format_som_instruction(som_targets)
+                entry["som"] = [
+                    {"id": t["id"], "query": t["query"], "xy": [t["x"], t["y"]]}
+                    for t in som_targets
+                ]
+                image = overlay_som(image, som_targets)
         t_g0 = time.perf_counter()
         proposed = grounder.propose(
             image,
@@ -1957,6 +1998,7 @@ def android_run(
                 goal_context=goal_context,
                 progress=progress,
                 digest_labels=list(last_digest.get("labels") or []),
+                som_block=som_block,
             ),
         )
         grounder_ms = max(0, int((time.perf_counter() - t_g0) * 1000))
@@ -1992,15 +2034,44 @@ def android_run(
         action = proposed.action
         if action.get("action") == "terminate":
             want_ok = str(action.get("status") or "").lower() == "success"
-            if want_ok and success_check and not success_check.is_empty():
+            check_obj = (
+                success_check
+                if isinstance(success_check, SuccessCheck)
+                else None
+            )
+            # Phase AG: terminate:success needs Host positive proof (package /
+            # labels_*). Bare or forbid-only checks used to accept VLM terminate
+            # with no UI evidence (false GOAL_REACHED).
+            if want_ok and (
+                check_obj is None or not check_obj.has_positive_assertion()
+            ):
+                check_feedback = (
+                    "terminate:success rejected — Host gave no positive "
+                    "success labels; keep acting"
+                )
+                entry["terminate_vetoed"] = True
+                entry["terminate_veto_reason"] = "no_positive_success_check"
+                _record_step_timing(
+                    session,
+                    entry,
+                    step=step,
+                    model=grounder.model,
+                    observe_ms=observe_ms,
+                    grounder_ms=grounder_ms,
+                    proposed=proposed,
+                    action=action,
+                )
+                history.append(entry)
+                continue
+            if want_ok and check_obj is not None:
                 verdict = evaluate_success(
-                    success_check,
+                    check_obj,
                     package=last_package,
                     summary=last_summary,
                     xml=session.last_xml or "",
                 )
                 entry["success_check"] = verdict.to_dict()
-                _merge_progress(progress_from_verdict(success_check, verdict))
+                _merge_progress(progress_from_verdict(check_obj, verdict))
                 entry["progress"] = dict(progress)
                 if not verdict.ok:
                     # Veto false success; keep looping with feedback.
@@ -2057,8 +2128,24 @@ def android_run(
                 reason=f"terminate:{action.get('status')}",
             )
 
+        if som_targets:
+            from .som import resolve_som_action
+
+            som_act = resolve_som_action(action, som_targets)
+            if som_act is not None:
+                action = som_act
+                entry["som_resolved"] = som_act.get("som")
+
         w, h = session.last_size
         mapped = pixel_from_normalized(action, w, h) if w > 0 and h > 0 else dict(action)
+        # SoM already supplies pixel; keep it if normalize left it untouched.
+        if (
+            som_targets
+            and isinstance(action.get("pixel"), list)
+            and len(action["pixel"]) >= 2
+            and not mapped.get("pixel")
+        ):
+            mapped["pixel"] = [int(action["pixel"][0]), int(action["pixel"][1])]
         entry["mapped"] = {k: mapped.get(k) for k in ("action", "pixel", "pixel2", "text", "button") if k in mapped or k == "action"}
         fp = _action_fingerprint(action, mapped)
         recent.append(fp)
