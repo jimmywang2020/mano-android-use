@@ -244,6 +244,21 @@ def _no_action_reason(obs: Observation, ledger: Ledger, ctx: StoreContext) -> st
     return f"surface {obs.surface!r} has no M2 pick rule; return to Host"
 
 
+def _ledger_snap(ledger: Ledger, obs: Observation | None = None) -> dict[str, Any]:
+    """Compact before/after payload for journal transitions (M3)."""
+    out: dict[str, Any] = {
+        "seq": ledger.seq,
+        "locked": ledger.bind.locked.to_dict() if ledger.bind.locked else None,
+        "witness_ids": sorted(ledger.witnesses),
+        "unbound_count": ledger.unbound_count,
+    }
+    if obs is not None:
+        out["surface"] = obs.surface
+        out["cart_panel"] = bool(obs.cart_panel)
+        out["cart_consistent"] = obs.cart_consistent
+    return out
+
+
 def run_cycle(
     device: Device,
     ledger: Ledger,
@@ -254,6 +269,7 @@ def run_cycle(
     reobserve_limit: int = 1,
     clock: Callable[[], float] = time.monotonic,
     ctx: StoreContext | None = None,
+    on_transition: Callable[[dict[str, Any]], None] | None = None,
 ) -> CycleResult:
     """Run until a terminal status or the budget in ``limits`` is spent.
 
@@ -262,6 +278,9 @@ def run_cycle(
 
     ``ctx`` is the store context of the task. A caller that runs the cycle in several calls
     (the store header first, the cart later) passes the same object each time; it is mutated.
+
+    ``on_transition`` (M3): optional sink for each bound act with
+    ``before`` / ``after`` / ``delta`` / ``witness`` (channel always bound).
     """
     steps: list[dict[str, Any]] = []
     t0 = clock()
@@ -269,6 +288,26 @@ def run_cycle(
         ctx = StoreContext()
     pending: tuple[tuple[str, str], int] | None = None  # (row key, qty) before the last "+1" tap
     no_effect = 0
+
+    def _emit(
+        *,
+        before: dict[str, Any],
+        after: dict[str, Any],
+        delta: dict[str, Any],
+    ) -> None:
+        if on_transition is None:
+            return
+        on_transition(
+            {
+                "bound": True,
+                "channel": "og_run",
+                "before": before,
+                "after": after,
+                "delta": delta,
+                "witness": {k: w.to_dict() for k, w in ledger.witnesses.items()},
+            }
+        )
+
     for _ in range(limits.max_steps):
         elapsed = clock() - t0
         if elapsed >= limits.max_wall_s:
@@ -281,6 +320,7 @@ def run_cycle(
             device, ledger, profile=profile, density=density, reobserve_limit=reobserve_limit
         )
         ctx.observe(obs)
+        before = _ledger_snap(ledger, obs)
 
         if dec.verdict == VERDICT_NEED_HUMAN:
             return CycleResult("NEED_HUMAN", dec.reason, steps)
@@ -299,6 +339,11 @@ def run_cycle(
             facts = frame_facts(obs, ledger, ctx)
             res = ledger.evaluate(facts)
             if res.done:
+                _emit(
+                    before=before,
+                    after=_ledger_snap(ledger, obs),
+                    delta={"verdict": dec.verdict, "ingest": events, "done": True},
+                )
                 return CycleResult("DONE", "target satisfied and cart verified on screen", steps)
 
             line = _increment_target(obs, ledger, facts["verified"])
@@ -322,14 +367,27 @@ def run_cycle(
             device.tap(act.x, act.y)
             ledger.record_act("tap", act.affordance or "increment_plus", bound=True, note=obs.surface)
             pending = key
-            steps.append({
+            step_row = {
                 "surface": obs.surface,
                 "verdict": dec.verdict,
                 "act": act.affordance,
                 "xy": [act.x, act.y],
                 "row": key[0][0],
                 "qty_before": key[1],
-            })
+                "bound": True,
+            }
+            steps.append(step_row)
+            _emit(
+                before=before,
+                after=_ledger_snap(ledger, obs),
+                delta={
+                    "verdict": dec.verdict,
+                    "ingest": events,
+                    "act": act.affordance,
+                    "xy": [act.x, act.y],
+                    "bound": True,
+                },
+            )
             continue
 
         # RECOVER: Pick chooses a visible control
@@ -340,7 +398,25 @@ def run_cycle(
         if act.kind == "tap":
             device.tap(act.x, act.y)
             ledger.record_act("tap", act.affordance or "unknown", bound=True, note=dec.surface)
-            steps.append({"surface": dec.surface, "verdict": dec.verdict, "act": act.affordance, "xy": [act.x, act.y]})
+            steps.append(
+                {
+                    "surface": dec.surface,
+                    "verdict": dec.verdict,
+                    "act": act.affordance,
+                    "xy": [act.x, act.y],
+                    "bound": True,
+                }
+            )
+            _emit(
+                before=before,
+                after=_ledger_snap(ledger, obs),
+                delta={
+                    "verdict": dec.verdict,
+                    "act": act.affordance,
+                    "xy": [act.x, act.y],
+                    "bound": True,
+                },
+            )
             continue
         return CycleResult("NO_ACTION", act.reason, steps)
 

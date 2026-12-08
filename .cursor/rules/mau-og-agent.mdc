@@ -1,0 +1,22 @@
+---
+description: 2.0 og (object-graph) MCP channel — use with mau og_run / og_inspect / debug_act
+globs:
+alwaysApply: false
+---
+
+# mau 2.0 og agent rule (M3)
+
+When driving Android via the **2.0** MCP tools (`og_run` / `og_inspect` / `debug_act`):
+
+**Principle:** Host supplies a TaskSpec; og cycle projects XML → Guard → Pick; L0 taps only Pick-authorized controls. No VLM on the main channel.
+
+1. Start with `ready`, then `og_inspect` (or `og_run`) with a `taskspec.v0` JSON / path. Meituan collection archetype only in v0.
+2. **Main channel = `og_run` only.** Every act is `bound: true`. Do **not** chase progress with `android_run` / `propose_action` / raw `tap` while an og Ledger is active for this task.
+3. **`debug_act` is the debug channel.** It always journals `unbound: true` and increments `ledger.unbound_count`. M4 live hard line requires `unbound_count == 0` and `forbid_hits == 0` — avoid `debug_act` on acceptance runs.
+4. After each `og_run`, relay `status` / `reason` / `ledger.violations` / `wall_ms`. Journal `og_transition` rows carry `before` / `after` / `delta` / `witness`.
+5. Goals / TaskSpec: never authorize payment submit (keep `levels_allowed: ["L0"]`); stop at cart verify / HANDOFF before pay.
+6. On `NO_ACTION` / `NEED_SCREENSHOT` / `ESCALATE`, return to Host — do not open a 1.0 cold `android_run` as silent recovery unless the user asks to leave the 2.0 channel.
+7. Reuse the in-process Ledger across short `og_run` calls (pass store header first, cart later). Pass a new taskspec only to reset.
+8. Chinese `type_text` via `debug_act` still needs AdbKeyboard; prefer Pick-visible taps on the bound channel.
+
+1.0 playbook remains: [docs/agent-playbook.md](docs/agent-playbook.md). TaskSpec: [docs/og/taskspec.md](docs/og/taskspec.md).

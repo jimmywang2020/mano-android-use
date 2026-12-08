@@ -535,6 +535,83 @@ def android_run_plan(plan_path: str = "", plan_json: str = "", model: str = "") 
     return _dumps(out)
 
 
+@mcp.tool()
+def og_inspect(taskspec_json: str = "", taskspec_path: str = "") -> str:
+    """2.0 (M3) read-only: dump → project → guard → optional Ledger evaluate.
+
+    Load a TaskSpec once (taskspec_json or taskspec_path); later calls reuse the
+    in-process Ledger. Prefer this before og_run to see surface/verdict. Does not
+    tap. See docs/og/taskspec.md and .cursor/rules/mau-og-agent.mdc.
+    """
+    from .og.mcp_v2 import og_inspect as _og_inspect
+
+    return _dumps(
+        _og_inspect(
+            _session(),
+            taskspec_json=taskspec_json,
+            taskspec_path=taskspec_path,
+        )
+    )
+
+
+@mcp.tool()
+def og_run(
+    taskspec_json: str = "",
+    taskspec_path: str = "",
+    max_steps: int = 0,
+    max_wall_s: float = 0,
+    new_run: bool = False,
+) -> str:
+    """2.0 (M3) PRIMARY bound channel: compile TaskSpec → og cycle (Pick taps only).
+
+    Every device act is bound:true and journaled as og_transition
+    (before/after/delta/witness). Does not use VLM. Reuses Ledger across calls
+    unless a new taskspec is passed. max_steps/max_wall_s 0 → TaskSpec limits.
+    new_run=true opens a fresh run_dir. M4 hard line: unbound_count must stay 0
+    on this channel. Dual-channel: use debug_act only for explicit Host L0.
+    """
+    from .og.mcp_v2 import og_run as _og_run
+
+    return _dumps(
+        _og_run(
+            _session(),
+            taskspec_json=taskspec_json,
+            taskspec_path=taskspec_path,
+            max_steps=int(max_steps) if int(max_steps) > 0 else None,
+            max_wall_s=float(max_wall_s) if float(max_wall_s) > 0 else None,
+            new_run=bool(new_run),
+        )
+    )
+
+
+@mcp.tool()
+def debug_act(
+    kind: str = "tap",
+    x: int = 0,
+    y: int = 0,
+    text: str = "",
+    note: str = "",
+) -> str:
+    """2.0 (M3) DEBUG channel: Host L0 that MUST mark unbound:true on the Ledger.
+
+    Counts toward violations.unbound_count (M4 requires unbound_count==0 for a
+    clean live). Prefer og_run for task progress. kind=tap|type|back|home|enter.
+    Requires a prior og_inspect/og_run that loaded a TaskSpec.
+    """
+    from .og.mcp_v2 import debug_act as _debug_act
+
+    return _dumps(
+        _debug_act(
+            _session(),
+            kind=kind,
+            x=int(x),
+            y=int(y),
+            text=text,
+            note=note,
+        )
+    )
+
+
 def main() -> None:
     # stdio transport for Cursor / Codex MCP hosts.
     mcp.run(transport="stdio")
