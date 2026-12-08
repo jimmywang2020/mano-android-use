@@ -636,7 +636,7 @@ def test_terminate_success_without_positive_check_is_vetoed(monkeypatch, tmp_pat
     assert res.status in {"BUDGET_EXCEEDED", TERMINAL_STUCK}
     assert any(h.get("terminate_vetoed") for h in res.history)
     assert any(
-        h.get("terminate_veto_reason") == "no_positive_success_check" for h in res.history
+        h.get("terminate_veto_reason") == "terminate_not_success_path" for h in res.history
     )
 
 

@@ -136,6 +136,14 @@ class _FakeSession:
         # Change screen sig so post-type unchanged-recover does not fire during veto loops.
         if f"typed:{text}" not in self._summary:
             self._summary = f"{self._summary}; typed:{text}"
+        # Phase AH act_verify: land the string in an EditText on last_xml.
+        safe = str(text).replace("&", "&amp;").replace("<", "&lt;").replace('"', "&quot;")
+        self.last_xml = (
+            "<?xml version='1.0'?><hierarchy>"
+            f'<node class="android.widget.EditText" text="{safe}" '
+            'clickable="true" bounds="[100,100][900,200]"/>'
+            "</hierarchy>"
+        )
         out = {"ok": True}
         if via:
             out["via"] = via
@@ -271,7 +279,7 @@ def test_terminate_success(monkeypatch):
     assert res.status in {TERMINAL_STUCK, "BUDGET_EXCEEDED"}
     assert any(h.get("terminate_vetoed") for h in res.history)
     assert any(
-        h.get("terminate_veto_reason") == "no_positive_success_check" for h in res.history
+        h.get("terminate_veto_reason") == "terminate_not_success_path" for h in res.history
     )
 
 

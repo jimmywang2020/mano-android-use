@@ -871,24 +871,13 @@ def _instruction(
     parts: list[str] = []
     if goal_context.strip():
         parts.append(goal_context.strip())
-    has_positive = bool(
-        success_check and success_check.has_positive_assertion()
+    # Phase AH: VLM terminate:success is never a DONE path (observe success_check is).
+    terminate_line = (
+        "Propose the single next UI action toward the goal. "
+        "Do NOT return terminate:success — mau detects success only when Host "
+        "success_check labels appear on screen after an observe. "
+        "Never pay, confirm payment, or submit an order."
     )
-    if has_positive:
-        terminate_line = (
-            "Propose the single next UI action toward the goal. "
-            "Only return {\"action\":\"terminate\",\"status\":\"success\"} when the "
-            "external success_check labels are clearly visible on screen. "
-            "Never pay, confirm payment, or submit an order."
-        )
-    else:
-        # No Host proof → model terminate:success is vetoed in the loop; do not invite it.
-        terminate_line = (
-            "Propose the single next UI action toward the goal. "
-            "Do NOT return terminate:success — keep acting until a visible UI change "
-            "matches the goal (Host did not provide positive success labels). "
-            "Never pay, confirm payment, or submit an order."
-        )
     parts.extend(
         [
             f"User goal: {goal}",
@@ -2033,24 +2022,21 @@ def android_run(
 
         action = proposed.action
         if action.get("action") == "terminate":
-            want_ok = str(action.get("status") or "").lower() == "success"
-            check_obj = (
-                success_check
-                if isinstance(success_check, SuccessCheck)
-                else None
+            # gui-plus sometimes emits {"success": true} instead of status=success.
+            want_ok = (
+                str(action.get("status") or "").lower() == "success"
+                or action.get("success") is True
             )
-            # Phase AG: terminate:success needs Host positive proof (package /
-            # labels_*). Bare or forbid-only checks used to accept VLM terminate
-            # with no UI evidence (false GOAL_REACHED).
-            if want_ok and (
-                check_obj is None or not check_obj.has_positive_assertion()
-            ):
+            # Phase AH: terminate:success is never a DONE path. Host success_check
+            # on the next/current observe is the only GOAL_REACHED source (long
+            # multi-step goals used to end on a premature VLM terminate).
+            if want_ok:
                 check_feedback = (
-                    "terminate:success rejected — Host gave no positive "
-                    "success labels; keep acting"
+                    "terminate:success rejected — mau only accepts DONE via "
+                    "Host success_check on observe; keep acting"
                 )
                 entry["terminate_vetoed"] = True
-                entry["terminate_veto_reason"] = "no_positive_success_check"
+                entry["terminate_veto_reason"] = "terminate_not_success_path"
                 _record_step_timing(
                     session,
                     entry,
@@ -2063,52 +2049,6 @@ def android_run(
                 )
                 history.append(entry)
                 continue
-            if want_ok and check_obj is not None:
-                verdict = evaluate_success(
-                    check_obj,
-                    package=last_package,
-                    summary=last_summary,
-                    xml=session.last_xml or "",
-                )
-                entry["success_check"] = verdict.to_dict()
-                _merge_progress(progress_from_verdict(check_obj, verdict))
-                entry["progress"] = dict(progress)
-                if not verdict.ok:
-                    # Veto false success; keep looping with feedback.
-                    check_feedback = "; ".join(verdict.reasons) or "success_check failed"
-                    entry["terminate_vetoed"] = True
-                    _record_step_timing(
-                        session,
-                        entry,
-                        step=step,
-                        model=grounder.model,
-                        observe_ms=observe_ms,
-                        grounder_ms=grounder_ms,
-                        proposed=proposed,
-                        action=action,
-                    )
-                    history.append(entry)
-                    continue
-                _record_step_timing(
-                    session,
-                    entry,
-                    step=step,
-                    model=grounder.model,
-                    observe_ms=observe_ms,
-                    grounder_ms=grounder_ms,
-                    proposed=proposed,
-                    action=action,
-                )
-                entry["stop"] = TERMINAL_OK
-                history.append(entry)
-                session.log_event({"event": "android_run_stop", "status": TERMINAL_OK, "step": step})
-                return _result(
-                    TERMINAL_OK,
-                    steps=step,
-                    reason="terminate:success+success_check",
-                    verdict=verdict.to_dict(),
-                )
-            status = TERMINAL_OK if want_ok else TERMINAL_STUCK
             _record_step_timing(
                 session,
                 entry,
@@ -2119,11 +2059,13 @@ def android_run(
                 proposed=proposed,
                 action=action,
             )
-            entry["stop"] = status
+            entry["stop"] = TERMINAL_STUCK
             history.append(entry)
-            session.log_event({"event": "android_run_stop", "status": status, "step": step})
+            session.log_event(
+                {"event": "android_run_stop", "status": TERMINAL_STUCK, "step": step}
+            )
             return _result(
-                status,
+                TERMINAL_STUCK,
                 steps=step,
                 reason=f"terminate:{action.get('status')}",
             )
@@ -2224,6 +2166,67 @@ def android_run(
         act_ms = max(0, int((time.perf_counter() - t_act0) * 1000))
 
         entry["execution"] = exec_result
+
+        # Phase AH: after type, confirm the string landed in an input field.
+        if exec_result.get("ok") and kind == "type":
+            from .act_verify import verify_type_act
+
+            typed = str(mapped.get("text") or action.get("text") or "")
+            post_xml = session.last_xml or ""
+            try:
+                time.sleep(0.15)
+                post_obs = session.observe(
+                    detail="tree",
+                    max_nodes=80,
+                    bump_step=False,
+                    capture_mode="tree",
+                )
+                post_xml = getattr(session, "last_xml", "") or post_xml
+                last_package = str(post_obs.get("package") or last_package)
+            except Exception as exc:  # noqa: BLE001 — dump flake: skip verify
+                entry["act_verify"] = {
+                    "ok": True,
+                    "kind": "type",
+                    "reason": "observe_skip",
+                    "error": str(exc)[:120],
+                }
+            else:
+                v = verify_type_act(
+                    xml=post_xml,
+                    text=typed,
+                    package=last_package or None,
+                )
+                entry["act_verify"] = v
+                if not v.get("ok"):
+                    check_feedback = (
+                        f"type did not land in an input field "
+                        f"(want {typed!r}); tap/focus the box first"
+                    )
+                    session.log_event(
+                        {
+                            "event": "act_verify_failed",
+                            "step": step,
+                            "kind": "type",
+                            "want": typed,
+                            "reason": v.get("reason"),
+                        }
+                    )
+                    _record_step_timing(
+                        session,
+                        entry,
+                        step=step,
+                        model=grounder.model,
+                        observe_ms=observe_ms,
+                        grounder_ms=grounder_ms,
+                        act_ms=act_ms,
+                        proposed=proposed,
+                        action=action,
+                        via=VIA_ANDROID_RUN,
+                        skip_reason="act_verify_type",
+                    )
+                    history.append(entry)
+                    continue
+
         if exec_result.get("ok") and kind in _ACT_GRACE_KINDS and act_grace_sig != sig:
             act_grace_remaining = _ACT_GRACE_STEPS
             act_grace_sig = sig
