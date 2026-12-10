@@ -27,6 +27,7 @@ ROOT = Path(__file__).resolve().parents[1]
 FIX = ROOT / "tests" / "fixtures"
 PROFILE = load_profile(ROOT / "profiles" / "meituan.json")
 BASELINE = ROOT / "docs" / "og" / "baseline" / "replay-baseline.json"
+DENSITY = 480.0  # reference device dpi (profile layout.reference)
 TEMP_GROUPS = ("\u6e29\u5ea6", "\u51b0\u5ea6")  # profile header words for temperature / ice level
 
 
@@ -166,6 +167,7 @@ def test_corpus_every_spec_sheet_frame_builds_and_temperature_selection_is_uniqu
 # ---------------------------------------------------------------------------
 
 from mano_android_use.og.oas import (  # noqa: E402
+    KIND_CART_LINE,
     KIND_ITEM_BUTTON,
     KIND_ITEM_ROW,
     KIND_SCREEN,
@@ -247,7 +249,7 @@ def test_no_search_box_when_absent():
 
 
 def test_screen_with_a_sheet_is_modal_and_hides_the_page_behind_it():
-    screen = project_screen(_xml("meituan_spec_sheet_hot.xml"), PROFILE)
+    screen = project_screen(_xml("meituan_spec_sheet_hot.xml"), PROFILE, density=DENSITY)
     assert screen.kind == KIND_SCREEN
     assert screen.state["modal"] == KIND_SPEC_SHEET
     assert [c.kind for c in screen.children] == [KIND_SPEC_SHEET]
@@ -255,7 +257,7 @@ def test_screen_with_a_sheet_is_modal_and_hides_the_page_behind_it():
 
 
 def test_screen_without_a_sheet_lists_search_box_then_rows():
-    screen = project_screen(_xml("meituan_menu_rows_spec.xml"), PROFILE)
+    screen = project_screen(_xml("meituan_menu_rows_spec.xml"), PROFILE, density=DENSITY)
     assert screen.state["modal"] is None
     kinds = [c.kind for c in screen.children]
     assert kinds.count(KIND_ITEM_ROW) == 6
@@ -293,3 +295,23 @@ def test_corpus_rows_are_well_formed():
     # Measured 2026-12-10 on the frozen corpus: 1544 rows in 447 frames, every row priced and with a button.
     assert rows >= 1400
     assert frames_with_rows >= 400
+
+
+def test_cart_drawer_is_modal_and_lines_are_objects():
+    screen = project_screen(_xml("meituan_cart_panel_two.xml"), PROFILE, density=DENSITY)
+    assert screen.state["modal"] == "cart_panel"
+    assert screen.state["surface"] == "cart_panel"
+    assert screen.state["cart_badge"] == 2 and screen.state["cart_consistent"] is True
+    lines = screen.children
+    assert len(lines) == 2 and all(n.kind == KIND_CART_LINE for n in lines)
+    assert [n.state["qty"] for n in lines] == [1, 1]
+    # The spec line is the evidence a witness binds to: it carries the ice choice of each cup.
+    assert all(n.attrs["spec"] for n in lines)
+    assert all(len(n.children) == 1 and n.children[0].attrs["role"] == ROLE_PLUS for n in lines)
+    assert not any(n.kind == KIND_ITEM_ROW for n in screen.walk())
+
+
+def test_screen_state_reports_the_surface_without_a_modal():
+    screen = project_screen(_xml("meituan_menu_rows_spec.xml"), PROFILE, density=DENSITY)
+    assert screen.state["surface"] == "store_menu"
+    assert screen.state["cart_consistent"] is None

@@ -27,6 +27,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from mano_android_use.og.profile import Profile
+from mano_android_use.og.project import Observation, project_xml, sku_attrs
 
 _BOUNDS = re.compile(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]")
 _PRICE_OR_COUNT = re.compile(r"[\d\.\s]*")
@@ -41,6 +42,7 @@ KIND_OPTION = "option"
 KIND_ITEM_ROW = "item_row"
 KIND_ITEM_BUTTON = "item_button"
 KIND_SEARCH_BOX = "search_box"
+KIND_CART_LINE = "cart_line"
 
 ROLE_OPEN_SPEC = "open_spec"
 ROLE_OPEN_SET = "open_set"
@@ -353,7 +355,6 @@ def project_item_rows(xml_text: str, profile: Profile) -> list[ObjNode]:
     check_row_profile(profile)
     if not xml_text or not xml_text.strip():
         return []
-    sku_attrs = _sku_attrs()
     root = ET.fromstring(xml_text)
     parent = {child: p for p in root.iter() for child in p}
     qty_pat = profile.patterns["stepper_qty"]
@@ -456,14 +457,6 @@ def project_item_rows(xml_text: str, profile: Profile) -> list[ObjNode]:
     return sorted(out, key=lambda n: n.cy)
 
 
-def _sku_attrs():
-    # Imported here: project.py imports nothing from this module, but keeping the dependency
-    # one-way and lazy leaves room to move attribute extraction into the profile layer (P2).
-    from mano_android_use.og.project import sku_attrs
-
-    return sku_attrs
-
-
 def project_search_box(xml_text: str, profile: Profile) -> ObjNode | None:
     """The search field, in either form.
 
@@ -493,14 +486,48 @@ def project_search_box(xml_text: str, profile: Profile) -> ObjNode | None:
     )
 
 
-def project_screen(xml_text: str, profile: Profile) -> ObjNode:
-    """Object tree of one frame. A spec sheet is modal: the page behind it is not offered."""
+def cart_line_nodes(obs: Observation) -> list[ObjNode]:
+    """Cart rows from an already projected observation, as the same kind of object as everything else.
+
+    Row parsing stays in project.py (it is gated by the replay baseline); this only re-expresses it.
+    ``cx`` is the plus control's x when the row has one, else 0: a cart row has no tap point of its own.
+    ``attrs.spec`` is the row's spec line, the evidence a witness binds to.
+    """
+    out: list[ObjNode] = []
+    for line in obs.cart_lines:
+        plus = line.get("plus")
+        buttons = (
+            (ObjNode(KIND_ITEM_BUTTON, "", plus["cx"], plus["cy"], attrs={"role": ROLE_PLUS}),) if plus else ()
+        )
+        out.append(
+            ObjNode(
+                KIND_CART_LINE, line["name"], plus["cx"] if plus else 0, line["cy"],
+                attrs={**(line.get("attrs") or {}), "spec": line.get("spec")},
+                state={"qty": line["qty"]},
+                children=buttons,
+            )
+        )
+    return out
+
+
+def project_screen(xml_text: str, profile: Profile, *, density: float) -> ObjNode:
+    """Object tree of one frame. A spec sheet or the cart drawer is modal: the page behind it is not offered.
+
+    ``density`` (dpi) is needed for the cart rows (their layout windows are dp). ``state`` carries the
+    surface class, the cart badge and whether the drawer's rows add up to the badge (None when unknown).
+    """
+    obs = project_xml(xml_text, profile, density=density)
+    base = {"surface": obs.surface, "cart_badge": obs.cart_badge, "cart_consistent": obs.cart_consistent}
     sheet = project_spec_sheet(xml_text, profile)
     if sheet is not None:
-        return ObjNode(KIND_SCREEN, "", 0, 0, state={"modal": KIND_SPEC_SHEET}, children=(sheet,))
+        return ObjNode(KIND_SCREEN, "", 0, 0, state={**base, "modal": KIND_SPEC_SHEET}, children=(sheet,))
+    if obs.cart_panel:
+        return ObjNode(
+            KIND_SCREEN, "", 0, 0, state={**base, "modal": "cart_panel"}, children=tuple(cart_line_nodes(obs))
+        )
     children: list[ObjNode] = []
     box = project_search_box(xml_text, profile)
     if box is not None:
         children.append(box)
     children.extend(project_item_rows(xml_text, profile))
-    return ObjNode(KIND_SCREEN, "", 0, 0, state={"modal": None}, children=tuple(children))
+    return ObjNode(KIND_SCREEN, "", 0, 0, state={**base, "modal": None}, children=tuple(children))
