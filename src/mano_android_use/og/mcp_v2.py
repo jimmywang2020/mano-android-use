@@ -281,6 +281,7 @@ def og_run(
         limits=limits,
         ctx=rt.ctx,
         on_transition=_on_transition,
+        on_event=session.log_event,  # og_policy_* / og_assess / og_candidates rows
     )
     wall_ms = max(0, int((time.perf_counter() - t0) * 1000))
     session.log_event(

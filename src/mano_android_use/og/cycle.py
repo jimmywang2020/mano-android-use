@@ -18,6 +18,11 @@ Terminal statuses:
 - NO_ACTION       proceed, but no action is possible here (no pick rule, or cart not attributable,
                   or the count is short and no row can be incremented): return to Host
 - BUDGET_EXHAUSTED  step or wall budget spent
+
+P4: the act is chosen by a ``Policy`` (policy.py) among the frame's candidates (candidates.py) and
+passes the Validator (validator.py) before anything touches the device. ``RulePolicy`` reproduces
+the pre-P4 behaviour. ``assess`` (obligation.py) runs next to ``Ledger.evaluate`` as a shadow: its
+disagreements are journaled and decide nothing, unless ``strict_done`` is set.
 """
 
 from __future__ import annotations
@@ -25,7 +30,7 @@ from __future__ import annotations
 import re
 import time
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Protocol
 
 from mano_android_use.og.guard import (
@@ -39,15 +44,51 @@ from mano_android_use.og.guard import (
     Decision,
     guard,
 )
+from mano_android_use.og.candidates import (
+    ACTION_SWIPE,
+    ACTION_TAP,
+    ACTION_TYPE,
+    RECOVER_PREFIX,
+    ROLE_CART_PLUS,
+    Candidate,
+    CandidateSet,
+    candidates_for,
+)
 from mano_android_use.og.ledger import EvalResult, Ledger
-from mano_android_use.og.pick import Action, pick, pick_increment
+from mano_android_use.og.oas import project_screen
+from mano_android_use.og.obligation import (
+    STATUS_SATISFIED,
+    Assessment,
+    Progress,
+    ProgressTracker,
+    assess,
+    evidence_from_facts,
+    obligations_of,
+    progress_of,
+    screen_fingerprint,
+)
+from mano_android_use.og.policy import Policy, PolicyContext, RulePolicy
 from mano_android_use.og.profile import Profile
 from mano_android_use.og.project import Observation, StoreContext, entered_store, project_xml
+from mano_android_use.og.validator import (
+    RULE_BUDGET_STEPS,
+    RULE_BUDGET_WALL,
+    ActRecord,
+    BudgetState,
+    Proposal,
+    ValidationContext,
+    Verdict,
+    policy_event,
+    validate,
+)
 
 _SLOT = re.compile(r"slot=(\w+)")
 
 
 class Device(Protocol):
+    """What the cycle needs. ``swipe(x1, y1, x2, y2)`` and ``type_text(text)`` are optional: a device
+    without them cannot carry out a swipe or typing candidate, and the cycle escalates instead."""
+
     def dump(self) -> str: ...
 
     def screenshot(self) -> str: ...
@@ -205,31 +246,21 @@ def step_frame(obs: Observation, ledger: Ledger, ctx: StoreContext) -> FrameResu
     return FrameResult(dec, events, res.done, dict(res.predicates))
 
 
-def _increment_target(obs: Observation, ledger: Ledger, verified: bool) -> dict[str, Any] | None:
-    """A cart row whose "+1" would close a short class_count, or None.
-
-    Only on a verified, attributable cart. A row must already exist (qty >= 1) and carry a
-    clickable increment control. Adding a new row (qty 0) is the spec path, not this one.
-    """
-    if not verified:
-        return None
-    for pred in ledger.target.predicates:
-        if pred.kind != "class_count":
-            continue
-        sku = ledger.bind.sku(_SLOT.search(pred.ref or "").group(1))
-        matching = [line for line in obs.cart_lines if sku.matches(line.get("attrs") or {})]
-        units = sum(int(line.get("qty") or 0) for line in matching)
-        if units >= (pred.n or 0):
-            continue
-        for line in matching:
-            if line.get("plus") and int(line.get("qty") or 0) >= 1:
-                return line
-    return None
+def _clean(name: str | None) -> str:
+    return re.sub(r"\s+", "", name or "")
 
 
-def _row_key(line: dict[str, Any]) -> tuple[str, str]:
-    # Same identity as ingest: name + normalized spec line.
-    return (re.sub(r"\s+", "", line.get("name") or ""), line.get("spec") or "")
+def _cart_key(c: Candidate) -> tuple[tuple[str, str], int]:
+    """Identity of the cart row a ``cart.plus`` candidate belongs to, plus its qty (same key as ingest)."""
+    info = dict(c.info)
+    return (_clean(c.label), info.get("spec") or ""), int(info.get("qty") or 0)
+
+
+def _affordance(role: str) -> str:
+    """Journal name of an act: what the pre-P4 cycle called it."""
+    if role.startswith(RECOVER_PREFIX):
+        return role[len(RECOVER_PREFIX):]
+    return "increment_plus" if role == ROLE_CART_PLUS else role
 
 
 def _no_action_reason(obs: Observation, ledger: Ledger, ctx: StoreContext) -> str:
@@ -259,6 +290,94 @@ def _ledger_snap(ledger: Ledger, obs: Observation | None = None) -> dict[str, An
     return out
 
 
+MAX_POLICY_RETRIES = 2  # a refused proposal is returned to the policy this many times
+
+
+@dataclass(frozen=True)
+class _Outcome:
+    kind: str  # "act" | "abstain" | "fail"
+    verdict: Verdict | None = None
+    status: str = ""
+    reason: str = ""
+
+
+def _deviations(a: Assessment) -> list[str]:
+    return [f"{x.id}:{','.join(x.deviation)}" for x in a.walk() if x.deviation]
+
+
+def _assess_frame(
+    xml: str,
+    obs: Observation,
+    ledger: Ledger,
+    facts: dict[str, Any],
+    tracker: ProgressTracker,
+    *,
+    profile: Profile,
+    density: float,
+) -> tuple[Assessment, Progress, int]:
+    root = obligations_of(ledger)
+    a = assess(root, ledger, evidence_from_facts(facts), profile)
+    progress = progress_of(a)
+    tree = project_screen(xml, profile, density=density, obs=obs)
+    return a, progress, tracker.observe(progress, screen_fingerprint(tree))
+
+
+def _negotiate(
+    policy: Policy,
+    base: PolicyContext,
+    make_vctx: Callable[[], ValidationContext],
+    emit: Callable[[dict[str, Any]], None],
+) -> _Outcome:
+    """Ask the policy until a proposal passes the Validator, it abstains, or the retries are spent."""
+    rejected: list[tuple[str, tuple[Any, ...]]] = []
+    for _ in range(1 + MAX_POLICY_RETRIES):
+        ctx = replace(base, rejected=tuple(rejected))
+        try:
+            prop = policy.propose(ctx)
+        except Exception as exc:  # a policy is untrusted code: its failure is an outcome, not a crash
+            emit({"event": "og_policy_error", "step": base.step, "policy_id": getattr(policy, "policy_id", ""),
+                  "error": f"{type(exc).__name__}: {exc}"})
+            return _Outcome("fail", status="ESCALATE", reason=f"policy_error:{type(exc).__name__}: {exc}")
+        if prop is None:
+            emit({"event": "og_policy_abstain", "step": base.step, "policy_id": getattr(policy, "policy_id", ""),
+                  "tried": [cid for cid, _ in rejected]})
+            return _Outcome("abstain")
+        if not isinstance(prop, Proposal):
+            return _Outcome("fail", status="ESCALATE", reason=f"policy_error:proposal is a {type(prop).__name__}")
+        verdict = validate(prop, make_vctx())
+        emit(policy_event(base.step, prop, verdict))
+        if verdict.ok:
+            return _Outcome("act", verdict)
+        rules = [r.rule for r in verdict.rejections]
+        if RULE_BUDGET_STEPS in rules or RULE_BUDGET_WALL in rules:
+            return _Outcome("fail", status="BUDGET_EXHAUSTED", reason="; ".join(r.detail for r in verdict.rejections))
+        cid = verdict.candidate.id if verdict.candidate else (prop.candidate_id or "")
+        rejected.append((cid, verdict.rejections))
+    seen = list(dict.fromkeys(r.rule for _, why in rejected for r in why))
+    return _Outcome("fail", status="ESCALATE", reason="policy_rejected:" + ",".join(seen))
+
+
+def _execute(device: Any, c: Candidate, text: str | None) -> str | None:
+    """Carry out one validated candidate. Returns why the device cannot, or None when it did."""
+    if c.action == ACTION_TAP and c.xy:
+        device.tap(*c.xy)
+        return None
+    if c.action == ACTION_SWIPE and c.swipe:
+        fn = getattr(device, "swipe", None)
+        if fn is None:
+            return "device has no swipe"
+        fn(*c.swipe)
+        return None
+    if c.action == ACTION_TYPE and c.xy and text is not None:
+        fn = getattr(device, "type_text", None)
+        if fn is None:
+            return "device has no type_text"
+        device.tap(*c.xy)
+        fn(text)
+        return None
+    return f"candidate {c.id} ({c.role}) has no executable form"
+
+
 def run_cycle(
     device: Device,
     ledger: Ledger,
@@ -270,6 +389,9 @@ def run_cycle(
     clock: Callable[[], float] = time.monotonic,
     ctx: StoreContext | None = None,
     on_transition: Callable[[dict[str, Any]], None] | None = None,
+    policy: Policy | None = None,
+    on_event: Callable[[dict[str, Any]], None] | None = None,
+    strict_done: bool = False,
 ) -> CycleResult:
     """Run until a terminal status or the budget in ``limits`` is spent.
 
@@ -281,13 +403,27 @@ def run_cycle(
 
     ``on_transition`` (M3): optional sink for each bound act with
     ``before`` / ``after`` / ``delta`` / ``witness`` (channel always bound).
+
+    ``policy`` (P4) picks the act among the frame's candidates; default ``RulePolicy``. Every
+    proposal passes the Validator; a refused one is returned to the policy up to
+    ``MAX_POLICY_RETRIES`` times, then the run escalates. ``on_event`` receives the policy, assess
+    and candidate events (journal rows). ``strict_done`` (default off): DONE also needs
+    ``assess`` to be complete; with it off, a disagreement is only journaled.
     """
     steps: list[dict[str, Any]] = []
     t0 = clock()
     if ctx is None:
         ctx = StoreContext()
+    pol: Policy = policy if policy is not None else RulePolicy()
     pending: tuple[tuple[str, str], int] | None = None  # (row key, qty) before the last "+1" tap
     no_effect = 0
+    tracker = ProgressTracker()
+    recent: list[ActRecord] = []
+    acts_done = 0
+
+    def _event(row: dict[str, Any]) -> None:
+        if on_event is not None:
+            on_event(row)
 
     def _emit(
         *,
@@ -308,7 +444,7 @@ def run_cycle(
             }
         )
 
-    for _ in range(limits.max_steps):
+    for step_no in range(1, limits.max_steps + 1):
         elapsed = clock() - t0
         if elapsed >= limits.max_wall_s:
             return CycleResult(
@@ -334,11 +470,39 @@ def run_cycle(
             shot = device.screenshot()
             return CycleResult("NEED_SCREENSHOT", f"{dec.reason} ({shot})", steps)
 
+        events: list[str] = []
+        facts: dict[str, Any] = {}
+        assessment: Assessment | None = None
+        progress: Progress | None = None
+        stalled = 0
         if dec.verdict == VERDICT_PROCEED:
             events = ingest(obs, ledger, ctx)
             facts = frame_facts(obs, ledger, ctx)
             res = ledger.evaluate(facts)
+            try:  # shadow: an instrument must not change what the run does
+                assessment, progress, stalled = _assess_frame(
+                    xml, obs, ledger, facts, tracker, profile=profile, density=density
+                )
+            except Exception as exc:
+                _event({"event": "og_assess_error", "step": step_no, "error": f"{type(exc).__name__}: {exc}"})
+            if assessment is not None and progress is not None:
+                _event({
+                    "event": "og_assess", "step": step_no, "surface": obs.surface,
+                    "ledger_done": res.done, "assess_complete": progress.complete,
+                    "agree": res.done == progress.complete, "deviations": _deviations(assessment),
+                    "progress": {"satisfied": progress.satisfied, "leaves": progress.leaves,
+                                 "units": f"{progress.units_have}/{progress.units_need}",
+                                 "conflicts": progress.conflicts},
+                    "stalled": stalled,
+                })
             if res.done:
+                if strict_done and progress is not None and not progress.complete:
+                    return CycleResult(
+                        "ESCALATE",
+                        "strict_done: the Ledger is satisfied but assess is not: "
+                        + "; ".join(_deviations(assessment) if assessment else []),
+                        steps,
+                    )
                 _emit(
                     before=before,
                     after=_ledger_snap(ledger, obs),
@@ -346,79 +510,84 @@ def run_cycle(
                 )
                 return CycleResult("DONE", "target satisfied and cart verified on screen", steps)
 
-            line = _increment_target(obs, ledger, facts["verified"])
-            if line is None:
+        # Candidates are the only legal action space; the policy chooses, the Validator decides.
+        unsatisfied: tuple[str, ...] = ()
+        if assessment is not None:
+            unsatisfied = tuple(x.id for x in assessment.children if x.kind == "item" and x.status != STATUS_SATISFIED)
+        cset: CandidateSet = candidates_for(
+            xml, profile, ledger, density=density, unsatisfied=unsatisfied if assessment is not None else None
+        )
+        _event({
+            "event": "og_candidates", "step": step_no, "surface": cset.surface, "verdict": cset.verdict,
+            "n": len(cset.candidates), "blocked": cset.blocked, "withheld": list(cset.withheld),
+        })
+        store = entered_store(obs)
+        base = PolicyContext(
+            step=step_no, surface=obs.surface, candidates=cset, ledger=ledger,
+            obligations=obligations_of(ledger), assessment=assessment, progress=progress, stalled=stalled,
+            cart_ready=bool(facts.get("verified")), unsatisfied=unsatisfied,
+        )
+
+        def _vctx() -> ValidationContext:
+            # ``elapsed`` is the reading taken at the top of the step: the clock is read once per step.
+            return ValidationContext(
+                candidates=cset, ledger=ledger,
+                budget=BudgetState(limits.max_steps, limits.max_wall_s, acts_done, elapsed),
+                brand=store["brand"] if store else None,
+                progress=progress, stalled=stalled, recent=tuple(recent),
+            )
+
+        out = _negotiate(pol, base, _vctx, _event)
+        if out.kind == "fail":
+            return CycleResult(out.status, out.reason, steps)
+
+        if out.kind == "abstain":
+            if dec.verdict == VERDICT_PROCEED:
                 steps.append({"surface": obs.surface, "verdict": dec.verdict, "ingest": events})
                 return CycleResult("NO_ACTION", _no_action_reason(obs, ledger, ctx), steps)
+            reason = cset.blocked or "no safe recovery act"
+            ledger.record_act("none", "give_up", bound=True, note=reason)
+            return CycleResult("ESCALATE", reason, steps)
 
-            key = (_row_key(line), int(line["qty"]))
+        assert out.verdict is not None and out.verdict.candidate is not None
+        cand = out.verdict.candidate
+        row: dict[str, Any] = {}
+        if cand.role == ROLE_CART_PLUS:
+            key = _cart_key(cand)
             if pending == key:
                 # The last "+1" on this row left its qty unchanged. Re-observe once (no second tap,
                 # so a late first tap cannot overshoot); a second unchanged frame stops the run.
                 if no_effect >= 1:
                     return CycleResult("ESCALATE", f"+1 on {key[0][0]!r} did not change its qty", steps)
                 no_effect += 1
+                _event({"event": "og_act_skipped", "step": step_no, "candidate_id": cand.id,
+                        "reason": "+1 no effect; re-observe"})
                 steps.append({"surface": obs.surface, "verdict": dec.verdict, "note": "+1 no effect; re-observe"})
                 continue
             no_effect = 0
-            act: Action = pick_increment(line, profile)
-            if act.kind != "tap":
-                return CycleResult("ESCALATE", act.reason, steps)
-            device.tap(act.x, act.y)
-            ledger.record_act("tap", act.affordance or "increment_plus", bound=True, note=obs.surface)
             pending = key
-            step_row = {
-                "surface": obs.surface,
+            row = {"row": key[0][0], "qty_before": key[1]}
+        why_not = _execute(device, cand, out.verdict.text)
+        if why_not is not None:
+            return CycleResult("ESCALATE", why_not, steps)
+        acts_done += 1
+        recent.append(ActRecord(cand.role, cand.xy, progress))
+        affordance = _affordance(cand.role)
+        kind = {ACTION_TAP: "tap", ACTION_SWIPE: "swipe", ACTION_TYPE: "type"}[cand.action]
+        ledger.record_act(kind, affordance, bound=True, note=obs.surface)
+        xy = list(cand.xy) if cand.xy else None
+        steps.append(
+            {"surface": obs.surface, "verdict": dec.verdict, "act": affordance, "xy": xy, **row, "bound": True}
+        )
+        _emit(
+            before=before,
+            after=_ledger_snap(ledger, obs),
+            delta={
                 "verdict": dec.verdict,
-                "act": act.affordance,
-                "xy": [act.x, act.y],
-                "row": key[0][0],
-                "qty_before": key[1],
-                "bound": True,
-            }
-            steps.append(step_row)
-            _emit(
-                before=before,
-                after=_ledger_snap(ledger, obs),
-                delta={
-                    "verdict": dec.verdict,
-                    "ingest": events,
-                    "act": act.affordance,
-                    "xy": [act.x, act.y],
-                    "bound": True,
-                },
-            )
-            continue
-
-        # RECOVER: Pick chooses a visible control
-        act = pick(xml, dec, profile)
-        if act.kind == "give_up":
-            ledger.record_act("none", "give_up", bound=True, note=act.reason)
-            return CycleResult("ESCALATE", act.reason, steps)
-        if act.kind == "tap":
-            device.tap(act.x, act.y)
-            ledger.record_act("tap", act.affordance or "unknown", bound=True, note=dec.surface)
-            steps.append(
-                {
-                    "surface": dec.surface,
-                    "verdict": dec.verdict,
-                    "act": act.affordance,
-                    "xy": [act.x, act.y],
-                    "bound": True,
-                }
-            )
-            _emit(
-                before=before,
-                after=_ledger_snap(ledger, obs),
-                delta={
-                    "verdict": dec.verdict,
-                    "act": act.affordance,
-                    "xy": [act.x, act.y],
-                    "bound": True,
-                },
-            )
-            continue
-        return CycleResult("NO_ACTION", act.reason, steps)
+                **({"ingest": events} if dec.verdict == VERDICT_PROCEED else {}),
+                "act": affordance, "xy": xy, "bound": True,
+            },
+        )
 
     return CycleResult(
         "BUDGET_EXHAUSTED", f"no terminal state within {limits.max_steps} steps", steps

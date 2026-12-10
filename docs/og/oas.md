@@ -97,6 +97,8 @@ D 数据层
 | `Proposal` | `candidate_id`、`rationale`（只入 journal）、`policy_id`、`usage`（模型 id、token、延迟） |
 | 特殊返回 | `GiveUp(reason)`、`NeedMore(kind)`（请求截图或重新观察） |
 
+**P4 实现（`og/policy.py`）：** `PolicyContext` 只含 `step`、`surface`、`candidates`、`ledger`、`obligations`、`assessment`、`progress`、`stalled`、`cart_ready`（购物车已验证且属于已锁分店）、`unsatisfied`、`rejected`（本帧前几次提议被拒的候选与原因）。协议是 `propose(ctx) -> Proposal | None`，`None` 表示弃权；`GiveUp` / `NeedMore` 留到 P5（ModelPolicy 需要时再加）。`RulePolicy` 把 P4 之前写在 `cycle.py` 里的行为原样搬出来：有 `recover.*` 候选就取它；购物车就绪时取从上到下第一条「有 +1、数量 ≥ 1、服务某个未满足义务」的行；否则弃权。被拒的候选不会再次提议。`pick` / `pick_increment` 仍是候选生成的内部实现。
+
 ### 3.5 校验器 `Validator`（动作执行前必须全部通过）
 
 1. `candidate_id` 必须在本帧候选集内。
@@ -121,7 +123,9 @@ D 数据层
 
 ### 3.7 journal 事件（新增）
 
-`og_policy_propose`、`og_policy_reject`、`og_act`（含 executed 与 readback）、`og_obligation_delta`（义务状态变化）、`og_policy_escalate`。字段在 P4 定稿，旧事件保持兼容。
+`og_policy_propose`、`og_policy_reject`、`og_act`（含 executed 与 readback）、`og_obligation_delta`（义务状态变化）、`og_policy_escalate`。旧事件保持兼容。
+
+**P4 已落地的事件**（`run_cycle(on_event=…)`，`mcp_v2.og_run` 接进 journal）：`og_candidates`（每帧：surface、verdict、候选数、blocked、withheld）、`og_assess`（每个 PROCEED 帧：`ledger_done`、`assess_complete`、`agree`、`deviations`、`progress`、`stalled`）、`og_policy_propose` / `og_policy_reject`（`policy_event` 原字段）、`og_policy_abstain`、`og_policy_error`、`og_act_skipped`（「+1 没生效，重看」）、`og_assess_error`（shadow 出错，不影响运行）。`og_act` / `og_obligation_delta` / `og_policy_escalate` 仍未实现：终态已在 `og_run_stop` 里，读回与义务变化留到 P5 有动作可比时再加。
 
 ### 3.8 终态
 
@@ -223,7 +227,7 @@ class PickPolicy(Protocol):
 | P1 | 对象树投影（规格弹层选项、商品行、搜索框、搜索结果）；profile 只含语义键 | 金标帧一致；回放基线 OK；purity 不上升。**进度（2026-12-10）：规格弹层、商品行、搜索框、购物车行（`cart_line_nodes`，复用 `project.py` 的行解析）、整屏对象树（`project_screen`，弹层与购物车抽屉为模态）已完成；搜索结果沿用商品行。在 2242 帧冻结语料上 `project_screen` 零异常，模态与 `surface` 一致。命名控件（`project_controls`，profile `controls` 段）已完成，见 §8 G1。P1 完成，下一步 P2** |
 | P2 | 义务树与证据：递归谓词结构、选项读回、行读回、不变量、进展度量 | 合成帧测试；突变测试。**进度（2026-12-10）：完成。** `og/readback.py`（行/弹层/购物车三种读回）、`og/obligation.py`（义务树、`assess`、进展度量、无进展计数、屏幕指纹）、`og/invariants.py`（3 条不变量）；profile 增加 `temp_cold`/`temp_hot`/`combo_marks`/`combo_spec_marks` 与 `spec_temperature_headers`。突变测试 10 种（判定恒真、忽略 ice、未知算通过、combo 不排除、冷热优先级颠倒、件数多 1、近似行丢失、distinct 恒真、汇总恒满足、不变量清空），battery 都能发现。未接入 `ingest` / `cycle.py`（P4 接入）。D1 去冰=冷饮、D2 读不到不拒绝、D3 不接入 cycle，均已按推荐确认 |
 | P3 | 候选集与 Validator；`effect_class`；负例覆盖 | 每个 surface 有候选快照；`commit` 不进可提议集。**进度（2026-12-10）：完成。** `og/candidates.py`、`og/validator.py`；`oas.project_store_cards`；profile 增 `cart.minus`、`cart.close`；`invariants` 增 2 条；16 个 surface 的金标快照（`tests/fixtures/candidates/`，`scripts/og_candidate_snapshots.py`）；覆盖率脚本 `scripts/og_candidate_coverage.py`；Validator 突变测试 8 种。E1–E5 均按推荐。未接入 `cycle.py`（P4）。覆盖率见 §8 F9 |
-| P4 | `Policy` 协议；`RulePolicy` 迁移；`cycle.py` 改为策略驱动；journal 新事件 | 现有 og 测试全过；回放基线 OK |
+| P4 | `Policy` 协议；`RulePolicy` 迁移；`cycle.py` 改为策略驱动；journal 新事件 | 现有 og 测试全过；回放基线 OK。**进度（2026-12-10）：完成。** `og/policy.py`；`run_cycle(policy=, on_event=, strict_done=)`：每帧先生成候选集，策略提议，经 Validator；被拒的提议连同原因回传给策略，最多重试 2 次，仍被拒则 `ESCALATE policy_rejected:<规则>`（预算类拒绝映射为 `BUDGET_EXHAUSTED`）；策略抛异常或返回非 `Proposal` 为 `ESCALATE policy_error:…`。`assess` 与 `Ledger.evaluate` 并行（shadow），分歧写 `og_assess`，只有 `strict_done=True`（默认关）时才会让 DONE 被拦成 ESCALATE。`Device` 协议增加可选的 `swipe` / `type_text`，设备没有时 ESCALATE。MCP 工具 schema 不变，只接了 journal。原有 716 个测试一字不改全部通过；新增 `tests/test_og_policy.py` 30 个（差分、坏策略、shadow、突变各 4 种）。Q1–Q4 均按推荐。弹层的 `active_items` / `options` 暂传空（读不到不拒绝），P5 接入 |
 | P5 | `ModelPolicy`（VLM + 候选编号）；`scripts/og_policy_bench.py` 离线评测 | 非法提议 100% 被拒；报告入 `docs/og/` |
 | P6 | `ChainPolicy`、无进展检测、`og_run` 的 `policy` 参数 | 故障注入下升级顺序正确 |
 | P7 | live 对照：纯 1.0 / og 规则 / og 模型 / chain；换 `MAU_GROUNDER_MODEL` 再比 | 完成度、墙钟、越界、可解释性 |
@@ -254,6 +258,10 @@ class PickPolicy(Protocol):
   - 发现：规格已在购物车里时，弹层底部是加减步进器，**没有**「加入购物车」按钮（204 帧）。这是库迪第二杯同款/重新加购时的真实形态，候选集必须同时支持两种。
   - P3 补充（2026-12-10）：购物车抽屉增 `cart.minus`（每行一个）和 `cart.close`；商家列表与搜索结果增店卡片（`oas.project_store_cards`，用 profile 的 `store_name` 模式，卡片取名称节点向上最近的可点击祖先）。`cart.close` 沿用「再点购物车图标」的开关假设，历史点击里只有 4 例可对照（2 例随后回到店页，其余无法区分），**待 live 验证**。仍未覆盖：购物车「清空」、搜索联想/历史词条、美团首页到搜索页的入口（E1：由 Host 或 1.0 带到搜索页）。`store_name` 模式只认「…咖啡」品牌，其他品牌要在 profile 里扩。
 - **F5（已关闭，2026-12-10，P2）：`ice` 的语义定为「冷饮」，不是「有冰块」。** `去冰`（语料 1 次）是冷饮，所以 `sku_attrs` 的子串判断碰巧是对的；隐患是靠运气。P2 在弹层一侧改为显式词表（profile `attribute_vocab.temp_cold` / `temp_hot`，热词优先：`温热` 是热）。语料里温度分组的选项是开放词表：`冰`、`热`、`全冰去水`、`少冰`、`温热`、`冷`、`冰丨推荐`、`标准冰`、`去冰`，「冰度」分组里还有 `温热`。弹层 `ice` 读回：316 帧中 299 帧可读（267 冷、32 热）。购物车行一侧仍用 `sku_attrs` 的结果（受回放基线保护），并有语料测试核对它与规格行的温度词不矛盾（0 例矛盾）。
+- **F10（P4，2026-12-10）：RulePolicy 与旧决策的差分，以及 shadow assess 的分歧。**
+  - 差分：回放语料里 29 个购物车帧 × 品牌（瑞幸/库迪）× 4 个类 × 数量 1–3，旧 `_increment_target` 与「候选集 + RulePolicy」选出的 +1 坐标**完全一致**（39 次点击、513 次不点，0 次不一致）。旧逻辑保留在 `tests/test_og_policy.py` 里作为对照。
+  - shadow：对同一批购物车帧用双杯目标跑 `Ledger.evaluate` 与 `assess`，24 个 PROCEED 帧中 21 帧两者都「未完成」、3 帧都「完成」，**0 帧分歧**。历史语料里没有「Ledger 说完成而 assess 说冲突」的帧，所以严格模式暂时没有证据支持默认打开；合成用例（3 杯对 2 杯）能触发分歧，已测。
+  - 行为变化只有一处：Validator 的「同一动作重复 ≤ 2」现在只在进展已知时生效（恢复页没有 assess，进展为 `None`，由步数预算兜底），否则旧测试里「错误页一直不消失」的 3 次重试会被提前拦下。
 - **F9（P3，2026-12-10）：候选集对历史点击的覆盖率。** `scripts/og_candidate_coverage.py` 把 journal 里每次点击对应到它之前最近一次观察的帧（仅限冻结基线内的帧），问该帧的候选集里有没有点位在屏幕宽度 10% 以内的 tap/type 候选。1553 次点击中 487 次被覆盖（31%）；扣掉 Guard 本来就不给候选的帧（验证码、结算、空树、未知、他 App）后，是 487 / 1144（43%）。分 surface：`store_menu` 77%、`store_search` 88%、`global_search` 50%、`spec_sheet` 43%、`store_header` 37%、`item_detail` 33%、`cart_panel` 32%、`store_list` 27%、`waimai_home` 5%。
   - **这不是 §8 风险 2 的 99% 目标，也不应该是**：历史点击里大量是 1.0 的 VLM 乱点和一次性纠正。看漏掉的点击，主要三类：(a) 坐标落在弹层背后的页面控件上（搜索、购物车、选规格），多半是观察与点击之间屏幕已变，帧对应有噪声；(b) 点击搜索联想和历史词条、首页入口（E1 明确不覆盖）；(c) 弹层里点已选中的选项（3%，设计上不给）。
   - 用它做回归：改候选生成后重跑，对比各 surface 的覆盖率，下降要有解释。P7 live 时用真实策略的提议重新量一次「提议被 Validator 拒绝的比例」，那才是对风险 2 的直接度量。

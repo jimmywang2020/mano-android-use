@@ -13,7 +13,7 @@ Order of checks:
 3. Typing: the text must be one of the candidate's ``text_options``; other acts carry no text.
 4. Invariants (invariants.py). Unknown readings never violate.
 5. Budget: steps, wall clock, at most ``MAX_SCROLLS_IN_ROW`` scrolls in a row once the progress and
-   the screen have stopped changing, and at most ``MAX_REPEAT`` identical acts at the same progress.
+   the screen have stopped changing, and at most ``MAX_REPEAT`` identical acts at the same (known) progress.
 
 Checks 2 to 5 all run and all their rejections are reported together.
 
@@ -177,8 +177,9 @@ def _budget(c: Candidate, ctx: ValidationContext) -> list[Rejection]:
             run += 1
         if run >= MAX_SCROLLS_IN_ROW and ctx.stalled >= MAX_SCROLLS_IN_ROW:
             out.append(Rejection(RULE_SCROLL_CAP, f"{run} scrolls in a row and the screen has not changed"))
+    # Only where progress is known: on a frame that was not assessed (a recovery page) the step budget bounds repeats.
     same = sum(1 for r in ctx.recent if r.role == c.role and r.xy == c.xy and r.progress == ctx.progress)
-    if same >= MAX_REPEAT:
+    if ctx.progress is not None and same >= MAX_REPEAT:
         out.append(Rejection(RULE_REPEAT_CAP, f"{same} identical acts without progress"))
     return out
 
