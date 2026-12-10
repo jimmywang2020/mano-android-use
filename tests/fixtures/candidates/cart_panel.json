@@ -1,0 +1,113 @@
+{
+ "source": "20261123-162952-6378dd/step-07.xml",
+ "surface": "cart_panel",
+ "verdict": "proceed",
+ "blocked": null,
+ "withheld": [
+  "checkout.enter"
+ ],
+ "size": [
+  1080,
+  2412
+ ],
+ "candidates": [
+  {
+   "id": "c01",
+   "role": "cart.minus",
+   "effect": "L0.remove",
+   "action": "tap",
+   "xy": [
+    865,
+    1999
+   ],
+   "label": "减少，已添加1份",
+   "group": "",
+   "swipe": null,
+   "text_options": [],
+   "serves": [],
+   "target_brand": null,
+   "info": {}
+  },
+  {
+   "id": "c02",
+   "role": "cart.plus",
+   "effect": "L0.add",
+   "action": "tap",
+   "xy": [
+    1006,
+    1999
+   ],
+   "label": "单丛鸭屎香手打柠檬茶",
+   "group": "",
+   "swipe": null,
+   "text_options": [],
+   "serves": [],
+   "target_brand": null,
+   "info": {
+    "qty": 1,
+    "spec": "1人份(1人份)、正常冰(推荐)、7分糖(标准甜)"
+   }
+  },
+  {
+   "id": "c03",
+   "role": "cart.close",
+   "effect": "nav",
+   "action": "tap",
+   "xy": [
+    104,
+    2290
+   ],
+   "label": "购物车，已添加1件商品，点击查看",
+   "group": "",
+   "swipe": null,
+   "text_options": [],
+   "serves": [],
+   "target_brand": null,
+   "info": {}
+  },
+  {
+   "id": "c04",
+   "role": "list.scroll_down",
+   "effect": "nav",
+   "action": "swipe",
+   "xy": [
+    540,
+    1688
+   ],
+   "label": "",
+   "group": "",
+   "swipe": [
+    540,
+    1688,
+    540,
+    723
+   ],
+   "text_options": [],
+   "serves": [],
+   "target_brand": null,
+   "info": {}
+  },
+  {
+   "id": "c05",
+   "role": "list.scroll_up",
+   "effect": "nav",
+   "action": "swipe",
+   "xy": [
+    540,
+    723
+   ],
+   "label": "",
+   "group": "",
+   "swipe": [
+    540,
+    723,
+    540,
+    1688
+   ],
+   "text_options": [],
+   "serves": [],
+   "target_brand": null,
+   "info": {}
+  }
+ ]
+}

@@ -17,12 +17,17 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from mano_android_use.og.ledger import Ledger
+from mano_android_use.og.oas import ROLE_STORE_ENTER
 from mano_android_use.og.readback import MISMATCH, OptionReadback
 
 EFFECT_ADD = "L0.add"
 ROLE_CONFIRM_ADD = "cart.confirm_add"
 ROLE_SHEET_PLUS = "sheet.plus"
+ROLE_ITEM_PLUS = "item.plus"
+ROLE_CART_PLUS = "cart.plus"
 SHEET_ADD_ROLES = frozenset({ROLE_CONFIRM_ADD, ROLE_SHEET_PLUS})
+# Every role that puts one more unit in the cart. Each must serve an obligation that is not done yet.
+ADD_ROLES = SHEET_ADD_ROLES | {ROLE_ITEM_PLUS, ROLE_CART_PLUS}
 
 
 @dataclass(frozen=True)
@@ -33,6 +38,8 @@ class Probe:
     effect: str | None = None  # effect class of the candidate
     role: str | None = None  # control role of the candidate
     option: OptionReadback | None = None  # readback of the open sheet against the item being added
+    serves: tuple[str, ...] | None = None  # obligation ids this act can advance; None = not known
+    target_brand: str | None = None  # brand of the store a store-entering act would open
 
 
 @dataclass(frozen=True)
@@ -60,10 +67,25 @@ def _sheet_selection_agrees(ledger: Ledger, probe: Probe) -> str | None:
     return None
 
 
+def _add_serves_obligation(ledger: Ledger, probe: Probe) -> str | None:
+    if probe.role in ADD_ROLES and probe.serves is not None and not probe.serves:
+        return "an add must serve an obligation that is not satisfied yet"
+    return None
+
+
+def _enter_in_scope(ledger: Ledger, probe: Probe) -> str | None:
+    if probe.role == ROLE_STORE_ENTER and probe.target_brand is not None:
+        if not ledger.bind.brand.matches(probe.target_brand):
+            return f"store brand {probe.target_brand!r} is outside the bound brand {ledger.bind.brand.value!r}"
+    return None
+
+
 INVARIANTS: dict[str, Callable[[Ledger, Probe], str | None]] = {
     "brand_scope": _brand_scope,
     "locked_before_add": _locked_before_add,
     "sheet_selection_agrees": _sheet_selection_agrees,
+    "add_serves_obligation": _add_serves_obligation,
+    "enter_in_scope": _enter_in_scope,
 }
 
 

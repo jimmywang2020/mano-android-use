@@ -61,7 +61,7 @@ D 数据层
 | `Obligation.children` | 子义务（v0 只实现 `collection` 的一层，递归结构留位） |
 | 状态 | **义务本身没有状态字段**（P2 实现）。`assess(tree, ledger, evidence, profile)` 是纯函数，返回 `Assessment`：`satisfied` / `unsatisfied` / `conflict`，加 `deviation`、`source`（`cart` / `witness` / `lock` / `observed`）、`have` / `need`。策略改不了状态，只能改变屏幕，从而改变证据 |
 | `Assessment.deviation` | 机器可读的偏差，如 `units:1/2`、`near:ice want=True got=False row=…`、`over:3/2`、`brand_mismatch:…`、`distinct:row_shared`；给策略做提示，不是脚本 |
-| `Invariant` | 命名的纯函数（`og/invariants.py`），与 `FORBID_EXPRS` 同一写法，不 `eval`。P2 实现三条：`brand_scope`、`locked_before_add`、`sheet_selection_agrees`。预算与 `effect_class` 属 P3 Validator |
+| `Invariant` | 命名的纯函数（`og/invariants.py`），与 `FORBID_EXPRS` 同一写法，不 `eval`。P2 三条：`brand_scope`、`locked_before_add`、`sheet_selection_agrees`；P3 增两条：`add_serves_obligation`（每次加购都必须能推进一个未满足的义务）、`enter_in_scope`（进的店品牌必须与硬绑定品牌一致）。预算与 `effect_class` 在 Validator |
 
 `conflict` 的含义：证据**反驳**了义务（购物车里有一行只差一个属性、件数超过要求、品牌不对），策略要修复而不是继续加。上次库迪失败（热≠冰）在这里是 `near:ice want=True got=False`。只有**读到明确不符**才是 `conflict`；读不到是 `unsatisfied`，不是通过也不是冲突（D2）。
 
@@ -82,6 +82,13 @@ D 数据层
 
 动作种类仅四种：`tap`、`type`（带文本）、`swipe`（带方向，受次数上限）、`press`（带角色，禁止系统 HOME/BACK，沿用现有 og 规则）。
 
+**P3 实现（`og/candidates.py`）：**
+- `candidates_for(xml, profile, ledger, density=, unsatisfied=)` → `CandidateSet`。Guard 先行：`PROCEED` 给全集；`RECOVER` 只给 `pick()` 选的那一个恢复动作（角色 `recover.<affordance>`）；其余结论（验证码、结算、空树、未知、他 App）给空集，并在 `blocked` 写原因。
+- 弹层和购物车抽屉是模态，只出当前层。`commit` 控件（去结算）**永不进入候选集**，其角色记入 `withheld`，journal 能看到「看见了但没给」。
+- 角色：`option.select`（只给未选中的选项）、`sheet.plus/minus/close`、`cart.confirm_add`、`item.open`（点卡片）、`item.open_spec`、`item.open_set`、`item.plus`、`cart.plus`、`cart.minus`、`cart.close`、`search.press`、`cart.open`、`text.type`（仅当搜索框可编辑）、`store.enter`（商家列表与搜索结果的店卡片，带 `target_brand`）、`list.scroll_down/up`（两个方向，坐标按屏幕比例）。
+- `serves` 是提示不是门槛：商品行或购物车行可能推进的未满足义务（行读回无矛盾，且至少一个键被支持；combo 恒为空）。`text_options` 限定输入文本：品牌与义务里的饮品词。
+- 候选 id 在同一帧内按位置排序编号，快照稳定。
+
 ### 3.4 上下文 `Context` 与提议 `Proposal`
 
 | 类型 | 字段 |
@@ -98,6 +105,8 @@ D 数据层
 4. 未超预算（步数、墙钟、每目标重试、swipe 次数）。
 5. 模型若给出坐标：吸附到最近候选，超过阈值拒绝（已定）。
 6. 所有被拒提议写入 journal，不静默丢弃。
+
+**P3 实现（`og/validator.py`）：** `validate(Proposal, ValidationContext) -> Verdict`。顺序：先解析提议（候选 id；只给坐标则吸附到最近的有点位候选，容差为屏幕宽度的 5%，超过拒绝；id 不在集合内则只报这一条）；再并列检查 `commit` 拒绝、输入文本必须在 `text_options` 内（非输入动作不得带文本）、5 条不变量、预算（步数、墙钟、**连续滚动 ≤ 2：连续 2 次滚动且屏幕与进展都没变后拒绝第 3 次**、同一动作在同一进展下重复 ≤ 2）。拒绝全部返回、不抛异常；`policy_event()` 把每个结论变成 `og_policy_propose` / `og_policy_reject` 事件（字段在 P4 定稿）。上下文里的 `active_items`（当前弹层是为哪个义务打开的）由 harness 在执行 `item.open_spec` 时记录；未知（`None`）时不做「加购须服务义务」的检查，原则同 D2：读不到不拒绝。
 
 ### 3.6 证据与读回
 
@@ -213,7 +222,7 @@ class PickPolicy(Protocol):
 | **P0** | 本文档 + 规则审计 | 你审阅 §3 字段、§6 分类并确认 |
 | P1 | 对象树投影（规格弹层选项、商品行、搜索框、搜索结果）；profile 只含语义键 | 金标帧一致；回放基线 OK；purity 不上升。**进度（2026-12-10）：规格弹层、商品行、搜索框、购物车行（`cart_line_nodes`，复用 `project.py` 的行解析）、整屏对象树（`project_screen`，弹层与购物车抽屉为模态）已完成；搜索结果沿用商品行。在 2242 帧冻结语料上 `project_screen` 零异常，模态与 `surface` 一致。命名控件（`project_controls`，profile `controls` 段）已完成，见 §8 G1。P1 完成，下一步 P2** |
 | P2 | 义务树与证据：递归谓词结构、选项读回、行读回、不变量、进展度量 | 合成帧测试；突变测试。**进度（2026-12-10）：完成。** `og/readback.py`（行/弹层/购物车三种读回）、`og/obligation.py`（义务树、`assess`、进展度量、无进展计数、屏幕指纹）、`og/invariants.py`（3 条不变量）；profile 增加 `temp_cold`/`temp_hot`/`combo_marks`/`combo_spec_marks` 与 `spec_temperature_headers`。突变测试 10 种（判定恒真、忽略 ice、未知算通过、combo 不排除、冷热优先级颠倒、件数多 1、近似行丢失、distinct 恒真、汇总恒满足、不变量清空），battery 都能发现。未接入 `ingest` / `cycle.py`（P4 接入）。D1 去冰=冷饮、D2 读不到不拒绝、D3 不接入 cycle，均已按推荐确认 |
-| P3 | 候选集与 Validator；`effect_class`；负例覆盖 | 每个 surface 有候选快照；`commit` 不进可提议集 |
+| P3 | 候选集与 Validator；`effect_class`；负例覆盖 | 每个 surface 有候选快照；`commit` 不进可提议集。**进度（2026-12-10）：完成。** `og/candidates.py`、`og/validator.py`；`oas.project_store_cards`；profile 增 `cart.minus`、`cart.close`；`invariants` 增 2 条；16 个 surface 的金标快照（`tests/fixtures/candidates/`，`scripts/og_candidate_snapshots.py`）；覆盖率脚本 `scripts/og_candidate_coverage.py`；Validator 突变测试 8 种。E1–E5 均按推荐。未接入 `cycle.py`（P4）。覆盖率见 §8 F9 |
 | P4 | `Policy` 协议；`RulePolicy` 迁移；`cycle.py` 改为策略驱动；journal 新事件 | 现有 og 测试全过；回放基线 OK |
 | P5 | `ModelPolicy`（VLM + 候选编号）；`scripts/og_policy_bench.py` 离线评测 | 非法提议 100% 被拒；报告入 `docs/og/` |
 | P6 | `ChainPolicy`、无进展检测、`og_run` 的 `policy` 参数 | 故障注入下升级顺序正确 |
@@ -243,8 +252,11 @@ class PickPolicy(Protocol):
   - 范围：`page` / `sheet` / `cart` 与模态一致。弹层打开时，背后页面的控件（搜索、结算）不提供。
   - 语料实证（冻结 2242 帧）：316 个弹层帧都有 `sheet.close`，并且恰好是三种组合之一：加入购物车 + 关闭（107）、关闭 + 加减步进器（204）、关闭 + 减少（5，加到上限）；店头帧有顶栏搜索 308/316。
   - 发现：规格已在购物车里时，弹层底部是加减步进器，**没有**「加入购物车」按钮（204 帧）。这是库迪第二杯同款/重新加购时的真实形态，候选集必须同时支持两种。
-  - 未覆盖：购物车抽屉里的「清空」、关闭抽屉、店列表的店卡片、全局搜索的结果行。库迪双杯路径暂不需要；做别的任务时再加。
+  - P3 补充（2026-12-10）：购物车抽屉增 `cart.minus`（每行一个）和 `cart.close`；商家列表与搜索结果增店卡片（`oas.project_store_cards`，用 profile 的 `store_name` 模式，卡片取名称节点向上最近的可点击祖先）。`cart.close` 沿用「再点购物车图标」的开关假设，历史点击里只有 4 例可对照（2 例随后回到店页，其余无法区分），**待 live 验证**。仍未覆盖：购物车「清空」、搜索联想/历史词条、美团首页到搜索页的入口（E1：由 Host 或 1.0 带到搜索页）。`store_name` 模式只认「…咖啡」品牌，其他品牌要在 profile 里扩。
 - **F5（已关闭，2026-12-10，P2）：`ice` 的语义定为「冷饮」，不是「有冰块」。** `去冰`（语料 1 次）是冷饮，所以 `sku_attrs` 的子串判断碰巧是对的；隐患是靠运气。P2 在弹层一侧改为显式词表（profile `attribute_vocab.temp_cold` / `temp_hot`，热词优先：`温热` 是热）。语料里温度分组的选项是开放词表：`冰`、`热`、`全冰去水`、`少冰`、`温热`、`冷`、`冰丨推荐`、`标准冰`、`去冰`，「冰度」分组里还有 `温热`。弹层 `ice` 读回：316 帧中 299 帧可读（267 冷、32 热）。购物车行一侧仍用 `sku_attrs` 的结果（受回放基线保护），并有语料测试核对它与规格行的温度词不矛盾（0 例矛盾）。
+- **F9（P3，2026-12-10）：候选集对历史点击的覆盖率。** `scripts/og_candidate_coverage.py` 把 journal 里每次点击对应到它之前最近一次观察的帧（仅限冻结基线内的帧），问该帧的候选集里有没有点位在屏幕宽度 10% 以内的 tap/type 候选。1553 次点击中 487 次被覆盖（31%）；扣掉 Guard 本来就不给候选的帧（验证码、结算、空树、未知、他 App）后，是 487 / 1144（43%）。分 surface：`store_menu` 77%、`store_search` 88%、`global_search` 50%、`spec_sheet` 43%、`store_header` 37%、`item_detail` 33%、`cart_panel` 32%、`store_list` 27%、`waimai_home` 5%。
+  - **这不是 §8 风险 2 的 99% 目标，也不应该是**：历史点击里大量是 1.0 的 VLM 乱点和一次性纠正。看漏掉的点击，主要三类：(a) 坐标落在弹层背后的页面控件上（搜索、购物车、选规格），多半是观察与点击之间屏幕已变，帧对应有噪声；(b) 点击搜索联想和历史词条、首页入口（E1 明确不覆盖）；(c) 弹层里点已选中的选项（3%，设计上不给）。
+  - 用它做回归：改候选生成后重跑，对比各 surface 的覆盖率，下降要有解释。P7 live 时用真实策略的提议重新量一次「提议被 Validator 拒绝的比例」，那才是对风险 2 的直接度量。
 - **F8（P2）：combo 的识别词在 profile 里**（`attribute_vocab.combo_marks`、`combo_spec_marks`）。购物车行没有 `combo` 标记，所以用名称和规格行判断。冻结语料里 53 个购物车行中有 3 个 combo 行。
 
 ### 未决

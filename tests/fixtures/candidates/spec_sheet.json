@@ -1,0 +1,125 @@
+{
+ "source": "20261117-165850-0fc9a6/step-05.xml",
+ "surface": "spec_sheet",
+ "verdict": "proceed",
+ "blocked": null,
+ "withheld": [],
+ "size": [
+  1080,
+  2412
+ ],
+ "candidates": [
+  {
+   "id": "c01",
+   "role": "option.select",
+   "effect": "nav",
+   "action": "tap",
+   "xy": [
+    168,
+    1138
+   ],
+   "label": "温热",
+   "group": "温度",
+   "swipe": null,
+   "text_options": [],
+   "serves": [],
+   "target_brand": null,
+   "info": {}
+  },
+  {
+   "id": "c02",
+   "role": "sheet.minus",
+   "effect": "L0.remove",
+   "action": "tap",
+   "xy": [
+    801,
+    1585
+   ],
+   "label": "减少",
+   "group": "",
+   "swipe": null,
+   "text_options": [],
+   "serves": [],
+   "target_brand": null,
+   "info": {}
+  },
+  {
+   "id": "c03",
+   "role": "sheet.plus",
+   "effect": "L0.add",
+   "action": "tap",
+   "xy": [
+    930,
+    1585
+   ],
+   "label": "增加",
+   "group": "",
+   "swipe": null,
+   "text_options": [],
+   "serves": [],
+   "target_brand": null,
+   "info": {}
+  },
+  {
+   "id": "c04",
+   "role": "sheet.close",
+   "effect": "nav",
+   "action": "tap",
+   "xy": [
+    540,
+    1806
+   ],
+   "label": "关闭选规格",
+   "group": "",
+   "swipe": null,
+   "text_options": [],
+   "serves": [],
+   "target_brand": null,
+   "info": {}
+  },
+  {
+   "id": "c05",
+   "role": "list.scroll_down",
+   "effect": "nav",
+   "action": "swipe",
+   "xy": [
+    540,
+    1688
+   ],
+   "label": "",
+   "group": "",
+   "swipe": [
+    540,
+    1688,
+    540,
+    723
+   ],
+   "text_options": [],
+   "serves": [],
+   "target_brand": null,
+   "info": {}
+  },
+  {
+   "id": "c06",
+   "role": "list.scroll_up",
+   "effect": "nav",
+   "action": "swipe",
+   "xy": [
+    540,
+    723
+   ],
+   "label": "",
+   "group": "",
+   "swipe": [
+    540,
+    723,
+    540,
+    1688
+   ],
+   "text_options": [],
+   "serves": [],
+   "target_brand": null,
+   "info": {}
+  }
+ ]
+}

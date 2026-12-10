@@ -1,0 +1,12 @@
+{
+ "source": "20261117-153024-59a480/step-04.xml",
+ "surface": "unknown",
+ "verdict": "screenshot_fallback",
+ "blocked": "unclassified surface: screenshot fallback",
+ "withheld": [],
+ "size": [
+  0,
+  0
+ ],
+ "candidates": []
+}

@@ -1,0 +1,12 @@
+{
+ "source": "20261118-145630-4c5781/step-02.xml",
+ "surface": "non_target_app",
+ "verdict": "proceed",
+ "blocked": "not the target app",
+ "withheld": [],
+ "size": [
+  1080,
+  2412
+ ],
+ "candidates": []
+}

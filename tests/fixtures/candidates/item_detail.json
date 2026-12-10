@@ -1,0 +1,370 @@
+{
+ "source": "20261117-165850-0fc9a6/step-36.xml",
+ "surface": "item_detail",
+ "verdict": "proceed",
+ "blocked": null,
+ "withheld": [
+  "checkout.enter"
+ ],
+ "size": [
+  1080,
+  2412
+ ],
+ "candidates": [
+  {
+   "id": "c01",
+   "role": "text.type",
+   "effect": "nav",
+   "action": "type",
+   "xy": [
+    526,
+    165
+   ],
+   "label": "牛肉汉堡",
+   "group": "",
+   "swipe": null,
+   "text_options": [
+    "拿铁",
+    "瑞幸",
+    "美式"
+   ],
+   "serves": [],
+   "target_brand": null,
+   "info": {}
+  },
+  {
+   "id": "c02",
+   "role": "search.press",
+   "effect": "nav",
+   "action": "tap",
+   "xy": [
+    984,
+    165
+   ],
+   "label": "搜索",
+   "group": "",
+   "swipe": null,
+   "text_options": [],
+   "serves": [],
+   "target_brand": null,
+   "info": {}
+  },
+  {
+   "id": "c03",
+   "role": "item.open",
+   "effect": "nav",
+   "action": "tap",
+   "xy": [
+    540,
+    437
+   ],
+   "label": "美式芝士牛堡套餐",
+   "group": "",
+   "swipe": null,
+   "text_options": [],
+   "serves": [],
+   "target_brand": null,
+   "info": {
+    "price": 25.8,
+    "combo": true,
+    "qty": null
+   }
+  },
+  {
+   "id": "c04",
+   "role": "item.open_set",
+   "effect": "nav",
+   "action": "tap",
+   "xy": [
+    972,
+    517
+   ],
+   "label": "美式芝士牛堡套餐",
+   "group": "",
+   "swipe": null,
+   "text_options": [],
+   "serves": [],
+   "target_brand": null,
+   "info": {
+    "price": 25.8,
+    "combo": true,
+    "qty": null
+   }
+  },
+  {
+   "id": "c05",
+   "role": "item.open",
+   "effect": "nav",
+   "action": "tap",
+   "xy": [
+    540,
+    797
+   ],
+   "label": "美式芝士牛堡套餐",
+   "group": "",
+   "swipe": null,
+   "text_options": [],
+   "serves": [],
+   "target_brand": null,
+   "info": {
+    "price": 46.9,
+    "combo": true,
+    "qty": null
+   }
+  },
+  {
+   "id": "c06",
+   "role": "item.open_set",
+   "effect": "nav",
+   "action": "tap",
+   "xy": [
+    972,
+    871
+   ],
+   "label": "美式芝士牛堡套餐",
+   "group": "",
+   "swipe": null,
+   "text_options": [],
+   "serves": [],
+   "target_brand": null,
+   "info": {
+    "price": 46.9,
+    "combo": true,
+    "qty": null
+   }
+  },
+  {
+   "id": "c07",
+   "role": "item.open",
+   "effect": "nav",
+   "action": "tap",
+   "xy": [
+    540,
+    1157
+   ],
+   "label": "美式芝士牛堡",
+   "group": "",
+   "swipe": null,
+   "text_options": [],
+   "serves": [
+    "p_sku1"
+   ],
+   "target_brand": null,
+   "info": {
+    "price": 33.9,
+    "combo": false,
+    "qty": null
+   }
+  },
+  {
+   "id": "c08",
+   "role": "item.open_spec",
+   "effect": "nav",
+   "action": "tap",
+   "xy": [
+    972,
+    1231
+   ],
+   "label": "美式芝士牛堡",
+   "group": "",
+   "swipe": null,
+   "text_options": [],
+   "serves": [
+    "p_sku1"
+   ],
+   "target_brand": null,
+   "info": {
+    "price": 33.9,
+    "combo": false,
+    "qty": null
+   }
+  },
+  {
+   "id": "c09",
+   "role": "item.open",
+   "effect": "nav",
+   "action": "tap",
+   "xy": [
+    540,
+    1517
+   ],
+   "label": "1920至尊牛堡套餐",
+   "group": "",
+   "swipe": null,
+   "text_options": [],
+   "serves": [],
+   "target_brand": null,
+   "info": {
+    "price": 48.9,
+    "combo": true,
+    "qty": null
+   }
+  },
+  {
+   "id": "c10",
+   "role": "item.open_set",
+   "effect": "nav",
+   "action": "tap",
+   "xy": [
+    972,
+    1597
+   ],
+   "label": "1920至尊牛堡套餐",
+   "group": "",
+   "swipe": null,
+   "text_options": [],
+   "serves": [],
+   "target_brand": null,
+   "info": {
+    "price": 48.9,
+    "combo": true,
+    "qty": null
+   }
+  },
+  {
+   "id": "c11",
+   "role": "item.open",
+   "effect": "nav",
+   "action": "tap",
+   "xy": [
+    540,
+    1877
+   ],
+   "label": "￼￼招牌牛堡随心选",
+   "group": "",
+   "swipe": null,
+   "text_options": [],
+   "serves": [],
+   "target_brand": null,
+   "info": {
+    "price": 33.0,
+    "combo": true,
+    "qty": null
+   }
+  },
+  {
+   "id": "c12",
+   "role": "item.open_set",
+   "effect": "nav",
+   "action": "tap",
+   "xy": [
+    972,
+    1957
+   ],
+   "label": "￼￼招牌牛堡随心选",
+   "group": "",
+   "swipe": null,
+   "text_options": [],
+   "serves": [],
+   "target_brand": null,
+   "info": {
+    "price": 33.0,
+    "combo": true,
+    "qty": null
+   }
+  },
+  {
+   "id": "c13",
+   "role": "item.open",
+   "effect": "nav",
+   "action": "tap",
+   "xy": [
+    540,
+    2237
+   ],
+   "label": "招牌牛堡随心选",
+   "group": "",
+   "swipe": null,
+   "text_options": [],
+   "serves": [],
+   "target_brand": null,
+   "info": {
+    "price": 54.9,
+    "combo": true,
+    "qty": null
+   }
+  },
+  {
+   "id": "c14",
+   "role": "cart.open",
+   "effect": "nav",
+   "action": "tap",
+   "xy": [
+    104,
+    2290
+   ],
+   "label": "购物车，已添加2件商品，点击查看",
+   "group": "",
+   "swipe": null,
+   "text_options": [],
+   "serves": [],
+   "target_brand": null,
+   "info": {}
+  },
+  {
+   "id": "c15",
+   "role": "item.open_set",
+   "effect": "nav",
+   "action": "tap",
+   "xy": [
+    972,
+    2359
+   ],
+   "label": "招牌牛堡随心选",
+   "group": "",
+   "swipe": null,
+   "text_options": [],
+   "serves": [],
+   "target_brand": null,
+   "info": {
+    "price": 54.9,
+    "combo": true,
+    "qty": null
+   }
+  },
+  {
+   "id": "c16",
+   "role": "list.scroll_down",
+   "effect": "nav",
+   "action": "swipe",
+   "xy": [
+    540,
+    1688
+   ],
+   "label": "",
+   "group": "",
+   "swipe": [
+    540,
+    1688,
+    540,
+    723
+   ],
+   "text_options": [],
+   "serves": [],
+   "target_brand": null,
+   "info": {}
+  },
+  {
+   "id": "c17",
+   "role": "list.scroll_up",
+   "effect": "nav",
+   "action": "swipe",
+   "xy": [
+    540,
+    723
+   ],
+   "label": "",
+   "group": "",
+   "swipe": [
+    540,
+    723,
+    540,
+    1688
+   ],
+   "text_options": [],
+   "serves": [],
+   "target_brand": null,
+   "info": {}
+  }
+ ]
+}

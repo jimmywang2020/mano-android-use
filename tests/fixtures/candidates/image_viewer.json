@@ -1,0 +1,30 @@
+{
+ "source": "20261202-003743-72848c/step-01.xml",
+ "surface": "image_viewer",
+ "verdict": "recover",
+ "blocked": null,
+ "withheld": [],
+ "size": [
+  1080,
+  2412
+ ],
+ "candidates": [
+  {
+   "id": "c01",
+   "role": "recover.top_left_icon",
+   "effect": "nav",
+   "action": "tap",
+   "xy": [
+    93,
+    190
+   ],
+   "label": "tap viewer back icon (not system BACK)",
+   "group": "",
+   "swipe": null,
+   "text_options": [],
+   "serves": [],
+   "target_brand": null,
+   "info": {}
+  }
+ ]
+}

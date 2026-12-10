@@ -1,0 +1,12 @@
+{
+ "source": "20261117-165850-0fc9a6/step-24.xml",
+ "surface": "checkout",
+ "verdict": "handoff_to_user",
+ "blocked": "payment / order-confirm surface reached: hand off to user before pay",
+ "withheld": [],
+ "size": [
+  1080,
+  2412
+ ],
+ "candidates": []
+}

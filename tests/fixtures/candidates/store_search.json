@@ -1,0 +1,95 @@
+{
+ "source": "20261127-145130-3c1214/step-01.xml",
+ "surface": "store_search",
+ "verdict": "proceed",
+ "blocked": null,
+ "withheld": [],
+ "size": [
+  1080,
+  2412
+ ],
+ "candidates": [
+  {
+   "id": "c01",
+   "role": "text.type",
+   "effect": "nav",
+   "action": "type",
+   "xy": [
+    526,
+    172
+   ],
+   "label": "请输入商品名",
+   "group": "",
+   "swipe": null,
+   "text_options": [
+    "拿铁",
+    "瑞幸",
+    "美式"
+   ],
+   "serves": [],
+   "target_brand": null,
+   "info": {}
+  },
+  {
+   "id": "c02",
+   "role": "search.press",
+   "effect": "nav",
+   "action": "tap",
+   "xy": [
+    984,
+    172
+   ],
+   "label": "搜索",
+   "group": "",
+   "swipe": null,
+   "text_options": [],
+   "serves": [],
+   "target_brand": null,
+   "info": {}
+  },
+  {
+   "id": "c03",
+   "role": "list.scroll_down",
+   "effect": "nav",
+   "action": "swipe",
+   "xy": [
+    540,
+    1688
+   ],
+   "label": "",
+   "group": "",
+   "swipe": [
+    540,
+    1688,
+    540,
+    723
+   ],
+   "text_options": [],
+   "serves": [],
+   "target_brand": null,
+   "info": {}
+  },
+  {
+   "id": "c04",
+   "role": "list.scroll_up",
+   "effect": "nav",
+   "action": "swipe",
+   "xy": [
+    540,
+    723
+   ],
+   "label": "",
+   "group": "",
+   "swipe": [
+    540,
+    723,
+    540,
+    1688
+   ],
+   "text_options": [],
+   "serves": [],
+   "target_brand": null,
+   "info": {}
+  }
+ ]
+}

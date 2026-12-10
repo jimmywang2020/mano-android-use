@@ -365,10 +365,13 @@ def test_page_controls_are_not_offered_behind_a_sheet():
                for n in screen.children if n.kind == KIND_CONTROL)
 
 
-def test_cart_scope_offers_only_checkout_as_commit():
+def test_cart_scope_offers_minus_per_line_close_and_checkout_as_commit():
     ctl = project_controls(_xml("meituan_cart_panel_two.xml"), PROFILE, scope="cart")
-    assert _roles(ctl) == ["checkout.enter"]
-    assert ctl[0].attrs["effect"] == "commit"
+    assert _roles(ctl) == ["cart.close", "cart.minus", "cart.minus", "checkout.enter"]
+    effects = {n.attrs["role"]: n.attrs["effect"] for n in ctl}
+    assert effects == {
+        "cart.close": "nav", "cart.minus": "L0.remove", "checkout.enter": "commit",
+    }
 
 
 def test_controls_unknown_scope_or_empty_xml():

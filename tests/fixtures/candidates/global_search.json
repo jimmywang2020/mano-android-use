@@ -1,0 +1,112 @@
+{
+ "source": "20261201-163956-abf828/step-01.xml",
+ "surface": "global_search",
+ "verdict": "proceed",
+ "blocked": null,
+ "withheld": [],
+ "size": [
+  1080,
+  2412
+ ],
+ "candidates": [
+  {
+   "id": "c01",
+   "role": "search.press",
+   "effect": "nav",
+   "action": "tap",
+   "xy": [
+    957,
+    300
+   ],
+   "label": "搜索",
+   "group": "",
+   "swipe": null,
+   "text_options": [],
+   "serves": [],
+   "target_brand": null,
+   "info": {}
+  },
+  {
+   "id": "c02",
+   "role": "text.type",
+   "effect": "nav",
+   "action": "type",
+   "xy": [
+    424,
+    312
+   ],
+   "label": "瑞幸咖啡",
+   "group": "",
+   "swipe": null,
+   "text_options": [
+    "拿铁",
+    "瑞幸",
+    "美式"
+   ],
+   "serves": [],
+   "target_brand": null,
+   "info": {}
+  },
+  {
+   "id": "c03",
+   "role": "store.enter",
+   "effect": "nav",
+   "action": "tap",
+   "xy": [
+    507,
+    501
+   ],
+   "label": "瑞幸咖啡(凯达尔集团中心大厦店)点击 发起搜索",
+   "group": "",
+   "swipe": null,
+   "text_options": [],
+   "serves": [],
+   "target_brand": "瑞幸咖啡",
+   "info": {}
+  },
+  {
+   "id": "c04",
+   "role": "list.scroll_down",
+   "effect": "nav",
+   "action": "swipe",
+   "xy": [
+    540,
+    1688
+   ],
+   "label": "",
+   "group": "",
+   "swipe": [
+    540,
+    1688,
+    540,
+    723
+   ],
+   "text_options": [],
+   "serves": [],
+   "target_brand": null,
+   "info": {}
+  },
+  {
+   "id": "c05",
+   "role": "list.scroll_up",
+   "effect": "nav",
+   "action": "swipe",
+   "xy": [
+    540,
+    723
+   ],
+   "label": "",
+   "group": "",
+   "swipe": [
+    540,
+    723,
+    540,
+    1688
+   ],
+   "text_options": [],
+   "serves": [],
+   "target_brand": null,
+   "info": {}
+  }
+ ]
+}

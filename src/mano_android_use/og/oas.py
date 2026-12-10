@@ -27,7 +27,14 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from mano_android_use.og.profile import Profile
-from mano_android_use.og.project import Observation, project_xml, sku_attrs
+from mano_android_use.og.project import (
+    LEAVE_SURFACES,
+    Observation,
+    _Node,
+    _store_from,
+    project_xml,
+    sku_attrs,
+)
 
 _BOUNDS = re.compile(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]")
 _PRICE_OR_COUNT = re.compile(r"[\d\.\s]*")
@@ -44,6 +51,10 @@ KIND_ITEM_BUTTON = "item_button"
 KIND_SEARCH_BOX = "search_box"
 KIND_CART_LINE = "cart_line"
 KIND_CONTROL = "control"
+KIND_STORE_CARD = "store_card"
+
+ROLE_STORE_ENTER = "store.enter"
+CARD_CLIMB = 4  # levels above the store-name node searched for the clickable card
 
 ZONE_TOP_FRAC = 0.15  # top 15% of the screen height
 ZONE_BOTTOM_FRAC = 0.70  # below 70% of the screen height
@@ -560,13 +571,62 @@ def project_controls(xml_text: str, profile: Profile, *, scope: str) -> list[Obj
     return sorted(out, key=lambda n: (n.cy, n.cx))
 
 
-def project_screen(xml_text: str, profile: Profile, *, density: float) -> ObjNode:
+def project_store_cards(xml_text: str, profile: Profile) -> list[ObjNode]:
+    """Store results on a list or search page: one clickable card per store name the profile recognises.
+
+    The card is the nearest clickable ancestor of the name (at most ``CARD_CLIMB`` levels up); its
+    centre is the tap point. ``attrs`` carries ``brand``, ``branch`` and ``complete`` (the name
+    closes on screen), the same reading the Ledger uses for a store header. Names are not trusted
+    as the store the user is in; that is decided by ``entered_store``, not here.
+    """
+    pattern = profile.patterns.get("store_name")
+    if pattern is None:
+        raise ValueError(f"profile {profile.id!r} has no store_name pattern needed by store cards")
+    if not xml_text or not xml_text.strip():
+        return []
+    root = ET.fromstring(xml_text)
+    parent = {child: p for p in root.iter() for child in p}
+    out: list[ObjNode] = []
+    seen: set[tuple[int, int]] = set()
+    for el in root.iter("node"):
+        e = _el_of(el)
+        if e is None or not e.label:
+            continue
+        found = _store_from([_Node("", el.attrib.get("text") or "", el.attrib.get("content-desc") or "", 0, 0, False)], pattern)
+        if found is None:
+            continue
+        node: ET.Element | None = el
+        for _ in range(CARD_CLIMB + 1):
+            if node is None or node.attrib.get("clickable") == "true":
+                break
+            node = parent.get(node)
+        card = _el_of(node) if node is not None and node.attrib.get("clickable") == "true" else None
+        if card is None or (card.cx, card.cy) in seen:
+            continue
+        seen.add((card.cx, card.cy))
+        out.append(
+            ObjNode(
+                KIND_STORE_CARD, found["raw"], card.cx, card.cy,
+                attrs={
+                    "brand": found["brand"], "branch": found["branch"], "complete": found["complete"],
+                    "role": ROLE_STORE_ENTER, "effect": "nav",
+                },
+            )
+        )
+    return sorted(out, key=lambda n: (n.cy, n.cx))
+
+
+def project_screen(
+    xml_text: str, profile: Profile, *, density: float, obs: Observation | None = None
+) -> ObjNode:
     """Object tree of one frame. A spec sheet or the cart drawer is modal: the page behind it is not offered.
 
     ``density`` (dpi) is needed for the cart rows (their layout windows are dp). ``state`` carries the
     surface class, the cart badge and whether the drawer's rows add up to the badge (None when unknown).
+    Pass ``obs`` when the caller already projected the frame, to avoid parsing it twice.
     """
-    obs = project_xml(xml_text, profile, density=density)
+    if obs is None:
+        obs = project_xml(xml_text, profile, density=density)
     base = {"surface": obs.surface, "cart_badge": obs.cart_badge, "cart_consistent": obs.cart_consistent}
     sheet = project_spec_sheet(xml_text, profile)
     if sheet is not None:
@@ -585,5 +645,7 @@ def project_screen(xml_text: str, profile: Profile, *, density: float) -> ObjNod
     if box is not None:
         children.append(box)
     children.extend(project_item_rows(xml_text, profile))
+    if obs.surface in LEAVE_SURFACES and "store_name" in profile.patterns:
+        children.extend(project_store_cards(xml_text, profile))
     children.extend(project_controls(xml_text, profile, scope="page"))
     return ObjNode(KIND_SCREEN, "", 0, 0, state={**base, "modal": None}, children=tuple(children))

@@ -1,0 +1,219 @@
+{
+ "source": "20261117-165850-0fc9a6/step-16.xml",
+ "surface": "store_header",
+ "verdict": "proceed",
+ "blocked": null,
+ "withheld": [
+  "checkout.enter"
+ ],
+ "size": [
+  1080,
+  2412
+ ],
+ "candidates": [
+  {
+   "id": "c01",
+   "role": "search.press",
+   "effect": "nav",
+   "action": "tap",
+   "xy": [
+    369,
+    183
+   ],
+   "label": "搜索",
+   "group": "",
+   "swipe": null,
+   "text_options": [],
+   "serves": [],
+   "target_brand": null,
+   "info": {}
+  },
+  {
+   "id": "c02",
+   "role": "item.open",
+   "effect": "nav",
+   "action": "tap",
+   "xy": [
+    672,
+    1404
+   ],
+   "label": "潮汕四大天丸（鲜猪嫩肉款）粿条",
+   "group": "",
+   "swipe": null,
+   "text_options": [],
+   "serves": [],
+   "target_brand": null,
+   "info": {
+    "price": 26.0,
+    "combo": false,
+    "qty": 1
+   }
+  },
+  {
+   "id": "c03",
+   "role": "item.plus",
+   "effect": "L0.add",
+   "action": "tap",
+   "xy": [
+    1002,
+    1565
+   ],
+   "label": "潮汕四大天丸（鲜猪嫩肉款）粿条",
+   "group": "",
+   "swipe": null,
+   "text_options": [],
+   "serves": [],
+   "target_brand": null,
+   "info": {
+    "price": 26.0,
+    "combo": false,
+    "qty": 1
+   }
+  },
+  {
+   "id": "c04",
+   "role": "item.open",
+   "effect": "nav",
+   "action": "tap",
+   "xy": [
+    672,
+    1760
+   ],
+   "label": "刚刚搜过",
+   "group": "",
+   "swipe": null,
+   "text_options": [],
+   "serves": [],
+   "target_brand": null,
+   "info": {
+    "price": 26.0,
+    "combo": false,
+    "qty": 0
+   }
+  },
+  {
+   "id": "c05",
+   "role": "item.open",
+   "effect": "nav",
+   "action": "tap",
+   "xy": [
+    672,
+    1835
+   ],
+   "label": "招牌极鲜牛肉牛丸粿条",
+   "group": "",
+   "swipe": null,
+   "text_options": [],
+   "serves": [],
+   "target_brand": null,
+   "info": {
+    "price": 38.0,
+    "combo": false,
+    "qty": null
+   }
+  },
+  {
+   "id": "c06",
+   "role": "item.open_spec",
+   "effect": "nav",
+   "action": "tap",
+   "xy": [
+    963,
+    1996
+   ],
+   "label": "招牌极鲜牛肉牛丸粿条",
+   "group": "",
+   "swipe": null,
+   "text_options": [],
+   "serves": [],
+   "target_brand": null,
+   "info": {
+    "price": 38.0,
+    "combo": false,
+    "qty": null
+   }
+  },
+  {
+   "id": "c07",
+   "role": "cart.open",
+   "effect": "nav",
+   "action": "tap",
+   "xy": [
+    104,
+    2290
+   ],
+   "label": "购物车，已添加2件商品，点击查看",
+   "group": "",
+   "swipe": null,
+   "text_options": [],
+   "serves": [],
+   "target_brand": null,
+   "info": {}
+  },
+  {
+   "id": "c08",
+   "role": "item.plus",
+   "effect": "L0.add",
+   "action": "tap",
+   "xy": [
+    1002,
+    2403
+   ],
+   "label": "刚刚搜过",
+   "group": "",
+   "swipe": null,
+   "text_options": [],
+   "serves": [],
+   "target_brand": null,
+   "info": {
+    "price": 26.0,
+    "combo": false,
+    "qty": 0
+   }
+  },
+  {
+   "id": "c09",
+   "role": "list.scroll_down",
+   "effect": "nav",
+   "action": "swipe",
+   "xy": [
+    540,
+    1688
+   ],
+   "label": "",
+   "group": "",
+   "swipe": [
+    540,
+    1688,
+    540,
+    723
+   ],
+   "text_options": [],
+   "serves": [],
+   "target_brand": null,
+   "info": {}
+  },
+  {
+   "id": "c10",
+   "role": "list.scroll_up",
+   "effect": "nav",
+   "action": "swipe",
+   "xy": [
+    540,
+    723
+   ],
+   "label": "",
+   "group": "",
+   "swipe": [
+    540,
+    723,
+    540,
+    1688
+   ],
+   "text_options": [],
+   "serves": [],
+   "target_brand": null,
+   "info": {}
+  }
+ ]
+}

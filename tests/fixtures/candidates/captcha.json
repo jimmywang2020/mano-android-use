@@ -1,0 +1,12 @@
+{
+ "source": "20261117-165850-0fc9a6/step-01.xml",
+ "surface": "captcha",
+ "verdict": "need_human",
+ "blocked": "captcha / identity check on screen",
+ "withheld": [],
+ "size": [
+  1080,
+  1544
+ ],
+ "candidates": []
+}

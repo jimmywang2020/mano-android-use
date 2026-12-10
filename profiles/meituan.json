@@ -21,6 +21,7 @@
   "patterns": {
     "cart_badge": "购物车，已添加(\\d+)件商品",
     "stepper_qty": "已添加(\\d+)份",
+    "cart_minus": "^减少，已添加(\\d+)份",
     "store_name": "(?P<brand>[\\u4e00-\\u9fff]{1,3}咖啡)\\s*[（(](?P<branch>[^）)]{1,30})",
     "tag_only": "^(\\d+\\s*(克|g|ml|毫升|份|人份|件)|起)$"
   },
@@ -85,6 +86,8 @@
     "sheet.close": { "labels": ["关闭选规格"], "scope": ["sheet"], "effect": "nav" },
     "sheet.plus": { "labels": ["增加"], "scope": ["sheet"], "effect": "L0.add" },
     "sheet.minus": { "labels": ["减少"], "scope": ["sheet"], "effect": "L0.remove" },
+    "cart.minus": { "pattern": "cart_minus", "scope": ["cart"], "effect": "L0.remove" },
+    "cart.close": { "pattern": "cart_badge", "scope": ["cart"], "effect": "nav" },
     "checkout.enter": { "labels": ["去结算"], "zone": "bottom", "scope": ["page", "cart"], "effect": "commit" }
   },
   "affordances": {

@@ -1,0 +1,30 @@
+{
+ "source": "20261201-150346-8e7e0f/step-05.xml",
+ "surface": "error",
+ "verdict": "recover",
+ "blocked": null,
+ "withheld": [],
+ "size": [
+  1080,
+  2412
+ ],
+ "candidates": [
+  {
+   "id": "c01",
+   "role": "recover.retry_control",
+   "effect": "nav",
+   "action": "tap",
+   "xy": [
+    540,
+    1295
+   ],
+   "label": "tap 重新加载",
+   "group": "",
+   "swipe": null,
+   "text_options": [],
+   "serves": [],
+   "target_brand": null,
+   "info": {}
+  }
+ ]
+}

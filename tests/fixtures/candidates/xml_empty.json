@@ -1,0 +1,12 @@
+{
+ "source": "20261117-135922-eb4716/step-01.xml",
+ "surface": "xml_empty",
+ "verdict": "screenshot_fallback",
+ "blocked": "accessibility tree still empty: screenshot fallback",
+ "withheld": [],
+ "size": [
+  1020,
+  1889
+ ],
+ "candidates": []
+}
