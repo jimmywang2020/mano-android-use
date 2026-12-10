@@ -111,12 +111,14 @@ class GrounderChooser:
         if not image:
             raise ChooserError("this chooser needs a screenshot")
         res = self.grounder.propose(Path(image), f"{prompt.system}\n\n{prompt.user}")
-        if not res.ok:
-            raise ChooserError(res.error or "the grounder returned no answer")
+        # The Grounder retries a reply it cannot parse, each retry a paid call; count every one of them.
         usage = (
             ("model", res.model), ("prompt_tokens", res.prompt_tokens),
             ("completion_tokens", res.completion_tokens), ("latency_ms", res.latency_ms),
+            ("api_calls", max(1, int(getattr(res, "call_count", 0) or 0))),
         )
+        if not res.ok:
+            raise ChooserError(res.error or "the grounder returned no answer", usage)
         return ChooserReply(res.raw, res.action, usage)
 
 
@@ -183,6 +185,16 @@ class CachedChooser:
         self.hits = 0
         self.misses = 0
 
+    def _charge(self, usage: dict[str, Any]) -> float | None:
+        if not usage:
+            return 0.0
+        cost = cost_cny(self.model, int(usage.get("prompt_tokens") or 0), int(usage.get("completion_tokens") or 0))
+        self.budget.calls += int(usage.get("api_calls") or 1)
+        self.budget.cny += cost or 0.0
+        self.budget.unpriced += cost is None
+        self.budget.save()
+        return cost
+
     def choose(self, prompt: Prompt, image: str | None, shown: Sequence[Candidate]) -> ChooserReply:
         key = _digest(self.model, prompt, image)
         file = self.cache_dir / f"{key}.json"
@@ -198,13 +210,13 @@ class CachedChooser:
         if why:
             raise ChooserError(f"budget: {why}")
         self.misses += 1
-        reply = self.inner.choose(prompt, image, shown)  # a failed call is not counted or cached
+        try:
+            reply = self.inner.choose(prompt, image, shown)
+        except ChooserError as exc:
+            self._charge(dict(getattr(exc, "usage", ()) or ()))  # a call that failed after reaching the model still cost money
+            raise  # ... but it is not cached
         usage = dict(reply.usage)
-        cost = cost_cny(self.model, int(usage.get("prompt_tokens") or 0), int(usage.get("completion_tokens") or 0))
-        self.budget.calls += 1
-        self.budget.cny += cost or 0.0
-        self.budget.unpriced += cost is None
-        self.budget.save()
+        cost = self._charge(usage)
         self.cache_dir.mkdir(parents=True, exist_ok=True)
         file.write_text(
             json.dumps({"model": self.model, "text": reply.text, "action": reply.action,

@@ -140,6 +140,29 @@ def test_a_failed_call_is_neither_counted_nor_cached(tmp_path):
     assert b.calls == 1 and inner.attempts == 2
 
 
+def test_a_call_that_reached_the_model_and_failed_is_charged_but_not_cached(tmp_path):
+    """The Grounder retries an unparseable reply, each retry a paid call: the budget must see them."""
+
+    class Unparseable(Inner):
+        def choose(self, prompt, image, shown):
+            raise ChooserError("unparseable", (("prompt_tokens", 1000), ("completion_tokens", 100), ("api_calls", 3)))
+
+    ch, b = make(tmp_path, Unparseable())
+    with pytest.raises(ChooserError):
+        ch.choose(P, None, ())
+    assert b.calls == 3 and b.cny > 0 and not list((tmp_path / "cache").glob("*.json"))
+
+
+def test_the_grounder_chooser_reports_the_calls_of_a_failed_answer(tmp_path):
+    g = FakeGrounder()
+    g.ok, g.error, g.call_count = False, "action missing", 3
+    img = tmp_path / "x.png"
+    img.write_bytes(b"x")
+    with pytest.raises(ChooserError) as exc:
+        GrounderChooser(g).choose(P, str(img), ())
+    assert dict(exc.value.usage)["api_calls"] == 3
+
+
 def test_replay_only_mode_has_no_model(tmp_path):
     ch, _ = make(tmp_path, Inner())
     ch.choose(P, None, ())
@@ -182,11 +205,14 @@ class FakeGrounder:
     def __init__(self, ok=True):
         self.ok = ok
         self.seen = []
+        self.error = None if ok else "boom"
+        self.call_count = 1
 
     def propose(self, image, instruction):
         self.seen.append((image, instruction))
         return SimpleNamespace(ok=self.ok, model=MODEL, action={"action": "click", "som": 3}, raw="raw",
-                               error=None if self.ok else "boom", latency_ms=5, prompt_tokens=11, completion_tokens=2)
+                               error=self.error, latency_ms=5, prompt_tokens=11, completion_tokens=2,
+                               call_count=self.call_count)
 
 
 def test_the_grounder_chooser_passes_system_and_user_text_and_maps_the_usage(tmp_path):
@@ -196,7 +222,7 @@ def test_the_grounder_chooser_passes_system_and_user_text_and_maps_the_usage(tmp
     img.write_bytes(b"x")
     reply = ch.choose(P, str(img), ())
     assert g.seen[0][1] == "system\n\nuser" and reply.action == {"action": "click", "som": 3}
-    assert dict(reply.usage) == {"model": MODEL, "prompt_tokens": 11, "completion_tokens": 2, "latency_ms": 5}
+    assert dict(reply.usage) == {"model": MODEL, "prompt_tokens": 11, "completion_tokens": 2, "latency_ms": 5, "api_calls": 1}
 
 
 def test_the_grounder_chooser_needs_an_image_and_reports_failures():

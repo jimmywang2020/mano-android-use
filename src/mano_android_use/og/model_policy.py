@@ -52,8 +52,8 @@ SYSTEM_ID = (
     "You choose the next action of an Android agent. You are given the user's request, what is still "
     "missing, and a numbered list of the only actions that are allowed on this screen. The same "
     "numbers are drawn on the screenshot. Answer with exactly one JSON object and nothing else:\n"
-    '{"som": <number from the list>, "text": "<only when the action types text>", "why": "<short>"}\n'
-    'or {"som": null, "why": "<short>"} when no listed action moves the request forward.\n'
+    '{"action": "click", "som": <number from the list>, "text": "<only when the action types text>", "why": "<short>"}\n'
+    'or {"action": "terminate", "status": "failure", "why": "<short>"} when no listed action moves the request forward.\n'
     "Never invent a number and never answer with coordinates. Payment and order submission are not "
     "in the list and are not yours to do."
 )
@@ -81,7 +81,14 @@ class ChooserReply:
 
 
 class ChooserError(Exception):
-    """The model could not be asked or did not answer (network, budget, timeout)."""
+    """The model could not be asked or did not answer (network, budget, timeout).
+
+    ``usage`` is what a call that reached the model before failing already cost, so a budget can still count it.
+    """
+
+    def __init__(self, message: str = "", usage: tuple = ()) -> None:
+        super().__init__(message)
+        self.usage = usage
 
 
 class Chooser(Protocol):
@@ -330,8 +337,12 @@ class ModelPolicy:
         if got.kind == REPLY_GIVE_UP:
             return GiveUp(got.why or "the model gave up")
         if got.kind == REPLY_ID:
+            # A click carries no text. The answer schema has a text slot and models put their reasoning, "" or null
+            # in it; only a candidate that types can take text, and the Validator still checks it against text_options.
+            chosen = next((c for c in shown if c.id == got.cid), None)
+            text = got.text if chosen is not None and chosen.text_options else None
             return Proposal(
-                candidate_id=got.cid, text=got.text, rationale=got.why, policy_id=self.policy_id, usage=usage
+                candidate_id=got.cid, text=text, rationale=got.why, policy_id=self.policy_id, usage=usage
             )
         if got.kind == REPLY_POINT and got.xy is not None:
             w, h = cset.size

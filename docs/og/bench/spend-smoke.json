@@ -1,0 +1,8 @@
+{
+ "stage": "smoke",
+ "calls": 8,
+ "cny": 0.069881,
+ "unpriced": 0,
+ "max_calls": 8,
+ "max_cny": 0.2
+}

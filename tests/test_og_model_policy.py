@@ -342,6 +342,23 @@ def test_a_listed_number_is_executed_as_that_candidates_point():
     assert prop["rationale"] == "cold wanted" and prop["policy_id"] == "model:scripted:id"
 
 
+@pytest.mark.parametrize("text", ["", None, "scroll down to find 美式", "冰"])
+def test_text_a_model_puts_on_a_click_is_dropped_not_refused(text):
+    """Measured on the first live calls: models fill the answer's text slot with reasoning, "" or null on a click."""
+    cs = cands_of(sheet("hot"))
+    cold = next(c for c in cs.candidates if c.role == ROLE_OPTION_SELECT and c.label == "冰")
+    ch = ScriptedChooser({"action": "click", "som": number_of(cold.id), "text": text, "why": "x"})
+    res, dev, events = go(sheet("hot"), policy(ch))
+    assert dev.taps == [cold.xy] and len(ch.calls) == 1
+    assert not [e for e in events if e["event"] == "og_policy_reject"]
+
+
+def test_the_prompt_asks_for_the_action_key_the_grounder_requires():
+    from mano_android_use.og.model_policy import SYSTEM_ID
+
+    assert '"action": "click"' in SYSTEM_ID and '"action": "terminate"' in SYSTEM_ID
+
+
 def test_the_model_is_told_what_was_refused_and_may_answer_again():
     cs = cands_of(sheet("hot"))
     cold = next(c for c in cs.candidates if c.role == ROLE_OPTION_SELECT and c.label == "冰")

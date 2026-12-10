@@ -1,0 +1,225 @@
+{
+ "summary": {
+  "policy": "model",
+  "mode": "id",
+  "stage": "smoke",
+  "frames": 4,
+  "frames_scorable": 4,
+  "agree_final_scorable": 0.0,
+  "final_valid_scorable": 0.5,
+  "outcomes": {
+   "rejected": 1,
+   "accepted_other": 2,
+   "gave_up": 1
+  },
+  "agree_first": 0.0,
+  "agree_final": 0.0,
+  "role_agree_final": 0.0,
+  "first_try_valid": 0.25,
+  "final_valid": 0.5,
+  "rejected_by_rule": {
+   "no_target": 2,
+   "text_unexpected": 2
+  },
+  "by_surface": {
+   "item_detail": {
+    "accepted_other": 1
+   },
+   "spec_sheet": {
+    "accepted_other": 1
+   },
+   "store_list": {
+    "gave_up": 1
+   },
+   "store_menu": {
+    "rejected": 1
+   }
+  },
+  "usage": {
+   "real_calls": 8,
+   "replayed_calls": 0,
+   "prompt_tokens": 10170,
+   "completion_tokens": 1028,
+   "latency_ms_total": 23731,
+   "cost_cny": 0.0199
+  },
+  "note": "agreement is against effect-verified historical taps; a different valid choice counts as accepted_other, not as wrong"
+ },
+ "rows": [
+  {
+   "frame": "20261123-162952-6378dd/step-09.xml",
+   "surface": "store_menu",
+   "gold_roles": [
+    "item.open_spec"
+   ],
+   "gold_valid": true,
+   "attempts": 3,
+   "usage": [
+    {
+     "model": "gui-plus-2026-02-26",
+     "prompt_tokens": 1376,
+     "completion_tokens": 137,
+     "latency_ms": 2906,
+     "api_calls": 1,
+     "cached": false,
+     "cost_cny": 0.0026805,
+     "candidates_cut": 0
+    },
+    {
+     "model": "gui-plus-2026-02-26",
+     "prompt_tokens": 1395,
+     "completion_tokens": 153,
+     "latency_ms": 3179,
+     "api_calls": 1,
+     "cached": false,
+     "cost_cny": 0.002781,
+     "candidates_cut": 0
+    },
+    {
+     "model": "gui-plus-2026-02-26",
+     "prompt_tokens": 1403,
+     "completion_tokens": 139,
+     "latency_ms": 2968,
+     "api_calls": 1,
+     "cached": false,
+     "cost_cny": 0.00273,
+     "candidates_cut": 0
+    }
+   ],
+   "n_candidates": 18,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [
+    "no_target",
+    "text_unexpected"
+   ],
+   "gave_up": null,
+   "abstained": false,
+   "errored": null,
+   "outcome": "rejected"
+  },
+  {
+   "frame": "20261126-171030-421430/step-01.xml",
+   "surface": "item_detail",
+   "gold_roles": [
+    "item.open"
+   ],
+   "gold_valid": true,
+   "attempts": 1,
+   "usage": [
+    {
+     "model": "gui-plus-2026-02-26",
+     "prompt_tokens": 1130,
+     "completion_tokens": 135,
+     "latency_ms": 3627,
+     "api_calls": 1,
+     "cached": false,
+     "cost_cny": 0.0023025,
+     "candidates_cut": 0
+    }
+   ],
+   "n_candidates": 4,
+   "first_try_valid": true,
+   "final_valid": true,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": false,
+   "errored": null,
+   "outcome": "accepted_other"
+  },
+  {
+   "frame": "20261126-171138-17395c/step-02.xml",
+   "surface": "spec_sheet",
+   "gold_roles": [
+    "option.select"
+   ],
+   "gold_valid": true,
+   "attempts": 2,
+   "usage": [
+    {
+     "model": "gui-plus-2026-02-26",
+     "prompt_tokens": 1253,
+     "completion_tokens": 184,
+     "latency_ms": 3391,
+     "api_calls": 1,
+     "cached": false,
+     "cost_cny": 0.0027075,
+     "candidates_cut": 0
+    },
+    {
+     "model": "gui-plus-2026-02-26",
+     "prompt_tokens": 1272,
+     "completion_tokens": 27,
+     "latency_ms": 1544,
+     "api_calls": 1,
+     "cached": false,
+     "cost_cny": 0.0020295,
+     "candidates_cut": 0
+    }
+   ],
+   "n_candidates": 9,
+   "first_try_valid": false,
+   "final_valid": true,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [
+    "text_unexpected"
+   ],
+   "gave_up": null,
+   "abstained": false,
+   "errored": null,
+   "outcome": "accepted_other"
+  },
+  {
+   "frame": "20261201-115401-fcd157/step-04.xml",
+   "surface": "store_list",
+   "gold_roles": [
+    "store.enter"
+   ],
+   "gold_valid": true,
+   "attempts": 2,
+   "usage": [
+    {
+     "model": "gui-plus-2026-02-26",
+     "prompt_tokens": 1162,
+     "completion_tokens": 144,
+     "latency_ms": 3433,
+     "api_calls": 1,
+     "cached": false,
+     "cost_cny": 0.002391,
+     "candidates_cut": 0
+    },
+    {
+     "model": "gui-plus-2026-02-26",
+     "prompt_tokens": 1179,
+     "completion_tokens": 109,
+     "latency_ms": 2683,
+     "api_calls": 1,
+     "cached": false,
+     "cost_cny": 0.002259,
+     "candidates_cut": 0
+    }
+   ],
+   "n_candidates": 5,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [
+    "no_target"
+   ],
+   "gave_up": "model_unavailable: budget: stage 'smoke': 8/8 real calls used",
+   "abstained": false,
+   "errored": null,
+   "outcome": "gave_up"
+  }
+ ]
+}
