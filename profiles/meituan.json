@@ -48,7 +48,11 @@
     "drink_family": ["美式", "拿铁", "摩卡", "卡布奇诺", "澳白", "茶", "柠檬茶"],
     "modifier": ["全冰", "冰", "热", "大杯", "中杯", "小杯", "超大杯"],
     "ice_true": ["冰"],
-    "ice_false": ["热"]
+    "ice_false": ["热"],
+    "temp_cold": ["冰", "冷"],
+    "temp_hot": ["热", "温"],
+    "combo_marks": ["+", "＋", "套餐"],
+    "combo_spec_marks": ["×"]
   },
   "tokens": {
     "spec_sheet_open": ["关闭选规格", "已选规格"],
@@ -57,6 +61,7 @@
     "set_button": ["选套餐"],
     "spec_group_headers": ["份量", "杯型", "温度", "冰度", "甜度", "糖度", "咖啡浓度", "咖啡豆", "小料", "吸管", "奶基", "萃取方式", "奶油", "加奶", "口味", "加料", "规格", "可选糖"],
     "spec_group_tags": ["单选", "多选", "必选"],
+    "spec_temperature_headers": ["温度", "冰度"],
     "cart_panel_anchor": ["已加购商品"],
     "store_header": ["商家背景墙"],
     "search_box": ["请输入商品名"],

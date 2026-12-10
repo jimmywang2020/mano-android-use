@@ -57,13 +57,17 @@ D 数据层
 | 字段 | 含义 |
 |---|---|
 | `Obligation.id` | 如 `p_sku1` |
-| `Obligation.pattern` | 对象模式 + 期望状态（`item_exists` + `attrs`），与现有 TaskSpec 谓词对应 |
+| `Obligation.kind` / `pattern` / `n` / `refs` | `store`、`item`（类谓词 + 件数）、`distinct`（引用的 item id）；与现有 TaskSpec 谓词一一对应 |
 | `Obligation.children` | 子义务（v0 只实现 `collection` 的一层，递归结构留位） |
-| `Obligation.status` | `satisfied` / `unsatisfied` / `conflict`，**只能由 Ledger 的证据改变** |
-| `Obligation.deviation` | 当前观察到的偏差，例如「该行规格含热」；给策略做提示，不是脚本 |
-| `Invariant` | 始终成立的约束：不进入结算、不离开已锁定分店、规格弹层打开时不去结算、品牌范围 |
+| 状态 | **义务本身没有状态字段**（P2 实现）。`assess(tree, ledger, evidence, profile)` 是纯函数，返回 `Assessment`：`satisfied` / `unsatisfied` / `conflict`，加 `deviation`、`source`（`cart` / `witness` / `lock` / `observed`）、`have` / `need`。策略改不了状态，只能改变屏幕，从而改变证据 |
+| `Assessment.deviation` | 机器可读的偏差，如 `units:1/2`、`near:ice want=True got=False row=…`、`over:3/2`、`brand_mismatch:…`、`distinct:row_shared`；给策略做提示，不是脚本 |
+| `Invariant` | 命名的纯函数（`og/invariants.py`），与 `FORBID_EXPRS` 同一写法，不 `eval`。P2 实现三条：`brand_scope`、`locked_before_add`、`sheet_selection_agrees`。预算与 `effect_class` 属 P3 Validator |
 
-进展度量：满足的叶子义务数；连续 N 步度量不变且观察不变即视为无进展。
+`conflict` 的含义：证据**反驳**了义务（购物车里有一行只差一个属性、件数超过要求、品牌不对），策略要修复而不是继续加。上次库迪失败（热≠冰）在这里是 `near:ice want=True got=False`。只有**读到明确不符**才是 `conflict`；读不到是 `unsatisfied`，不是通过也不是冲突（D2）。
+
+与 `Ledger.evaluate` 的两处有意差异（都更严，P4 接入时一并采用）：combo 行不计数（F7）；多出来的件数算 `conflict`。「多出」只数没有别的义务能认领的件数，所以类重叠（一行能同时满足两个义务）不会误报。
+
+进展度量（`Progress`）：满足的叶子数、已有件数/需要件数（每项封顶于所需）、冲突数。`ProgressTracker` 在度量和屏幕指纹（`screen_fingerprint`，只含种类/标签/属性/状态，不含位置）都不变时累计停滞步数，供 P6 的无进展检测使用。
 
 ### 3.3 候选 `Candidate`（唯一合法动作空间）
 
@@ -98,7 +102,12 @@ D 数据层
 ### 3.6 证据与读回
 
 - Ledger、witness、`unbound_count`、`forbid_hits` 沿用现状。
-- 新增：`option_readback`、`line_readback` 两类 witness。完成判定只认 **Ledger 证据**，不认策略的声明。
+- 新增三种读回（`og/readback.py`，P2 实现），共用一条判定规则：逐键比较，每键三态（相等 / 不等 / 读不到），**读不到永远不算通过**。
+  - `row_readback`：菜单行，打开之前。名称派生的属性；combo 行恒不匹配。
+  - `option_readback`：规格弹层，确认加购之前。**只是事前证据**：能拒绝一次错误的加购，不能证明完成。弹层只说得出 `ice`，其余键记入 `unchecked`，由行读回覆盖。
+  - `line_readback`：购物车行。**这是完成证据**，义务评估只认它（无已校验购物车时认已绑定的 witness）。
+  - 初稿曾把 `option_readback` 写成与 `line_readback` 并列的 witness，这是错的：弹层的选择不等于加进去的东西。
+- 完成判定只认 **Ledger 证据**，不认策略的声明。
 - 每个动作记录 `proposal`、`executed`、`readback` 三段；`bound=True` 仍是硬线，`debug_act` 是唯一例外。
 
 ### 3.7 journal 事件（新增）
@@ -203,7 +212,7 @@ class PickPolicy(Protocol):
 |---|---|---|
 | **P0** | 本文档 + 规则审计 | 你审阅 §3 字段、§6 分类并确认 |
 | P1 | 对象树投影（规格弹层选项、商品行、搜索框、搜索结果）；profile 只含语义键 | 金标帧一致；回放基线 OK；purity 不上升。**进度（2026-12-10）：规格弹层、商品行、搜索框、购物车行（`cart_line_nodes`，复用 `project.py` 的行解析）、整屏对象树（`project_screen`，弹层与购物车抽屉为模态）已完成；搜索结果沿用商品行。在 2242 帧冻结语料上 `project_screen` 零异常，模态与 `surface` 一致。命名控件（`project_controls`，profile `controls` 段）已完成，见 §8 G1。P1 完成，下一步 P2** |
-| P2 | 义务树与证据：递归谓词结构、选项读回、行读回、不变量、进展度量 | 合成帧测试；突变测试 |
+| P2 | 义务树与证据：递归谓词结构、选项读回、行读回、不变量、进展度量 | 合成帧测试；突变测试。**进度（2026-12-10）：完成。** `og/readback.py`（行/弹层/购物车三种读回）、`og/obligation.py`（义务树、`assess`、进展度量、无进展计数、屏幕指纹）、`og/invariants.py`（3 条不变量）；profile 增加 `temp_cold`/`temp_hot`/`combo_marks`/`combo_spec_marks` 与 `spec_temperature_headers`。突变测试 10 种（判定恒真、忽略 ice、未知算通过、combo 不排除、冷热优先级颠倒、件数多 1、近似行丢失、distinct 恒真、汇总恒满足、不变量清空），battery 都能发现。未接入 `ingest` / `cycle.py`（P4 接入）。D1 去冰=冷饮、D2 读不到不拒绝、D3 不接入 cycle，均已按推荐确认 |
 | P3 | 候选集与 Validator；`effect_class`；负例覆盖 | 每个 surface 有候选快照；`commit` 不进可提议集 |
 | P4 | `Policy` 协议；`RulePolicy` 迁移；`cycle.py` 改为策略驱动；journal 新事件 | 现有 og 测试全过；回放基线 OK |
 | P5 | `ModelPolicy`（VLM + 候选编号）；`scripts/og_policy_bench.py` 离线评测 | 非法提议 100% 被拒；报告入 `docs/og/` |
@@ -235,7 +244,8 @@ class PickPolicy(Protocol):
   - 语料实证（冻结 2242 帧）：316 个弹层帧都有 `sheet.close`，并且恰好是三种组合之一：加入购物车 + 关闭（107）、关闭 + 加减步进器（204）、关闭 + 减少（5，加到上限）；店头帧有顶栏搜索 308/316。
   - 发现：规格已在购物车里时，弹层底部是加减步进器，**没有**「加入购物车」按钮（204 帧）。这是库迪第二杯同款/重新加购时的真实形态，候选集必须同时支持两种。
   - 未覆盖：购物车抽屉里的「清空」、关闭抽屉、店列表的店卡片、全局搜索的结果行。库迪双杯路径暂不需要；做别的任务时再加。
-- **F5：`去冰` 当前会被 `sku_attrs` 判成 `ice=True`**（词表 `ice_true=["冰"]` 做子串匹配）。语料里 `去冰` 只出现 1 次，尚未造成错误，但属于已知隐患，P2 定义 `ice` 读回时要处理。
+- **F5（已关闭，2026-12-10，P2）：`ice` 的语义定为「冷饮」，不是「有冰块」。** `去冰`（语料 1 次）是冷饮，所以 `sku_attrs` 的子串判断碰巧是对的；隐患是靠运气。P2 在弹层一侧改为显式词表（profile `attribute_vocab.temp_cold` / `temp_hot`，热词优先：`温热` 是热）。语料里温度分组的选项是开放词表：`冰`、`热`、`全冰去水`、`少冰`、`温热`、`冷`、`冰丨推荐`、`标准冰`、`去冰`，「冰度」分组里还有 `温热`。弹层 `ice` 读回：316 帧中 299 帧可读（267 冷、32 热）。购物车行一侧仍用 `sku_attrs` 的结果（受回放基线保护），并有语料测试核对它与规格行的温度词不矛盾（0 例矛盾）。
+- **F8（P2）：combo 的识别词在 profile 里**（`attribute_vocab.combo_marks`、`combo_spec_marks`）。购物车行没有 `combo` 标记，所以用名称和规格行判断。冻结语料里 53 个购物车行中有 3 个 combo 行。
 
 ### 未决
 
