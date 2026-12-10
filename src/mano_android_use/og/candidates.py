@@ -117,6 +117,7 @@ class CandidateSet:
     blocked: str | None = None  # why the set is empty, when it is
     withheld: tuple[str, ...] = ()  # roles seen but never offered (commit)
     size: tuple[int, int] = (0, 0)  # screen width and height
+    withheld_xy: tuple[tuple[int, int], ...] = ()  # where the withheld controls are; for the Validator, not in to_dict
 
     def get(self, cid: str) -> Candidate | None:
         return next((c for c in self.candidates if c.id == cid), None)
@@ -177,14 +178,16 @@ def _raw(
 
 def _from_tree(
     tree: ObjNode, ledger: Ledger, profile: Profile, items: list[Obligation], options: tuple[str, ...]
-) -> tuple[list[dict[str, Any]], list[str]]:
+) -> tuple[list[dict[str, Any]], list[str], list[tuple[int, int]]]:
     raws: list[dict[str, Any]] = []
     withheld: list[str] = []
+    withheld_xy: list[tuple[int, int]] = []
 
     def control(n: ObjNode) -> None:
         role, effect = n.attrs["role"], n.attrs["effect"]
         if effect == EFFECT_COMMIT:
             withheld.append(role)
+            withheld_xy.append((n.cx, n.cy))
             return
         raws.append(_raw(role, effect, ACTION_TAP, (n.cx, n.cy), label=n.label))
 
@@ -223,7 +226,7 @@ def _from_tree(
                     serves=_line_serves(n, items, ledger, profile),
                     info=(("qty", n.state.get("qty")), ("spec", n.attrs.get("spec"))),
                 ))
-    return raws, withheld
+    return raws, withheld, withheld_xy
 
 
 def candidates_for(
@@ -253,10 +256,12 @@ def candidates_for(
         return CandidateSet(obs.surface, dec.verdict, (), blocked="not the target app", size=size)
 
     tree = project_screen(xml_text, profile, density=density, obs=obs)
-    raws, withheld = _from_tree(tree, ledger, profile, _items(ledger, unsatisfied), _text_options(ledger))
+    raws, withheld, withheld_xy = _from_tree(tree, ledger, profile, _items(ledger, unsatisfied), _text_options(ledger))
     raws.sort(key=lambda r: ((r["xy"][1], r["xy"][0]) if r["xy"] else (0, 0), r["role"]))
     if tree.children and size[0] and size[1]:
         for role, swipe in _swipes(*size):
             raws.append(_raw(role, EFFECT_NAV, ACTION_SWIPE, (swipe[0], swipe[1]), swipe=swipe))
     cands = tuple(Candidate(id=f"c{i:02d}", **raw) for i, raw in enumerate(raws, start=1))
-    return CandidateSet(obs.surface, dec.verdict, cands, withheld=tuple(sorted(withheld)), size=size)
+    return CandidateSet(
+        obs.surface, dec.verdict, cands, withheld=tuple(sorted(withheld)), size=size, withheld_xy=tuple(sorted(withheld_xy))
+    )

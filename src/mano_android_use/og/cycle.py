@@ -50,12 +50,13 @@ from mano_android_use.og.candidates import (
     ACTION_TYPE,
     RECOVER_PREFIX,
     ROLE_CART_PLUS,
+    ROLE_ITEM_OPEN_SPEC,
     Candidate,
     CandidateSet,
     candidates_for,
 )
 from mano_android_use.og.ledger import EvalResult, Ledger
-from mano_android_use.og.oas import project_screen
+from mano_android_use.og.oas import KIND_SPEC_SHEET, ObjNode, project_screen
 from mano_android_use.og.obligation import (
     STATUS_SATISFIED,
     Assessment,
@@ -67,9 +68,10 @@ from mano_android_use.og.obligation import (
     progress_of,
     screen_fingerprint,
 )
-from mano_android_use.og.policy import Policy, PolicyContext, RulePolicy
+from mano_android_use.og.policy import GiveUp, Policy, PolicyContext, RulePolicy
 from mano_android_use.og.profile import Profile
 from mano_android_use.og.project import Observation, StoreContext, entered_store, project_xml
+from mano_android_use.og.readback import OptionReadback, option_readback
 from mano_android_use.og.validator import (
     RULE_BUDGET_STEPS,
     RULE_BUDGET_WALL,
@@ -314,12 +316,23 @@ def _assess_frame(
     *,
     profile: Profile,
     density: float,
-) -> tuple[Assessment, Progress, int]:
+) -> tuple[Assessment, Progress, int, ObjNode]:
     root = obligations_of(ledger)
     a = assess(root, ledger, evidence_from_facts(facts), profile)
     progress = progress_of(a)
     tree = project_screen(xml, profile, density=density, obs=obs)
-    return a, progress, tracker.observe(progress, screen_fingerprint(tree))
+    return a, progress, tracker.observe(progress, screen_fingerprint(tree)), tree
+
+
+def _sheet_options(
+    tree: ObjNode | None, ledger: Ledger, open_items: tuple[str, ...], profile: Profile
+) -> dict[str, OptionReadback]:
+    """What the open spec sheet says about each open item (empty when no sheet is open)."""
+    sheet = next((c for c in (tree.children if tree else ()) if c.kind == KIND_SPEC_SHEET), None)
+    if sheet is None:
+        return {}
+    slots = {o.id: o.slot for o in obligations_of(ledger).children if o.slot}
+    return {i: option_readback(sheet, ledger.bind.sku(slots[i]), profile) for i in open_items if i in slots}
 
 
 def _negotiate(
@@ -342,6 +355,10 @@ def _negotiate(
             emit({"event": "og_policy_abstain", "step": base.step, "policy_id": getattr(policy, "policy_id", ""),
                   "tried": [cid for cid, _ in rejected]})
             return _Outcome("abstain")
+        if isinstance(prop, GiveUp):
+            emit({"event": "og_policy_give_up", "step": base.step, "policy_id": getattr(policy, "policy_id", ""),
+                  "reason": prop.reason})
+            return _Outcome("fail", status="ESCALATE", reason=f"policy_gave_up:{prop.reason}")
         if not isinstance(prop, Proposal):
             return _Outcome("fail", status="ESCALATE", reason=f"policy_error:proposal is a {type(prop).__name__}")
         verdict = validate(prop, make_vctx())
@@ -392,6 +409,7 @@ def run_cycle(
     policy: Policy | None = None,
     on_event: Callable[[dict[str, Any]], None] | None = None,
     strict_done: bool = False,
+    intent: str = "",
 ) -> CycleResult:
     """Run until a terminal status or the budget in ``limits`` is spent.
 
@@ -407,7 +425,8 @@ def run_cycle(
     ``policy`` (P4) picks the act among the frame's candidates; default ``RulePolicy``. Every
     proposal passes the Validator; a refused one is returned to the policy up to
     ``MAX_POLICY_RETRIES`` times, then the run escalates. ``on_event`` receives the policy, assess
-    and candidate events (journal rows). ``strict_done`` (default off): DONE also needs
+    and candidate events (journal rows). ``intent`` is the user's request, shown to a model policy
+    and read by no rule. ``strict_done`` (default off): DONE also needs
     ``assess`` to be complete; with it off, a disagreement is only journaled.
     """
     steps: list[dict[str, Any]] = []
@@ -420,6 +439,7 @@ def run_cycle(
     tracker = ProgressTracker()
     recent: list[ActRecord] = []
     acts_done = 0
+    sheet_for: tuple[str, ...] | None = None  # the items the open spec sheet was opened for
 
     def _event(row: dict[str, Any]) -> None:
         if on_event is not None:
@@ -475,12 +495,13 @@ def run_cycle(
         assessment: Assessment | None = None
         progress: Progress | None = None
         stalled = 0
+        tree: ObjNode | None = None
         if dec.verdict == VERDICT_PROCEED:
             events = ingest(obs, ledger, ctx)
             facts = frame_facts(obs, ledger, ctx)
             res = ledger.evaluate(facts)
             try:  # shadow: an instrument must not change what the run does
-                assessment, progress, stalled = _assess_frame(
+                assessment, progress, stalled, tree = _assess_frame(
                     xml, obs, ledger, facts, tracker, profile=profile, density=density
                 )
             except Exception as exc:
@@ -514,6 +535,9 @@ def run_cycle(
         unsatisfied: tuple[str, ...] = ()
         if assessment is not None:
             unsatisfied = tuple(x.id for x in assessment.children if x.kind == "item" and x.status != STATUS_SATISFIED)
+        options = _sheet_options(tree, ledger, unsatisfied, profile) if assessment is not None else {}
+        if not options:
+            sheet_for = None
         cset: CandidateSet = candidates_for(
             xml, profile, ledger, density=density, unsatisfied=unsatisfied if assessment is not None else None
         )
@@ -526,6 +550,8 @@ def run_cycle(
             step=step_no, surface=obs.surface, candidates=cset, ledger=ledger,
             obligations=obligations_of(ledger), assessment=assessment, progress=progress, stalled=stalled,
             cart_ready=bool(facts.get("verified")), unsatisfied=unsatisfied,
+            profile=profile, intent=intent, options=options, active_items=sheet_for if options else None,
+            recent=tuple(recent), screenshot=device.screenshot,
         )
 
         def _vctx() -> ValidationContext:
@@ -535,6 +561,7 @@ def run_cycle(
                 budget=BudgetState(limits.max_steps, limits.max_wall_s, acts_done, elapsed),
                 brand=store["brand"] if store else None,
                 progress=progress, stalled=stalled, recent=tuple(recent),
+                active_items=base.active_items, options=options,
             )
 
         out = _negotiate(pol, base, _vctx, _event)
@@ -571,7 +598,9 @@ def run_cycle(
         if why_not is not None:
             return CycleResult("ESCALATE", why_not, steps)
         acts_done += 1
-        recent.append(ActRecord(cand.role, cand.xy, progress))
+        recent.append(ActRecord(cand.role, cand.xy, progress, cand.label))
+        if cand.role == ROLE_ITEM_OPEN_SPEC:
+            sheet_for = cand.serves or None
         affordance = _affordance(cand.role)
         kind = {ACTION_TAP: "tap", ACTION_SWIPE: "swipe", ACTION_TYPE: "type"}[cand.action]
         ledger.record_act(kind, affordance, bound=True, note=obs.surface)

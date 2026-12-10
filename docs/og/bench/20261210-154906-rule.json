@@ -1,0 +1,3356 @@
+{
+ "summary": {
+  "policy": "rule",
+  "mode": "id",
+  "stage": null,
+  "frames": 151,
+  "frames_scorable": 106,
+  "agree_final_scorable": 0.019,
+  "final_valid_scorable": 0.019,
+  "outcomes": {
+   "abstained": 149,
+   "agree": 2
+  },
+  "agree_first": 0.013,
+  "agree_final": 0.013,
+  "role_agree_final": 0.013,
+  "first_try_valid": 0.013,
+  "final_valid": 0.013,
+  "rejected_by_rule": {
+   "invariant:locked_before_add": 32
+  },
+  "by_surface": {
+   "global_search": {
+    "abstained": 1
+   },
+   "item_detail": {
+    "abstained": 26
+   },
+   "spec_sheet": {
+    "abstained": 36,
+    "agree": 2
+   },
+   "store_header": {
+    "abstained": 35
+   },
+   "store_list": {
+    "abstained": 27
+   },
+   "store_menu": {
+    "abstained": 23
+   },
+   "waimai_home": {
+    "abstained": 1
+   }
+  },
+  "usage": null,
+  "note": "agreement is against effect-verified historical taps; a different valid choice counts as accepted_other, not as wrong"
+ },
+ "rows": [
+  {
+   "frame": "20261123-162952-6378dd/step-09.xml",
+   "surface": "store_menu",
+   "gold_roles": [
+    "item.open_spec"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 18,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261201-115401-fcd157/step-04.xml",
+   "surface": "store_list",
+   "gold_roles": [
+    "store.enter"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 5,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261120-144734-a18431/step-11.xml",
+   "surface": "store_header",
+   "gold_roles": [
+    "search.press"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 8,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261201-153046-c92788/step-01.xml",
+   "surface": "store_header",
+   "gold_roles": [
+    "search.press"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 4,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261126-172806-0e772d/step-05.xml",
+   "surface": "store_list",
+   "gold_roles": [
+    "search.press"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 4,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261127-135716-e74284/step-05.xml",
+   "surface": "store_header",
+   "gold_roles": [
+    "item.open_spec"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 11,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261126-171030-421430/step-01.xml",
+   "surface": "item_detail",
+   "gold_roles": [
+    "item.open"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 4,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261130-231142-3c9377/step-05.xml",
+   "surface": "store_list",
+   "gold_roles": [
+    "store.enter"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 5,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261126-170907-c4bcc3/step-08.xml",
+   "surface": "store_header",
+   "gold_roles": [
+    "search.press"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 7,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261127-153051-855535/step-01.xml",
+   "surface": "item_detail",
+   "gold_roles": [
+    "item.open"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 4,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261201-145629-8389cb/step-01.xml",
+   "surface": "spec_sheet",
+   "gold_roles": [
+    "cart.confirm_add"
+   ],
+   "gold_valid": false,
+   "attempts": 1,
+   "usage": [
+    {}
+   ],
+   "n_candidates": 10,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [
+    "invariant:locked_before_add"
+   ],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261116-135818-0ed652/step-87.xml",
+   "surface": "store_list",
+   "gold_roles": [
+    "search.press"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 4,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261126-170600-65136c/step-07.xml",
+   "surface": "store_list",
+   "gold_roles": [
+    "search.press"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 4,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261118-140621-46cac5/step-17.xml",
+   "surface": "item_detail",
+   "gold_roles": [
+    "cart.confirm_add"
+   ],
+   "gold_valid": false,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 3,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261124-150413-0b95d1/step-01.xml",
+   "surface": "spec_sheet",
+   "gold_roles": [
+    "cart.confirm_add"
+   ],
+   "gold_valid": false,
+   "attempts": 1,
+   "usage": [
+    {}
+   ],
+   "n_candidates": 13,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [
+    "invariant:locked_before_add"
+   ],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261202-004416-c1a00c/step-03.xml",
+   "surface": "store_list",
+   "gold_roles": [
+    "store.enter"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 5,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261120-144640-64178a/step-05.xml",
+   "surface": "spec_sheet",
+   "gold_roles": [
+    "cart.confirm_add"
+   ],
+   "gold_valid": false,
+   "attempts": 1,
+   "usage": [
+    {}
+   ],
+   "n_candidates": 9,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [
+    "invariant:locked_before_add"
+   ],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261123-163258-14ff42/step-01.xml",
+   "surface": "spec_sheet",
+   "gold_roles": [
+    "sheet.plus"
+   ],
+   "gold_valid": false,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 10,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261120-142113-17c4d8/step-12.xml",
+   "surface": "store_header",
+   "gold_roles": [
+    "search.press"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 7,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261201-163750-fd2eba/step-04.xml",
+   "surface": "store_menu",
+   "gold_roles": [
+    "item.open_spec"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 10,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261127-155934-21baac/step-02.xml",
+   "surface": "spec_sheet",
+   "gold_roles": [
+    "cart.confirm_add"
+   ],
+   "gold_valid": false,
+   "attempts": 1,
+   "usage": [
+    {}
+   ],
+   "n_candidates": 7,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [
+    "invariant:locked_before_add"
+   ],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261201-164458-6b7d51/step-06.xml",
+   "surface": "store_menu",
+   "gold_roles": [
+    "item.open_spec"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 17,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261130-142213-c84673/step-01.xml",
+   "surface": "store_header",
+   "gold_roles": [
+    "search.press"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 4,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261126-151217-7a7fc8/step-04.xml",
+   "surface": "store_list",
+   "gold_roles": [
+    "search.press"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 4,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261201-120157-93d608/step-02.xml",
+   "surface": "spec_sheet",
+   "gold_roles": [
+    "cart.confirm_add"
+   ],
+   "gold_valid": false,
+   "attempts": 1,
+   "usage": [
+    {}
+   ],
+   "n_candidates": 10,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [
+    "invariant:locked_before_add"
+   ],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261123-162605-e0c19a/step-01.xml",
+   "surface": "store_menu",
+   "gold_roles": [
+    "cart.open"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 18,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261117-165850-0fc9a6/step-31.xml",
+   "surface": "item_detail",
+   "gold_roles": [
+    "item.open_spec"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 16,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261127-135716-e74284/step-06.xml",
+   "surface": "spec_sheet",
+   "gold_roles": [
+    "cart.confirm_add"
+   ],
+   "gold_valid": false,
+   "attempts": 1,
+   "usage": [
+    {}
+   ],
+   "n_candidates": 9,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [
+    "invariant:locked_before_add"
+   ],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261202-004539-7bdb48/step-04.xml",
+   "surface": "store_header",
+   "gold_roles": [
+    "cart.open"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 4,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261117-165850-0fc9a6/step-30.xml",
+   "surface": "item_detail",
+   "gold_roles": [
+    "text.type"
+   ],
+   "gold_valid": false,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 3,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261130-140415-96eae4/step-06.xml",
+   "surface": "store_list",
+   "gold_roles": [
+    "store.enter"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 5,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261202-004007-016607/step-03.xml",
+   "surface": "spec_sheet",
+   "gold_roles": [
+    "cart.confirm_add"
+   ],
+   "gold_valid": false,
+   "attempts": 1,
+   "usage": [
+    {}
+   ],
+   "n_candidates": 9,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [
+    "invariant:locked_before_add"
+   ],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261201-173625-4bd068/step-05.xml",
+   "surface": "store_list",
+   "gold_roles": [
+    "store.enter"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 7,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261202-002630-2e5049/step-07.xml",
+   "surface": "store_list",
+   "gold_roles": [
+    "store.enter"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 5,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261126-153212-ca4498/step-02.xml",
+   "surface": "store_menu",
+   "gold_roles": [
+    "item.open_spec"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 17,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261126-171359-0d1b5b/step-01.xml",
+   "surface": "spec_sheet",
+   "gold_roles": [
+    "sheet.plus"
+   ],
+   "gold_valid": false,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 10,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261117-160342-4cc549/step-09.xml",
+   "surface": "store_menu",
+   "gold_roles": [
+    "item.open_spec"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 14,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261120-145102-e2117c/step-03.xml",
+   "surface": "store_menu",
+   "gold_roles": [
+    "cart.open"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 16,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261126-141514-b4d9d7/step-04.xml",
+   "surface": "store_header",
+   "gold_roles": [
+    "item.open_spec"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 14,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261201-174221-8ef280/step-03.xml",
+   "surface": "spec_sheet",
+   "gold_roles": [
+    "cart.confirm_add"
+   ],
+   "gold_valid": false,
+   "attempts": 1,
+   "usage": [
+    {}
+   ],
+   "n_candidates": 8,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [
+    "invariant:locked_before_add"
+   ],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261126-170600-65136c/step-05.xml",
+   "surface": "store_list",
+   "gold_roles": [
+    "search.press"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 4,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261127-135716-e74284/step-07.xml",
+   "surface": "spec_sheet",
+   "gold_roles": [
+    "sheet.plus"
+   ],
+   "gold_valid": false,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 10,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261127-135341-6be529/step-08.xml",
+   "surface": "item_detail",
+   "gold_roles": [
+    "item.open_spec"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 5,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261124-134733-dfdea0/step-05.xml",
+   "surface": "spec_sheet",
+   "gold_roles": [
+    "cart.confirm_add"
+   ],
+   "gold_valid": false,
+   "attempts": 1,
+   "usage": [
+    {}
+   ],
+   "n_candidates": 9,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [
+    "invariant:locked_before_add"
+   ],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261130-140415-96eae4/step-04.xml",
+   "surface": "store_list",
+   "gold_roles": [
+    "search.press"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 5,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261123-162343-1c6759/step-01.xml",
+   "surface": "spec_sheet",
+   "gold_roles": [
+    "cart.confirm_add"
+   ],
+   "gold_valid": false,
+   "attempts": 1,
+   "usage": [
+    {}
+   ],
+   "n_candidates": 9,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [
+    "invariant:locked_before_add"
+   ],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261117-165850-0fc9a6/step-32.xml",
+   "surface": "spec_sheet",
+   "gold_roles": [
+    "cart.confirm_add"
+   ],
+   "gold_valid": false,
+   "attempts": 1,
+   "usage": [
+    {}
+   ],
+   "n_candidates": 16,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [
+    "invariant:locked_before_add"
+   ],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261201-151841-59db9b/step-05.xml",
+   "surface": "store_list",
+   "gold_roles": [
+    "store.enter"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 5,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261130-172724-a54f35/step-04.xml",
+   "surface": "store_list",
+   "gold_roles": [
+    "search.press"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 5,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261120-144734-a18431/step-05.xml",
+   "surface": "item_detail",
+   "gold_roles": [
+    "item.open_spec"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 5,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261120-145102-e2117c/step-01.xml",
+   "surface": "spec_sheet",
+   "gold_roles": [
+    "cart.confirm_add"
+   ],
+   "gold_valid": false,
+   "attempts": 1,
+   "usage": [
+    {}
+   ],
+   "n_candidates": 12,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [
+    "invariant:locked_before_add"
+   ],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261201-103818-3e0b64/step-04.xml",
+   "surface": "store_list",
+   "gold_roles": [
+    "search.press"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 5,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261120-142336-b060c7/step-01.xml",
+   "surface": "spec_sheet",
+   "gold_roles": [
+    "cart.confirm_add"
+   ],
+   "gold_valid": false,
+   "attempts": 1,
+   "usage": [
+    {}
+   ],
+   "n_candidates": 9,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [
+    "invariant:locked_before_add"
+   ],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261126-141657-e0fbc6/step-02.xml",
+   "surface": "spec_sheet",
+   "gold_roles": [
+    "cart.confirm_add"
+   ],
+   "gold_valid": false,
+   "attempts": 1,
+   "usage": [
+    {}
+   ],
+   "n_candidates": 6,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [
+    "invariant:locked_before_add"
+   ],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261130-165350-486ac7/step-10.xml",
+   "surface": "store_menu",
+   "gold_roles": [
+    "search.press",
+    "text.type"
+   ],
+   "gold_valid": false,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 10,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261120-142559-91146c/step-02.xml",
+   "surface": "spec_sheet",
+   "gold_roles": [
+    "cart.confirm_add"
+   ],
+   "gold_valid": false,
+   "attempts": 1,
+   "usage": [
+    {}
+   ],
+   "n_candidates": 12,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [
+    "invariant:locked_before_add"
+   ],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261202-002630-2e5049/step-05.xml",
+   "surface": "store_list",
+   "gold_roles": [
+    "search.press"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 5,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261124-154056-51197c/step-05.xml",
+   "surface": "store_list",
+   "gold_roles": [
+    "search.press"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 4,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261124-145934-abcccb/step-08.xml",
+   "surface": "spec_sheet",
+   "gold_roles": [
+    "cart.confirm_add"
+   ],
+   "gold_valid": false,
+   "attempts": 1,
+   "usage": [
+    {}
+   ],
+   "n_candidates": 10,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [
+    "invariant:locked_before_add"
+   ],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261201-174221-8ef280/step-05.xml",
+   "surface": "store_header",
+   "gold_roles": [
+    "cart.open"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 4,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261117-160342-4cc549/step-04.xml",
+   "surface": "store_header",
+   "gold_roles": [
+    "search.press"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 7,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261130-135647-45078c/step-05.xml",
+   "surface": "store_list",
+   "gold_roles": [
+    "search.press"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 4,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261201-161316-aeb09c/step-07.xml",
+   "surface": "store_list",
+   "gold_roles": [
+    "search.press"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 5,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261130-165350-486ac7/step-09.xml",
+   "surface": "store_menu",
+   "gold_roles": [
+    "text.type"
+   ],
+   "gold_valid": false,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 13,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261201-145309-46c5cf/step-04.xml",
+   "surface": "store_list",
+   "gold_roles": [
+    "store.enter"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 5,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261201-152130-6b06ce/step-02.xml",
+   "surface": "store_menu",
+   "gold_roles": [
+    "item.open_spec"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 17,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261130-141609-42b8be/step-01.xml",
+   "surface": "spec_sheet",
+   "gold_roles": [
+    "cart.confirm_add"
+   ],
+   "gold_valid": false,
+   "attempts": 1,
+   "usage": [
+    {}
+   ],
+   "n_candidates": 10,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [
+    "invariant:locked_before_add"
+   ],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261201-174221-8ef280/step-01.xml",
+   "surface": "store_menu",
+   "gold_roles": [
+    "item.open_spec"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 14,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261116-135818-0ed652/step-55.xml",
+   "surface": "store_list",
+   "gold_roles": [
+    "search.press"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 4,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261127-135513-b167dc/step-08.xml",
+   "surface": "store_header",
+   "gold_roles": [
+    "search.press"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 3,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261117-160342-4cc549/step-13.xml",
+   "surface": "spec_sheet",
+   "gold_roles": [
+    "cart.confirm_add",
+    "option.select"
+   ],
+   "gold_valid": true,
+   "attempts": 1,
+   "usage": [
+    {}
+   ],
+   "n_candidates": 5,
+   "first_try_valid": true,
+   "final_valid": true,
+   "agree_first": true,
+   "agree_final": true,
+   "role_agree_final": true,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": false,
+   "errored": null,
+   "outcome": "agree"
+  },
+  {
+   "frame": "20261202-003205-eaa024/step-05.xml",
+   "surface": "store_header",
+   "gold_roles": [
+    "cart.open"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 8,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261123-162952-6378dd/step-03.xml",
+   "surface": "store_menu",
+   "gold_roles": [
+    "item.open_spec"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 18,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261126-164806-186c8e/step-04.xml",
+   "surface": "store_list",
+   "gold_roles": [
+    "search.press"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 4,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261120-144734-a18431/step-02.xml",
+   "surface": "item_detail",
+   "gold_roles": [
+    "item.open_spec"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 5,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261201-105340-2290fc/step-05.xml",
+   "surface": "store_header",
+   "gold_roles": [
+    "cart.open"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 4,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261201-115528-2baa5f/step-09.xml",
+   "surface": "store_header",
+   "gold_roles": [
+    "search.press"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 13,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261117-160342-4cc549/step-12.xml",
+   "surface": "item_detail",
+   "gold_roles": [
+    "item.open_spec"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 4,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261126-152804-283cb6/step-04.xml",
+   "surface": "store_header",
+   "gold_roles": [
+    "search.press"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 11,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261201-115752-0c1804/step-08.xml",
+   "surface": "item_detail",
+   "gold_roles": [
+    "item.open_spec"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 4,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261124-154056-51197c/step-13.xml",
+   "surface": "spec_sheet",
+   "gold_roles": [
+    "cart.confirm_add"
+   ],
+   "gold_valid": false,
+   "attempts": 1,
+   "usage": [
+    {}
+   ],
+   "n_candidates": 10,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [
+    "invariant:locked_before_add"
+   ],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261126-155754-2ca95a/step-03.xml",
+   "surface": "spec_sheet",
+   "gold_roles": [
+    "cart.confirm_add"
+   ],
+   "gold_valid": false,
+   "attempts": 1,
+   "usage": [
+    {}
+   ],
+   "n_candidates": 10,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [
+    "invariant:locked_before_add"
+   ],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261127-135300-a9a894/step-01.xml",
+   "surface": "item_detail",
+   "gold_roles": [
+    "item.open"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 4,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261130-111823-ec7733/step-01.xml",
+   "surface": "store_header",
+   "gold_roles": [
+    "item.plus"
+   ],
+   "gold_valid": false,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 10,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261201-164337-e757ea/step-04.xml",
+   "surface": "item_detail",
+   "gold_roles": [
+    "item.open_spec"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 5,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261118-143100-bdfdc8/step-07.xml",
+   "surface": "store_header",
+   "gold_roles": [
+    "search.press"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 7,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261120-142559-91146c/step-01.xml",
+   "surface": "store_menu",
+   "gold_roles": [
+    "item.open_spec"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 10,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261130-231142-3c9377/step-07.xml",
+   "surface": "store_header",
+   "gold_roles": [
+    "search.press"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 3,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261120-144734-a18431/step-09.xml",
+   "surface": "store_menu",
+   "gold_roles": [
+    "search.press"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 10,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261127-135341-6be529/step-06.xml",
+   "surface": "item_detail",
+   "gold_roles": [
+    "item.open_spec"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 5,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261202-002927-18156e/step-04.xml",
+   "surface": "store_header",
+   "gold_roles": [
+    "cart.open"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 4,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261124-134733-dfdea0/step-03.xml",
+   "surface": "store_menu",
+   "gold_roles": [
+    "item.open"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 10,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261126-160112-3e88b7/step-03.xml",
+   "surface": "spec_sheet",
+   "gold_roles": [
+    "cart.confirm_add"
+   ],
+   "gold_valid": false,
+   "attempts": 1,
+   "usage": [
+    {}
+   ],
+   "n_candidates": 8,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [
+    "invariant:locked_before_add"
+   ],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261130-141336-77d931/step-01.xml",
+   "surface": "store_header",
+   "gold_roles": [
+    "cart.open"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 4,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261126-170600-65136c/step-09.xml",
+   "surface": "store_list",
+   "gold_roles": [
+    "search.press"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 4,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261124-134733-dfdea0/step-04.xml",
+   "surface": "item_detail",
+   "gold_roles": [
+    "item.open_spec"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 4,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261118-140621-46cac5/step-22.xml",
+   "surface": "item_detail",
+   "gold_roles": [
+    "item.plus"
+   ],
+   "gold_valid": false,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 7,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261126-141333-093ba2/step-02.xml",
+   "surface": "spec_sheet",
+   "gold_roles": [
+    "cart.confirm_add"
+   ],
+   "gold_valid": false,
+   "attempts": 1,
+   "usage": [
+    {}
+   ],
+   "n_candidates": 11,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [
+    "invariant:locked_before_add"
+   ],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261126-171138-17395c/step-02.xml",
+   "surface": "spec_sheet",
+   "gold_roles": [
+    "option.select"
+   ],
+   "gold_valid": true,
+   "attempts": 1,
+   "usage": [
+    {}
+   ],
+   "n_candidates": 9,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [
+    "invariant:locked_before_add"
+   ],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261123-161021-81b5f2/step-07.xml",
+   "surface": "store_list",
+   "gold_roles": [
+    "search.press"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 4,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261201-173819-d7b596/step-01.xml",
+   "surface": "spec_sheet",
+   "gold_roles": [
+    "cart.confirm_add"
+   ],
+   "gold_valid": false,
+   "attempts": 1,
+   "usage": [
+    {}
+   ],
+   "n_candidates": 11,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [
+    "invariant:locked_before_add"
+   ],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261117-165850-0fc9a6/step-04.xml",
+   "surface": "item_detail",
+   "gold_roles": [
+    "item.open_spec"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 5,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261201-174027-a99462/step-04.xml",
+   "surface": "item_detail",
+   "gold_roles": [
+    "item.open_spec"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 5,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261117-160342-4cc549/step-02.xml",
+   "surface": "waimai_home",
+   "gold_roles": [
+    "search.press"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 3,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261201-145922-542ed2/step-02.xml",
+   "surface": "spec_sheet",
+   "gold_roles": [
+    "cart.confirm_add"
+   ],
+   "gold_valid": false,
+   "attempts": 1,
+   "usage": [
+    {}
+   ],
+   "n_candidates": 10,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [
+    "invariant:locked_before_add"
+   ],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261201-153248-d7c32f/step-01.xml",
+   "surface": "spec_sheet",
+   "gold_roles": [
+    "cart.confirm_add"
+   ],
+   "gold_valid": false,
+   "attempts": 1,
+   "usage": [
+    {}
+   ],
+   "n_candidates": 8,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [
+    "invariant:locked_before_add"
+   ],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261120-144640-64178a/step-04.xml",
+   "surface": "item_detail",
+   "gold_roles": [
+    "item.open_spec"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 4,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261126-153212-ca4498/step-03.xml",
+   "surface": "spec_sheet",
+   "gold_roles": [
+    "cart.confirm_add"
+   ],
+   "gold_valid": false,
+   "attempts": 1,
+   "usage": [
+    {}
+   ],
+   "n_candidates": 9,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [
+    "invariant:locked_before_add"
+   ],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261123-162952-6378dd/step-01.xml",
+   "surface": "store_menu",
+   "gold_roles": [
+    "cart.open"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 17,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261127-155730-0d9a69/step-01.xml",
+   "surface": "store_header",
+   "gold_roles": [
+    "search.press"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 7,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261201-153046-c92788/step-04.xml",
+   "surface": "store_header",
+   "gold_roles": [
+    "search.press"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 4,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261127-153137-31255e/step-01.xml",
+   "surface": "spec_sheet",
+   "gold_roles": [
+    "cart.confirm_add"
+   ],
+   "gold_valid": false,
+   "attempts": 1,
+   "usage": [
+    {}
+   ],
+   "n_candidates": 9,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [
+    "invariant:locked_before_add"
+   ],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261202-004007-016607/step-05.xml",
+   "surface": "store_header",
+   "gold_roles": [
+    "cart.open"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 8,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261126-171138-17395c/step-01.xml",
+   "surface": "item_detail",
+   "gold_roles": [
+    "item.open"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 4,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261120-142559-91146c/step-08.xml",
+   "surface": "store_header",
+   "gold_roles": [
+    "cart.open"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 8,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261126-152804-283cb6/step-08.xml",
+   "surface": "store_menu",
+   "gold_roles": [
+    "item.open_spec"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 10,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261201-161316-aeb09c/step-05.xml",
+   "surface": "store_list",
+   "gold_roles": [
+    "search.press"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 5,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261123-163258-14ff42/step-03.xml",
+   "surface": "store_menu",
+   "gold_roles": [
+    "item.open_spec"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 17,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261118-142136-8de03a/step-12.xml",
+   "surface": "store_header",
+   "gold_roles": [
+    "item.plus"
+   ],
+   "gold_valid": false,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 7,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261118-140621-46cac5/step-07.xml",
+   "surface": "store_list",
+   "gold_roles": [
+    "search.press"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 4,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261120-142437-89ddc4/step-02.xml",
+   "surface": "store_menu",
+   "gold_roles": [
+    "search.press"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 10,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261201-105155-9a2c63/step-04.xml",
+   "surface": "store_header",
+   "gold_roles": [
+    "search.press"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 4,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261127-155934-21baac/step-01.xml",
+   "surface": "store_header",
+   "gold_roles": [
+    "item.open_spec"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 13,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261126-151348-a1c104/step-09.xml",
+   "surface": "spec_sheet",
+   "gold_roles": [
+    "cart.confirm_add"
+   ],
+   "gold_valid": false,
+   "attempts": 1,
+   "usage": [
+    {}
+   ],
+   "n_candidates": 9,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [
+    "invariant:locked_before_add"
+   ],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261124-145934-abcccb/step-07.xml",
+   "surface": "store_header",
+   "gold_roles": [
+    "item.open_spec"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 7,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261201-164458-6b7d51/step-02.xml",
+   "surface": "item_detail",
+   "gold_roles": [
+    "item.open"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 5,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261123-163258-14ff42/step-05.xml",
+   "surface": "store_header",
+   "gold_roles": [
+    "cart.open"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 10,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261117-135922-eb4716/step-10.xml",
+   "surface": "global_search",
+   "gold_roles": [
+    "text.type"
+   ],
+   "gold_valid": false,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 4,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261117-165850-0fc9a6/step-17.xml",
+   "surface": "store_header",
+   "gold_roles": [
+    "search.press"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 10,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261126-141333-093ba2/step-01.xml",
+   "surface": "store_header",
+   "gold_roles": [
+    "item.open_spec"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 13,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261127-153943-8e5b64/step-02.xml",
+   "surface": "spec_sheet",
+   "gold_roles": [
+    "cart.confirm_add"
+   ],
+   "gold_valid": false,
+   "attempts": 1,
+   "usage": [
+    {}
+   ],
+   "n_candidates": 10,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [
+    "invariant:locked_before_add"
+   ],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261117-165850-0fc9a6/step-08.xml",
+   "surface": "item_detail",
+   "gold_roles": [
+    "item.open_spec"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 5,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261201-120157-93d608/step-01.xml",
+   "surface": "store_menu",
+   "gold_roles": [
+    "item.open_spec"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 10,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261201-165312-da1b42/step-02.xml",
+   "surface": "spec_sheet",
+   "gold_roles": [
+    "cart.confirm_add"
+   ],
+   "gold_valid": false,
+   "attempts": 1,
+   "usage": [
+    {}
+   ],
+   "n_candidates": 11,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [
+    "invariant:locked_before_add"
+   ],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261120-144640-64178a/step-01.xml",
+   "surface": "store_header",
+   "gold_roles": [
+    "search.press"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 7,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261130-110521-570f90/step-06.xml",
+   "surface": "store_header",
+   "gold_roles": [
+    "item.plus"
+   ],
+   "gold_valid": false,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 7,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261126-173120-c1d8bf/step-02.xml",
+   "surface": "spec_sheet",
+   "gold_roles": [
+    "cart.confirm_add"
+   ],
+   "gold_valid": false,
+   "attempts": 1,
+   "usage": [
+    {}
+   ],
+   "n_candidates": 7,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [
+    "invariant:locked_before_add"
+   ],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261127-135341-6be529/step-02.xml",
+   "surface": "item_detail",
+   "gold_roles": [
+    "item.open"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 5,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261123-162952-6378dd/step-06.xml",
+   "surface": "store_menu",
+   "gold_roles": [
+    "cart.open"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 17,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261120-142559-91146c/step-04.xml",
+   "surface": "store_menu",
+   "gold_roles": [
+    "item.open_spec"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 17,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261123-162605-e0c19a/step-05.xml",
+   "surface": "store_menu",
+   "gold_roles": [
+    "item.open_spec"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 18,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261117-175240-0859cd/step-04.xml",
+   "surface": "store_list",
+   "gold_roles": [
+    "search.press"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 4,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261202-004007-016607/step-01.xml",
+   "surface": "spec_sheet",
+   "gold_roles": [
+    "option.select"
+   ],
+   "gold_valid": true,
+   "attempts": 1,
+   "usage": [
+    {}
+   ],
+   "n_candidates": 9,
+   "first_try_valid": true,
+   "final_valid": true,
+   "agree_first": true,
+   "agree_final": true,
+   "role_agree_final": true,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": false,
+   "errored": null,
+   "outcome": "agree"
+  },
+  {
+   "frame": "20261123-162952-6378dd/step-04.xml",
+   "surface": "spec_sheet",
+   "gold_roles": [
+    "cart.confirm_add"
+   ],
+   "gold_valid": false,
+   "attempts": 1,
+   "usage": [
+    {}
+   ],
+   "n_candidates": 9,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [
+    "invariant:locked_before_add"
+   ],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261124-150134-968af7/step-02.xml",
+   "surface": "store_header",
+   "gold_roles": [
+    "item.open_spec"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 8,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261127-135341-6be529/step-04.xml",
+   "surface": "item_detail",
+   "gold_roles": [
+    "item.open_spec"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 5,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261117-165850-0fc9a6/step-06.xml",
+   "surface": "spec_sheet",
+   "gold_roles": [
+    "option.select"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 6,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261201-164337-e757ea/step-03.xml",
+   "surface": "item_detail",
+   "gold_roles": [
+    "item.open"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 5,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261116-135818-0ed652/step-96.xml",
+   "surface": "item_detail",
+   "gold_roles": [
+    "cart.confirm_add"
+   ],
+   "gold_valid": false,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 3,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261124-154056-51197c/step-11.xml",
+   "surface": "store_header",
+   "gold_roles": [
+    "item.open_spec"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 7,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  },
+  {
+   "frame": "20261118-140621-46cac5/step-20.xml",
+   "surface": "item_detail",
+   "gold_roles": [
+    "cart.confirm_add"
+   ],
+   "gold_valid": false,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 4,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": true,
+   "errored": null,
+   "outcome": "abstained"
+  }
+ ]
+}

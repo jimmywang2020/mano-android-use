@@ -9,6 +9,7 @@ Order of checks:
 
 1. Resolve the proposal. A point is snapped to the nearest tap candidate; beyond the tolerance it
    is refused. An id outside the frame's candidate set is refused and nothing else is checked.
+   A point at least as close to a withheld (commit) control as to the candidate it would snap to is refused.
 2. ``commit`` is refused outright (it is never generated; this is the second lock).
 3. Typing: the text must be one of the candidate's ``text_options``; other acts carry no text.
 4. Invariants (invariants.py). Unknown readings never violate.
@@ -47,6 +48,7 @@ RULE_NOT_IN_SET = "not_in_set"
 RULE_NO_TARGET = "no_target"
 RULE_SNAP_TOO_FAR = "snap_too_far"
 RULE_COMMIT = "commit_refused"
+RULE_NEAR_COMMIT = "near_commit"
 RULE_TEXT_NOT_ALLOWED = "text_not_allowed"
 RULE_TEXT_UNEXPECTED = "text_unexpected"
 RULE_BUDGET_STEPS = "budget_steps"
@@ -73,6 +75,7 @@ class ActRecord:
     role: str
     xy: tuple[int, int] | None
     progress: Progress | None
+    label: str = ""  # what the screen called the target; journals and prompts only
 
 
 @dataclass(frozen=True)
@@ -140,6 +143,10 @@ def _resolve(p: Proposal, ctx: ValidationContext) -> tuple[Candidate | None, boo
     c = snap(cset, p.xy)
     if c is None:
         return None, False, Rejection(RULE_SNAP_TOO_FAR, f"{list(p.xy)} is not near any candidate")
+    if c.xy is not None and any(math.dist(w, p.xy) <= math.dist(c.xy, p.xy) for w in cset.withheld_xy):
+        # The point is at least as close to a control that is never offered (checkout) as to the candidate
+        # it would snap to: that is not an aim at the candidate.
+        return None, False, Rejection(RULE_NEAR_COMMIT, f"{list(p.xy)} is nearer to a withheld control than to {c.role}")
     return c, True, None
 
 

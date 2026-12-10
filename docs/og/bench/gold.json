@@ -1,0 +1,2809 @@
+{
+ "schema": "og-gold.v0",
+ "radius_frac": 0.1,
+ "frames": [
+  {
+   "frame": "20261116-135818-0ed652/step-55.xml",
+   "run": "20261116-135818-0ed652",
+   "step": 55,
+   "surface": "store_list",
+   "png": true,
+   "gold": [
+    {
+     "role": "search.press",
+     "label": "搜索",
+     "group": "",
+     "id": "c01",
+     "acceptable": [
+      "c01"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261116-135818-0ed652/step-87.xml",
+   "run": "20261116-135818-0ed652",
+   "step": 87,
+   "surface": "store_list",
+   "png": true,
+   "gold": [
+    {
+     "role": "search.press",
+     "label": "搜索",
+     "group": "",
+     "id": "c01",
+     "acceptable": [
+      "c01"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261116-135818-0ed652/step-96.xml",
+   "run": "20261116-135818-0ed652",
+   "step": 96,
+   "surface": "item_detail",
+   "png": true,
+   "gold": [
+    {
+     "role": "cart.confirm_add",
+     "label": "加入购物车",
+     "group": "",
+     "id": "c01",
+     "acceptable": [
+      "c01"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261117-135922-eb4716/step-10.xml",
+   "run": "20261117-135922-eb4716",
+   "step": 10,
+   "surface": "global_search",
+   "png": true,
+   "gold": [
+    {
+     "role": "text.type",
+     "label": "海底捞拌饭x影之刃零",
+     "group": "",
+     "id": "c02",
+     "acceptable": [
+      "c02"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261117-160342-4cc549/step-02.xml",
+   "run": "20261117-160342-4cc549",
+   "step": 2,
+   "surface": "waimai_home",
+   "png": true,
+   "gold": [
+    {
+     "role": "search.press",
+     "label": "搜索",
+     "group": "",
+     "id": "c01",
+     "acceptable": [
+      "c01"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261117-160342-4cc549/step-04.xml",
+   "run": "20261117-160342-4cc549",
+   "step": 4,
+   "surface": "store_header",
+   "png": true,
+   "gold": [
+    {
+     "role": "search.press",
+     "label": "搜索",
+     "group": "",
+     "id": "c01",
+     "acceptable": [
+      "c01"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261117-160342-4cc549/step-09.xml",
+   "run": "20261117-160342-4cc549",
+   "step": 9,
+   "surface": "store_menu",
+   "png": true,
+   "gold": [
+    {
+     "role": "item.open_spec",
+     "label": "招牌顺德双皮奶·新鲜水牛奶造",
+     "group": "",
+     "id": "c08",
+     "acceptable": [
+      "c08"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261117-160342-4cc549/step-12.xml",
+   "run": "20261117-160342-4cc549",
+   "step": 12,
+   "surface": "item_detail",
+   "png": false,
+   "gold": [
+    {
+     "role": "item.open_spec",
+     "label": "月售100+",
+     "group": "",
+     "id": "c01",
+     "acceptable": [
+      "c01"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261117-160342-4cc549/step-13.xml",
+   "run": "20261117-160342-4cc549",
+   "step": 13,
+   "surface": "spec_sheet",
+   "png": false,
+   "gold": [
+    {
+     "role": "option.select",
+     "label": "冷",
+     "group": "温度",
+     "id": "c01",
+     "acceptable": [
+      "c01"
+     ]
+    },
+    {
+     "role": "cart.confirm_add",
+     "label": "加入购物车",
+     "group": "",
+     "id": "c02",
+     "acceptable": [
+      "c02"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261117-165850-0fc9a6/step-04.xml",
+   "run": "20261117-165850-0fc9a6",
+   "step": 4,
+   "surface": "item_detail",
+   "png": false,
+   "gold": [
+    {
+     "role": "item.open_spec",
+     "label": "月售100+",
+     "group": "",
+     "id": "c01",
+     "acceptable": [
+      "c01"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261117-165850-0fc9a6/step-06.xml",
+   "run": "20261117-165850-0fc9a6",
+   "step": 6,
+   "surface": "spec_sheet",
+   "png": false,
+   "gold": [
+    {
+     "role": "option.select",
+     "label": "冷",
+     "group": "温度",
+     "id": "c02",
+     "acceptable": [
+      "c02"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261117-165850-0fc9a6/step-08.xml",
+   "run": "20261117-165850-0fc9a6",
+   "step": 8,
+   "surface": "item_detail",
+   "png": true,
+   "gold": [
+    {
+     "role": "item.open_spec",
+     "label": "月售100+",
+     "group": "",
+     "id": "c01",
+     "acceptable": [
+      "c01"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261117-165850-0fc9a6/step-17.xml",
+   "run": "20261117-165850-0fc9a6",
+   "step": 17,
+   "surface": "store_header",
+   "png": true,
+   "gold": [
+    {
+     "role": "search.press",
+     "label": "搜索",
+     "group": "",
+     "id": "c01",
+     "acceptable": [
+      "c01"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261117-165850-0fc9a6/step-30.xml",
+   "run": "20261117-165850-0fc9a6",
+   "step": 30,
+   "surface": "item_detail",
+   "png": true,
+   "gold": [
+    {
+     "role": "text.type",
+     "label": "汉堡",
+     "group": "",
+     "id": "c01",
+     "acceptable": [
+      "c01"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261117-165850-0fc9a6/step-31.xml",
+   "run": "20261117-165850-0fc9a6",
+   "step": 31,
+   "surface": "item_detail",
+   "png": true,
+   "gold": [
+    {
+     "role": "item.open_spec",
+     "label": "美式芝士牛堡",
+     "group": "",
+     "id": "c07",
+     "acceptable": [
+      "c07"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261117-165850-0fc9a6/step-32.xml",
+   "run": "20261117-165850-0fc9a6",
+   "step": 32,
+   "surface": "spec_sheet",
+   "png": true,
+   "gold": [
+    {
+     "role": "cart.confirm_add",
+     "label": "加入购物车",
+     "group": "",
+     "id": "c13",
+     "acceptable": [
+      "c13"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261117-175240-0859cd/step-04.xml",
+   "run": "20261117-175240-0859cd",
+   "step": 4,
+   "surface": "store_list",
+   "png": true,
+   "gold": [
+    {
+     "role": "search.press",
+     "label": "搜索",
+     "group": "",
+     "id": "c01",
+     "acceptable": [
+      "c01"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261118-140621-46cac5/step-07.xml",
+   "run": "20261118-140621-46cac5",
+   "step": 7,
+   "surface": "store_list",
+   "png": true,
+   "gold": [
+    {
+     "role": "search.press",
+     "label": "搜索",
+     "group": "",
+     "id": "c01",
+     "acceptable": [
+      "c01"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261118-140621-46cac5/step-17.xml",
+   "run": "20261118-140621-46cac5",
+   "step": 17,
+   "surface": "item_detail",
+   "png": true,
+   "gold": [
+    {
+     "role": "cart.confirm_add",
+     "label": "加入购物车",
+     "group": "",
+     "id": "c01",
+     "acceptable": [
+      "c01"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261118-140621-46cac5/step-20.xml",
+   "run": "20261118-140621-46cac5",
+   "step": 20,
+   "surface": "item_detail",
+   "png": true,
+   "gold": [
+    {
+     "role": "cart.confirm_add",
+     "label": "加入购物车",
+     "group": "",
+     "id": "c01",
+     "acceptable": [
+      "c01"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261118-140621-46cac5/step-22.xml",
+   "run": "20261118-140621-46cac5",
+   "step": 22,
+   "surface": "item_detail",
+   "png": true,
+   "gold": [
+    {
+     "role": "item.plus",
+     "label": "需要餐具",
+     "group": "",
+     "id": "c02",
+     "acceptable": [
+      "c02"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261118-142136-8de03a/step-12.xml",
+   "run": "20261118-142136-8de03a",
+   "step": 12,
+   "surface": "store_header",
+   "png": true,
+   "gold": [
+    {
+     "role": "item.plus",
+     "label": "加量牛肉 50 克",
+     "group": "",
+     "id": "c03",
+     "acceptable": [
+      "c03"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261118-143100-bdfdc8/step-07.xml",
+   "run": "20261118-143100-bdfdc8",
+   "step": 7,
+   "surface": "store_header",
+   "png": true,
+   "gold": [
+    {
+     "role": "search.press",
+     "label": "搜索",
+     "group": "",
+     "id": "c01",
+     "acceptable": [
+      "c01"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261120-142113-17c4d8/step-12.xml",
+   "run": "20261120-142113-17c4d8",
+   "step": 12,
+   "surface": "store_header",
+   "png": true,
+   "gold": [
+    {
+     "role": "search.press",
+     "label": "搜索",
+     "group": "",
+     "id": "c01",
+     "acceptable": [
+      "c01"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261120-142336-b060c7/step-01.xml",
+   "run": "20261120-142336-b060c7",
+   "step": 1,
+   "surface": "spec_sheet",
+   "png": true,
+   "gold": [
+    {
+     "role": "cart.confirm_add",
+     "label": "加入购物车",
+     "group": "",
+     "id": "c06",
+     "acceptable": [
+      "c06"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261120-142437-89ddc4/step-02.xml",
+   "run": "20261120-142437-89ddc4",
+   "step": 2,
+   "surface": "store_menu",
+   "png": true,
+   "gold": [
+    {
+     "role": "search.press",
+     "label": "搜索",
+     "group": "",
+     "id": "c02",
+     "acceptable": [
+      "c02"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261120-142559-91146c/step-01.xml",
+   "run": "20261120-142559-91146c",
+   "step": 1,
+   "surface": "store_menu",
+   "png": true,
+   "gold": [
+    {
+     "role": "item.open_spec",
+     "label": "冰美式",
+     "group": "",
+     "id": "c04",
+     "acceptable": [
+      "c04"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261120-142559-91146c/step-02.xml",
+   "run": "20261120-142559-91146c",
+   "step": 2,
+   "surface": "spec_sheet",
+   "png": true,
+   "gold": [
+    {
+     "role": "cart.confirm_add",
+     "label": "加入购物车",
+     "group": "",
+     "id": "c09",
+     "acceptable": [
+      "c09"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261120-142559-91146c/step-04.xml",
+   "run": "20261120-142559-91146c",
+   "step": 4,
+   "surface": "store_menu",
+   "png": true,
+   "gold": [
+    {
+     "role": "item.open_spec",
+     "label": "冰美式",
+     "group": "",
+     "id": "c04",
+     "acceptable": [
+      "c04"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261120-142559-91146c/step-08.xml",
+   "run": "20261120-142559-91146c",
+   "step": 8,
+   "surface": "store_header",
+   "png": false,
+   "gold": [
+    {
+     "role": "cart.open",
+     "label": "购物车，已添加2件商品，点击查看",
+     "group": "",
+     "id": "c06",
+     "acceptable": [
+      "c06"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261120-144640-64178a/step-01.xml",
+   "run": "20261120-144640-64178a",
+   "step": 1,
+   "surface": "store_header",
+   "png": true,
+   "gold": [
+    {
+     "role": "search.press",
+     "label": "搜索",
+     "group": "",
+     "id": "c01",
+     "acceptable": [
+      "c01"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261120-144640-64178a/step-04.xml",
+   "run": "20261120-144640-64178a",
+   "step": 4,
+   "surface": "item_detail",
+   "png": true,
+   "gold": [
+    {
+     "role": "item.open_spec",
+     "label": "神券价",
+     "group": "",
+     "id": "c01",
+     "acceptable": [
+      "c01"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261120-144640-64178a/step-05.xml",
+   "run": "20261120-144640-64178a",
+   "step": 5,
+   "surface": "spec_sheet",
+   "png": true,
+   "gold": [
+    {
+     "role": "cart.confirm_add",
+     "label": "加入购物车",
+     "group": "",
+     "id": "c06",
+     "acceptable": [
+      "c06"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261120-144734-a18431/step-02.xml",
+   "run": "20261120-144734-a18431",
+   "step": 2,
+   "surface": "item_detail",
+   "png": true,
+   "gold": [
+    {
+     "role": "item.open_spec",
+     "label": "[第1件¥34]",
+     "group": "",
+     "id": "c01",
+     "acceptable": [
+      "c01"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261120-144734-a18431/step-05.xml",
+   "run": "20261120-144734-a18431",
+   "step": 5,
+   "surface": "item_detail",
+   "png": true,
+   "gold": [
+    {
+     "role": "item.open_spec",
+     "label": "[第1件¥34]",
+     "group": "",
+     "id": "c01",
+     "acceptable": [
+      "c01"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261120-144734-a18431/step-09.xml",
+   "run": "20261120-144734-a18431",
+   "step": 9,
+   "surface": "store_menu",
+   "png": true,
+   "gold": [
+    {
+     "role": "search.press",
+     "label": "搜索",
+     "group": "",
+     "id": "c02",
+     "acceptable": [
+      "c02"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261120-144734-a18431/step-11.xml",
+   "run": "20261120-144734-a18431",
+   "step": 11,
+   "surface": "store_header",
+   "png": false,
+   "gold": [
+    {
+     "role": "search.press",
+     "label": "搜索",
+     "group": "",
+     "id": "c01",
+     "acceptable": [
+      "c01"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261120-145102-e2117c/step-01.xml",
+   "run": "20261120-145102-e2117c",
+   "step": 1,
+   "surface": "spec_sheet",
+   "png": true,
+   "gold": [
+    {
+     "role": "cart.confirm_add",
+     "label": "加入购物车",
+     "group": "",
+     "id": "c09",
+     "acceptable": [
+      "c09"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261120-145102-e2117c/step-03.xml",
+   "run": "20261120-145102-e2117c",
+   "step": 3,
+   "surface": "store_menu",
+   "png": true,
+   "gold": [
+    {
+     "role": "cart.open",
+     "label": "购物车，已添加2件商品，点击查看",
+     "group": "",
+     "id": "c13",
+     "acceptable": [
+      "c13"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261123-161021-81b5f2/step-07.xml",
+   "run": "20261123-161021-81b5f2",
+   "step": 7,
+   "surface": "store_list",
+   "png": true,
+   "gold": [
+    {
+     "role": "search.press",
+     "label": "搜索",
+     "group": "",
+     "id": "c01",
+     "acceptable": [
+      "c01"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261123-162343-1c6759/step-01.xml",
+   "run": "20261123-162343-1c6759",
+   "step": 1,
+   "surface": "spec_sheet",
+   "png": true,
+   "gold": [
+    {
+     "role": "cart.confirm_add",
+     "label": "加入购物车",
+     "group": "",
+     "id": "c06",
+     "acceptable": [
+      "c06"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261123-162605-e0c19a/step-01.xml",
+   "run": "20261123-162605-e0c19a",
+   "step": 1,
+   "surface": "store_menu",
+   "png": true,
+   "gold": [
+    {
+     "role": "cart.open",
+     "label": "购物车，已添加2件商品，点击查看",
+     "group": "",
+     "id": "c15",
+     "acceptable": [
+      "c15"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261123-162605-e0c19a/step-05.xml",
+   "run": "20261123-162605-e0c19a",
+   "step": 5,
+   "surface": "store_menu",
+   "png": false,
+   "gold": [
+    {
+     "role": "item.open_spec",
+     "label": "林里招牌手打柠檬茶霸王杯",
+     "group": "",
+     "id": "c03",
+     "acceptable": [
+      "c03",
+      "c05",
+      "c16"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261123-162952-6378dd/step-01.xml",
+   "run": "20261123-162952-6378dd",
+   "step": 1,
+   "surface": "store_menu",
+   "png": true,
+   "gold": [
+    {
+     "role": "cart.open",
+     "label": "购物车，已添加2件商品，点击查看",
+     "group": "",
+     "id": "c15",
+     "acceptable": [
+      "c15"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261123-162952-6378dd/step-03.xml",
+   "run": "20261123-162952-6378dd",
+   "step": 3,
+   "surface": "store_menu",
+   "png": true,
+   "gold": [
+    {
+     "role": "item.open_spec",
+     "label": "单丛鸭屎香手打柠檬茶",
+     "group": "",
+     "id": "c08",
+     "acceptable": [
+      "c08"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261123-162952-6378dd/step-04.xml",
+   "run": "20261123-162952-6378dd",
+   "step": 4,
+   "surface": "spec_sheet",
+   "png": true,
+   "gold": [
+    {
+     "role": "cart.confirm_add",
+     "label": "加入购物车",
+     "group": "",
+     "id": "c06",
+     "acceptable": [
+      "c06"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261123-162952-6378dd/step-06.xml",
+   "run": "20261123-162952-6378dd",
+   "step": 6,
+   "surface": "store_menu",
+   "png": true,
+   "gold": [
+    {
+     "role": "cart.open",
+     "label": "购物车，已添加1件商品，点击查看",
+     "group": "",
+     "id": "c15",
+     "acceptable": [
+      "c15"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261123-162952-6378dd/step-09.xml",
+   "run": "20261123-162952-6378dd",
+   "step": 9,
+   "surface": "store_menu",
+   "png": true,
+   "gold": [
+    {
+     "role": "item.open_spec",
+     "label": "单丛鸭屎香手打柠檬茶",
+     "group": "",
+     "id": "c08",
+     "acceptable": [
+      "c08"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261123-163258-14ff42/step-01.xml",
+   "run": "20261123-163258-14ff42",
+   "step": 1,
+   "surface": "spec_sheet",
+   "png": true,
+   "gold": [
+    {
+     "role": "sheet.plus",
+     "label": "增加",
+     "group": "",
+     "id": "c07",
+     "acceptable": [
+      "c07"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261123-163258-14ff42/step-03.xml",
+   "run": "20261123-163258-14ff42",
+   "step": 3,
+   "surface": "store_menu",
+   "png": true,
+   "gold": [
+    {
+     "role": "item.open_spec",
+     "label": "单丛鸭屎香手打柠檬茶",
+     "group": "",
+     "id": "c08",
+     "acceptable": [
+      "c08"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261123-163258-14ff42/step-05.xml",
+   "run": "20261123-163258-14ff42",
+   "step": 5,
+   "surface": "store_header",
+   "png": true,
+   "gold": [
+    {
+     "role": "cart.open",
+     "label": "购物车，已添加2件商品，点击查看",
+     "group": "",
+     "id": "c07",
+     "acceptable": [
+      "c07"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261124-134733-dfdea0/step-03.xml",
+   "run": "20261124-134733-dfdea0",
+   "step": 3,
+   "surface": "store_menu",
+   "png": true,
+   "gold": [
+    {
+     "role": "item.open",
+     "label": "鸭屎香柠檬茶【招牌】",
+     "group": "",
+     "id": "c05",
+     "acceptable": [
+      "c05"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261124-134733-dfdea0/step-04.xml",
+   "run": "20261124-134733-dfdea0",
+   "step": 4,
+   "surface": "item_detail",
+   "png": true,
+   "gold": [
+    {
+     "role": "item.open_spec",
+     "label": "月售57",
+     "group": "",
+     "id": "c01",
+     "acceptable": [
+      "c01"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261124-134733-dfdea0/step-05.xml",
+   "run": "20261124-134733-dfdea0",
+   "step": 5,
+   "surface": "spec_sheet",
+   "png": true,
+   "gold": [
+    {
+     "role": "cart.confirm_add",
+     "label": "加入购物车",
+     "group": "",
+     "id": "c06",
+     "acceptable": [
+      "c06"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261124-145934-abcccb/step-07.xml",
+   "run": "20261124-145934-abcccb",
+   "step": 7,
+   "surface": "store_header",
+   "png": true,
+   "gold": [
+    {
+     "role": "item.open_spec",
+     "label": "茉莉清香柠檬茶",
+     "group": "",
+     "id": "c03",
+     "acceptable": [
+      "c03"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261124-145934-abcccb/step-08.xml",
+   "run": "20261124-145934-abcccb",
+   "step": 8,
+   "surface": "spec_sheet",
+   "png": true,
+   "gold": [
+    {
+     "role": "cart.confirm_add",
+     "label": "加入购物车",
+     "group": "",
+     "id": "c07",
+     "acceptable": [
+      "c07"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261124-150134-968af7/step-02.xml",
+   "run": "20261124-150134-968af7",
+   "step": 2,
+   "surface": "store_header",
+   "png": true,
+   "gold": [
+    {
+     "role": "item.open_spec",
+     "label": "茉莉清香柠檬茶",
+     "group": "",
+     "id": "c03",
+     "acceptable": [
+      "c03"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261124-150413-0b95d1/step-01.xml",
+   "run": "20261124-150413-0b95d1",
+   "step": 1,
+   "surface": "spec_sheet",
+   "png": true,
+   "gold": [
+    {
+     "role": "cart.confirm_add",
+     "label": "加入购物车",
+     "group": "",
+     "id": "c10",
+     "acceptable": [
+      "c10"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261124-154056-51197c/step-05.xml",
+   "run": "20261124-154056-51197c",
+   "step": 5,
+   "surface": "store_list",
+   "png": true,
+   "gold": [
+    {
+     "role": "search.press",
+     "label": "搜索",
+     "group": "",
+     "id": "c01",
+     "acceptable": [
+      "c01"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261124-154056-51197c/step-11.xml",
+   "run": "20261124-154056-51197c",
+   "step": 11,
+   "surface": "store_header",
+   "png": true,
+   "gold": [
+    {
+     "role": "item.open_spec",
+     "label": "招牌鸭屎香柠檬茶",
+     "group": "",
+     "id": "c03",
+     "acceptable": [
+      "c03"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261124-154056-51197c/step-13.xml",
+   "run": "20261124-154056-51197c",
+   "step": 13,
+   "surface": "spec_sheet",
+   "png": true,
+   "gold": [
+    {
+     "role": "cart.confirm_add",
+     "label": "加入购物车",
+     "group": "",
+     "id": "c07",
+     "acceptable": [
+      "c07"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261126-141333-093ba2/step-01.xml",
+   "run": "20261126-141333-093ba2",
+   "step": 1,
+   "surface": "store_header",
+   "png": true,
+   "gold": [
+    {
+     "role": "item.open_spec",
+     "label": "手打香柠水",
+     "group": "",
+     "id": "c03",
+     "acceptable": [
+      "c03"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261126-141333-093ba2/step-02.xml",
+   "run": "20261126-141333-093ba2",
+   "step": 2,
+   "surface": "spec_sheet",
+   "png": true,
+   "gold": [
+    {
+     "role": "cart.confirm_add",
+     "label": "加入购物车",
+     "group": "",
+     "id": "c08",
+     "acceptable": [
+      "c08"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261126-141514-b4d9d7/step-04.xml",
+   "run": "20261126-141514-b4d9d7",
+   "step": 4,
+   "surface": "store_header",
+   "png": true,
+   "gold": [
+    {
+     "role": "item.open_spec",
+     "label": "香柠椰青水",
+     "group": "",
+     "id": "c05",
+     "acceptable": [
+      "c05"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261126-141657-e0fbc6/step-02.xml",
+   "run": "20261126-141657-e0fbc6",
+   "step": 2,
+   "surface": "spec_sheet",
+   "png": true,
+   "gold": [
+    {
+     "role": "cart.confirm_add",
+     "label": "加入购物车",
+     "group": "",
+     "id": "c03",
+     "acceptable": [
+      "c03"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261126-151217-7a7fc8/step-04.xml",
+   "run": "20261126-151217-7a7fc8",
+   "step": 4,
+   "surface": "store_list",
+   "png": true,
+   "gold": [
+    {
+     "role": "search.press",
+     "label": "搜索",
+     "group": "",
+     "id": "c02",
+     "acceptable": [
+      "c02"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261126-151348-a1c104/step-09.xml",
+   "run": "20261126-151348-a1c104",
+   "step": 9,
+   "surface": "spec_sheet",
+   "png": true,
+   "gold": [
+    {
+     "role": "cart.confirm_add",
+     "label": "加入购物车",
+     "group": "",
+     "id": "c06",
+     "acceptable": [
+      "c06"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261126-152804-283cb6/step-04.xml",
+   "run": "20261126-152804-283cb6",
+   "step": 4,
+   "surface": "store_header",
+   "png": true,
+   "gold": [
+    {
+     "role": "search.press",
+     "label": "搜索",
+     "group": "",
+     "id": "c01",
+     "acceptable": [
+      "c01"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261126-152804-283cb6/step-08.xml",
+   "run": "20261126-152804-283cb6",
+   "step": 8,
+   "surface": "store_menu",
+   "png": true,
+   "gold": [
+    {
+     "role": "item.open_spec",
+     "label": "兰香青柠「首创」",
+     "group": "",
+     "id": "c04",
+     "acceptable": [
+      "c04"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261126-153212-ca4498/step-02.xml",
+   "run": "20261126-153212-ca4498",
+   "step": 2,
+   "surface": "store_menu",
+   "png": true,
+   "gold": [
+    {
+     "role": "item.open_spec",
+     "label": "青提柠檬水",
+     "group": "",
+     "id": "c06",
+     "acceptable": [
+      "c06"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261126-153212-ca4498/step-03.xml",
+   "run": "20261126-153212-ca4498",
+   "step": 3,
+   "surface": "spec_sheet",
+   "png": true,
+   "gold": [
+    {
+     "role": "cart.confirm_add",
+     "label": "加入购物车",
+     "group": "",
+     "id": "c06",
+     "acceptable": [
+      "c06"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261126-155754-2ca95a/step-03.xml",
+   "run": "20261126-155754-2ca95a",
+   "step": 3,
+   "surface": "spec_sheet",
+   "png": true,
+   "gold": [
+    {
+     "role": "cart.confirm_add",
+     "label": "加入购物车",
+     "group": "",
+     "id": "c07",
+     "acceptable": [
+      "c07"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261126-160112-3e88b7/step-03.xml",
+   "run": "20261126-160112-3e88b7",
+   "step": 3,
+   "surface": "spec_sheet",
+   "png": true,
+   "gold": [
+    {
+     "role": "cart.confirm_add",
+     "label": "加入购物车",
+     "group": "",
+     "id": "c05",
+     "acceptable": [
+      "c05"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261126-164806-186c8e/step-04.xml",
+   "run": "20261126-164806-186c8e",
+   "step": 4,
+   "surface": "store_list",
+   "png": true,
+   "gold": [
+    {
+     "role": "search.press",
+     "label": "搜索",
+     "group": "",
+     "id": "c01",
+     "acceptable": [
+      "c01"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261126-170600-65136c/step-05.xml",
+   "run": "20261126-170600-65136c",
+   "step": 5,
+   "surface": "store_list",
+   "png": true,
+   "gold": [
+    {
+     "role": "search.press",
+     "label": "搜索",
+     "group": "",
+     "id": "c02",
+     "acceptable": [
+      "c02"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261126-170600-65136c/step-07.xml",
+   "run": "20261126-170600-65136c",
+   "step": 7,
+   "surface": "store_list",
+   "png": true,
+   "gold": [
+    {
+     "role": "search.press",
+     "label": "搜索",
+     "group": "",
+     "id": "c02",
+     "acceptable": [
+      "c02"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261126-170600-65136c/step-09.xml",
+   "run": "20261126-170600-65136c",
+   "step": 9,
+   "surface": "store_list",
+   "png": true,
+   "gold": [
+    {
+     "role": "search.press",
+     "label": "搜索",
+     "group": "",
+     "id": "c02",
+     "acceptable": [
+      "c02"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261126-170907-c4bcc3/step-08.xml",
+   "run": "20261126-170907-c4bcc3",
+   "step": 8,
+   "surface": "store_header",
+   "png": true,
+   "gold": [
+    {
+     "role": "search.press",
+     "label": "搜索",
+     "group": "",
+     "id": "c01",
+     "acceptable": [
+      "c01"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261126-171030-421430/step-01.xml",
+   "run": "20261126-171030-421430",
+   "step": 1,
+   "surface": "item_detail",
+   "png": true,
+   "gold": [
+    {
+     "role": "item.open",
+     "label": "月售200+",
+     "group": "",
+     "id": "c01",
+     "acceptable": [
+      "c01"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261126-171138-17395c/step-01.xml",
+   "run": "20261126-171138-17395c",
+   "step": 1,
+   "surface": "item_detail",
+   "png": true,
+   "gold": [
+    {
+     "role": "item.open",
+     "label": "月售200+",
+     "group": "",
+     "id": "c01",
+     "acceptable": [
+      "c01"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261126-171138-17395c/step-02.xml",
+   "run": "20261126-171138-17395c",
+   "step": 2,
+   "surface": "spec_sheet",
+   "png": true,
+   "gold": [
+    {
+     "role": "option.select",
+     "label": "不额外加糖",
+     "group": "甜度",
+     "id": "c05",
+     "acceptable": [
+      "c05"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261126-171359-0d1b5b/step-01.xml",
+   "run": "20261126-171359-0d1b5b",
+   "step": 1,
+   "surface": "spec_sheet",
+   "png": true,
+   "gold": [
+    {
+     "role": "sheet.plus",
+     "label": "增加",
+     "group": "",
+     "id": "c07",
+     "acceptable": [
+      "c07"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261126-172806-0e772d/step-05.xml",
+   "run": "20261126-172806-0e772d",
+   "step": 5,
+   "surface": "store_list",
+   "png": true,
+   "gold": [
+    {
+     "role": "search.press",
+     "label": "搜索",
+     "group": "",
+     "id": "c02",
+     "acceptable": [
+      "c02"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261126-173120-c1d8bf/step-02.xml",
+   "run": "20261126-173120-c1d8bf",
+   "step": 2,
+   "surface": "spec_sheet",
+   "png": true,
+   "gold": [
+    {
+     "role": "cart.confirm_add",
+     "label": "加入购物车",
+     "group": "",
+     "id": "c04",
+     "acceptable": [
+      "c04"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261127-135300-a9a894/step-01.xml",
+   "run": "20261127-135300-a9a894",
+   "step": 1,
+   "surface": "item_detail",
+   "png": true,
+   "gold": [
+    {
+     "role": "item.open",
+     "label": "新客价",
+     "group": "",
+     "id": "c02",
+     "acceptable": [
+      "c02"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261127-135341-6be529/step-02.xml",
+   "run": "20261127-135341-6be529",
+   "step": 2,
+   "surface": "item_detail",
+   "png": true,
+   "gold": [
+    {
+     "role": "item.open",
+     "label": "[第1件¥18]",
+     "group": "",
+     "id": "c02",
+     "acceptable": [
+      "c02"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261127-135341-6be529/step-04.xml",
+   "run": "20261127-135341-6be529",
+   "step": 4,
+   "surface": "item_detail",
+   "png": true,
+   "gold": [
+    {
+     "role": "item.open_spec",
+     "label": "[第1件¥18]",
+     "group": "",
+     "id": "c01",
+     "acceptable": [
+      "c01"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261127-135341-6be529/step-06.xml",
+   "run": "20261127-135341-6be529",
+   "step": 6,
+   "surface": "item_detail",
+   "png": true,
+   "gold": [
+    {
+     "role": "item.open_spec",
+     "label": "[第1件¥18]",
+     "group": "",
+     "id": "c01",
+     "acceptable": [
+      "c01"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261127-135341-6be529/step-08.xml",
+   "run": "20261127-135341-6be529",
+   "step": 8,
+   "surface": "item_detail",
+   "png": true,
+   "gold": [
+    {
+     "role": "item.open_spec",
+     "label": "[第1件¥18]",
+     "group": "",
+     "id": "c01",
+     "acceptable": [
+      "c01"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261127-135513-b167dc/step-08.xml",
+   "run": "20261127-135513-b167dc",
+   "step": 8,
+   "surface": "store_header",
+   "png": true,
+   "gold": [
+    {
+     "role": "search.press",
+     "label": "搜索",
+     "group": "",
+     "id": "c01",
+     "acceptable": [
+      "c01"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261127-135716-e74284/step-05.xml",
+   "run": "20261127-135716-e74284",
+   "step": 5,
+   "surface": "store_header",
+   "png": true,
+   "gold": [
+    {
+     "role": "item.open_spec",
+     "label": "单丛鸭屎香手打柠檬茶",
+     "group": "",
+     "id": "c05",
+     "acceptable": [
+      "c05"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261127-135716-e74284/step-06.xml",
+   "run": "20261127-135716-e74284",
+   "step": 6,
+   "surface": "spec_sheet",
+   "png": true,
+   "gold": [
+    {
+     "role": "cart.confirm_add",
+     "label": "加入购物车",
+     "group": "",
+     "id": "c06",
+     "acceptable": [
+      "c06"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261127-135716-e74284/step-07.xml",
+   "run": "20261127-135716-e74284",
+   "step": 7,
+   "surface": "spec_sheet",
+   "png": true,
+   "gold": [
+    {
+     "role": "sheet.plus",
+     "label": "增加",
+     "group": "",
+     "id": "c07",
+     "acceptable": [
+      "c07"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261127-153051-855535/step-01.xml",
+   "run": "20261127-153051-855535",
+   "step": 1,
+   "surface": "item_detail",
+   "png": true,
+   "gold": [
+    {
+     "role": "item.open",
+     "label": "新客价",
+     "group": "",
+     "id": "c01",
+     "acceptable": [
+      "c01"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261127-153137-31255e/step-01.xml",
+   "run": "20261127-153137-31255e",
+   "step": 1,
+   "surface": "spec_sheet",
+   "png": true,
+   "gold": [
+    {
+     "role": "cart.confirm_add",
+     "label": "加入购物车",
+     "group": "",
+     "id": "c06",
+     "acceptable": [
+      "c06"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261127-153943-8e5b64/step-02.xml",
+   "run": "20261127-153943-8e5b64",
+   "step": 2,
+   "surface": "spec_sheet",
+   "png": true,
+   "gold": [
+    {
+     "role": "cart.confirm_add",
+     "label": "加入购物车",
+     "group": "",
+     "id": "c07",
+     "acceptable": [
+      "c07"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261127-155730-0d9a69/step-01.xml",
+   "run": "20261127-155730-0d9a69",
+   "step": 1,
+   "surface": "store_header",
+   "png": true,
+   "gold": [
+    {
+     "role": "search.press",
+     "label": "搜索",
+     "group": "",
+     "id": "c01",
+     "acceptable": [
+      "c01"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261127-155934-21baac/step-01.xml",
+   "run": "20261127-155934-21baac",
+   "step": 1,
+   "surface": "store_header",
+   "png": true,
+   "gold": [
+    {
+     "role": "item.open_spec",
+     "label": "林里招牌手打柠檬茶",
+     "group": "",
+     "id": "c03",
+     "acceptable": [
+      "c03"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261127-155934-21baac/step-02.xml",
+   "run": "20261127-155934-21baac",
+   "step": 2,
+   "surface": "spec_sheet",
+   "png": true,
+   "gold": [
+    {
+     "role": "cart.confirm_add",
+     "label": "加入购物车",
+     "group": "",
+     "id": "c04",
+     "acceptable": [
+      "c04"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261130-110521-570f90/step-06.xml",
+   "run": "20261130-110521-570f90",
+   "step": 6,
+   "surface": "store_header",
+   "png": true,
+   "gold": [
+    {
+     "role": "item.plus",
+     "label": "加量牛肉 50 克",
+     "group": "",
+     "id": "c03",
+     "acceptable": [
+      "c03"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261130-111823-ec7733/step-01.xml",
+   "run": "20261130-111823-ec7733",
+   "step": 1,
+   "surface": "store_header",
+   "png": true,
+   "gold": [
+    {
+     "role": "item.plus",
+     "label": "需要餐具",
+     "group": "",
+     "id": "c03",
+     "acceptable": [
+      "c03"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261130-135647-45078c/step-05.xml",
+   "run": "20261130-135647-45078c",
+   "step": 5,
+   "surface": "store_list",
+   "png": true,
+   "gold": [
+    {
+     "role": "search.press",
+     "label": "搜索",
+     "group": "",
+     "id": "c02",
+     "acceptable": [
+      "c02"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261130-140415-96eae4/step-04.xml",
+   "run": "20261130-140415-96eae4",
+   "step": 4,
+   "surface": "store_list",
+   "png": true,
+   "gold": [
+    {
+     "role": "search.press",
+     "label": "搜索",
+     "group": "",
+     "id": "c01",
+     "acceptable": [
+      "c01"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261130-140415-96eae4/step-06.xml",
+   "run": "20261130-140415-96eae4",
+   "step": 6,
+   "surface": "store_list",
+   "png": true,
+   "gold": [
+    {
+     "role": "store.enter",
+     "label": "瑞幸咖啡(创智云城A4栋店)",
+     "group": "",
+     "id": "c03",
+     "acceptable": [
+      "c03"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261130-141336-77d931/step-01.xml",
+   "run": "20261130-141336-77d931",
+   "step": 1,
+   "surface": "store_header",
+   "png": true,
+   "gold": [
+    {
+     "role": "cart.open",
+     "label": "购物车，已添加2件商品，点击查看",
+     "group": "",
+     "id": "c02",
+     "acceptable": [
+      "c02"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261130-141609-42b8be/step-01.xml",
+   "run": "20261130-141609-42b8be",
+   "step": 1,
+   "surface": "spec_sheet",
+   "png": true,
+   "gold": [
+    {
+     "role": "cart.confirm_add",
+     "label": "加入购物车",
+     "group": "",
+     "id": "c07",
+     "acceptable": [
+      "c07"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261130-142213-c84673/step-01.xml",
+   "run": "20261130-142213-c84673",
+   "step": 1,
+   "surface": "store_header",
+   "png": true,
+   "gold": [
+    {
+     "role": "search.press",
+     "label": "搜索",
+     "group": "",
+     "id": "c01",
+     "acceptable": [
+      "c01"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261130-165350-486ac7/step-09.xml",
+   "run": "20261130-165350-486ac7",
+   "step": 9,
+   "surface": "store_menu",
+   "png": true,
+   "gold": [
+    {
+     "role": "text.type",
+     "label": "冰美式",
+     "group": "",
+     "id": "c01",
+     "acceptable": [
+      "c01"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261130-165350-486ac7/step-10.xml",
+   "run": "20261130-165350-486ac7",
+   "step": 10,
+   "surface": "store_menu",
+   "png": false,
+   "gold": [
+    {
+     "role": "text.type",
+     "label": "冰拿铁",
+     "group": "",
+     "id": "c01",
+     "acceptable": [
+      "c01"
+     ]
+    },
+    {
+     "role": "search.press",
+     "label": "搜索",
+     "group": "",
+     "id": "c02",
+     "acceptable": [
+      "c02"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261130-172724-a54f35/step-04.xml",
+   "run": "20261130-172724-a54f35",
+   "step": 4,
+   "surface": "store_list",
+   "png": true,
+   "gold": [
+    {
+     "role": "search.press",
+     "label": "搜索",
+     "group": "",
+     "id": "c01",
+     "acceptable": [
+      "c01"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261130-231142-3c9377/step-05.xml",
+   "run": "20261130-231142-3c9377",
+   "step": 5,
+   "surface": "store_list",
+   "png": true,
+   "gold": [
+    {
+     "role": "store.enter",
+     "label": "瑞幸咖啡(灵芝地铁站店)",
+     "group": "",
+     "id": "c02",
+     "acceptable": [
+      "c02"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261130-231142-3c9377/step-07.xml",
+   "run": "20261130-231142-3c9377",
+   "step": 7,
+   "surface": "store_header",
+   "png": true,
+   "gold": [
+    {
+     "role": "search.press",
+     "label": "搜索",
+     "group": "",
+     "id": "c01",
+     "acceptable": [
+      "c01"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261201-103818-3e0b64/step-04.xml",
+   "run": "20261201-103818-3e0b64",
+   "step": 4,
+   "surface": "store_list",
+   "png": true,
+   "gold": [
+    {
+     "role": "search.press",
+     "label": "搜索",
+     "group": "",
+     "id": "c01",
+     "acceptable": [
+      "c01"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261201-105155-9a2c63/step-04.xml",
+   "run": "20261201-105155-9a2c63",
+   "step": 4,
+   "surface": "store_header",
+   "png": true,
+   "gold": [
+    {
+     "role": "search.press",
+     "label": "搜索",
+     "group": "",
+     "id": "c01",
+     "acceptable": [
+      "c01"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261201-105340-2290fc/step-05.xml",
+   "run": "20261201-105340-2290fc",
+   "step": 5,
+   "surface": "store_header",
+   "png": true,
+   "gold": [
+    {
+     "role": "cart.open",
+     "label": "购物车，已添加2件商品，点击查看",
+     "group": "",
+     "id": "c02",
+     "acceptable": [
+      "c02"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261201-115401-fcd157/step-04.xml",
+   "run": "20261201-115401-fcd157",
+   "step": 4,
+   "surface": "store_list",
+   "png": true,
+   "gold": [
+    {
+     "role": "store.enter",
+     "label": "瑞幸咖啡(凯达尔集团中心大厦",
+     "group": "",
+     "id": "c02",
+     "acceptable": [
+      "c02"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261201-115528-2baa5f/step-09.xml",
+   "run": "20261201-115528-2baa5f",
+   "step": 9,
+   "surface": "store_header",
+   "png": true,
+   "gold": [
+    {
+     "role": "search.press",
+     "label": "搜索",
+     "group": "",
+     "id": "c01",
+     "acceptable": [
+      "c01"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261201-115752-0c1804/step-08.xml",
+   "run": "20261201-115752-0c1804",
+   "step": 8,
+   "surface": "item_detail",
+   "png": true,
+   "gold": [
+    {
+     "role": "item.open_spec",
+     "label": "月售100+",
+     "group": "",
+     "id": "c01",
+     "acceptable": [
+      "c01"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261201-120157-93d608/step-01.xml",
+   "run": "20261201-120157-93d608",
+   "step": 1,
+   "surface": "store_menu",
+   "png": true,
+   "gold": [
+    {
+     "role": "item.open_spec",
+     "label": "全冰经典拿铁",
+     "group": "",
+     "id": "c06",
+     "acceptable": [
+      "c06"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261201-120157-93d608/step-02.xml",
+   "run": "20261201-120157-93d608",
+   "step": 2,
+   "surface": "spec_sheet",
+   "png": true,
+   "gold": [
+    {
+     "role": "cart.confirm_add",
+     "label": "加入购物车",
+     "group": "",
+     "id": "c07",
+     "acceptable": [
+      "c07"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261201-145309-46c5cf/step-04.xml",
+   "run": "20261201-145309-46c5cf",
+   "step": 4,
+   "surface": "store_list",
+   "png": true,
+   "gold": [
+    {
+     "role": "store.enter",
+     "label": "瑞幸咖啡(悦方广场店)",
+     "group": "",
+     "id": "c03",
+     "acceptable": [
+      "c03"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261201-145629-8389cb/step-01.xml",
+   "run": "20261201-145629-8389cb",
+   "step": 1,
+   "surface": "spec_sheet",
+   "png": true,
+   "gold": [
+    {
+     "role": "cart.confirm_add",
+     "label": "加入购物车",
+     "group": "",
+     "id": "c07",
+     "acceptable": [
+      "c07"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261201-145922-542ed2/step-02.xml",
+   "run": "20261201-145922-542ed2",
+   "step": 2,
+   "surface": "spec_sheet",
+   "png": true,
+   "gold": [
+    {
+     "role": "cart.confirm_add",
+     "label": "加入购物车",
+     "group": "",
+     "id": "c07",
+     "acceptable": [
+      "c07"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261201-151841-59db9b/step-05.xml",
+   "run": "20261201-151841-59db9b",
+   "step": 5,
+   "surface": "store_list",
+   "png": true,
+   "gold": [
+    {
+     "role": "store.enter",
+     "label": "瑞幸咖啡(凯达尔集团中心大厦店)",
+     "group": "",
+     "id": "c03",
+     "acceptable": [
+      "c03"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261201-152130-6b06ce/step-02.xml",
+   "run": "20261201-152130-6b06ce",
+   "step": 2,
+   "surface": "store_menu",
+   "png": true,
+   "gold": [
+    {
+     "role": "item.open_spec",
+     "label": "埃塞金烘美式",
+     "group": "",
+     "id": "c04",
+     "acceptable": [
+      "c04"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261201-153046-c92788/step-01.xml",
+   "run": "20261201-153046-c92788",
+   "step": 1,
+   "surface": "store_header",
+   "png": true,
+   "gold": [
+    {
+     "role": "search.press",
+     "label": "搜索",
+     "group": "",
+     "id": "c01",
+     "acceptable": [
+      "c01"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261201-153046-c92788/step-04.xml",
+   "run": "20261201-153046-c92788",
+   "step": 4,
+   "surface": "store_header",
+   "png": true,
+   "gold": [
+    {
+     "role": "search.press",
+     "label": "搜索",
+     "group": "",
+     "id": "c01",
+     "acceptable": [
+      "c01"
+     ]
+    },
+    {
+     "role": "search.press",
+     "label": "搜索",
+     "group": "",
+     "id": "c01",
+     "acceptable": [
+      "c01"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261201-153248-d7c32f/step-01.xml",
+   "run": "20261201-153248-d7c32f",
+   "step": 1,
+   "surface": "spec_sheet",
+   "png": true,
+   "gold": [
+    {
+     "role": "cart.confirm_add",
+     "label": "加入购物车",
+     "group": "",
+     "id": "c05",
+     "acceptable": [
+      "c05"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261201-161316-aeb09c/step-05.xml",
+   "run": "20261201-161316-aeb09c",
+   "step": 5,
+   "surface": "store_list",
+   "png": true,
+   "gold": [
+    {
+     "role": "search.press",
+     "label": "搜索",
+     "group": "",
+     "id": "c02",
+     "acceptable": [
+      "c02"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261201-161316-aeb09c/step-07.xml",
+   "run": "20261201-161316-aeb09c",
+   "step": 7,
+   "surface": "store_list",
+   "png": true,
+   "gold": [
+    {
+     "role": "search.press",
+     "label": "搜索",
+     "group": "",
+     "id": "c02",
+     "acceptable": [
+      "c02"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261201-163750-fd2eba/step-04.xml",
+   "run": "20261201-163750-fd2eba",
+   "step": 4,
+   "surface": "store_menu",
+   "png": true,
+   "gold": [
+    {
+     "role": "item.open_spec",
+     "label": "埃塞金烘美式",
+     "group": "",
+     "id": "c04",
+     "acceptable": [
+      "c04"
+     ]
+    },
+    {
+     "role": "item.open_spec",
+     "label": "埃塞金烘美式",
+     "group": "",
+     "id": "c04",
+     "acceptable": [
+      "c04"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261201-164337-e757ea/step-03.xml",
+   "run": "20261201-164337-e757ea",
+   "step": 3,
+   "surface": "item_detail",
+   "png": true,
+   "gold": [
+    {
+     "role": "item.open",
+     "label": "月售10",
+     "group": "",
+     "id": "c02",
+     "acceptable": [
+      "c02"
+     ]
+    },
+    {
+     "role": "item.open",
+     "label": "月售10",
+     "group": "",
+     "id": "c02",
+     "acceptable": [
+      "c02"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261201-164337-e757ea/step-04.xml",
+   "run": "20261201-164337-e757ea",
+   "step": 4,
+   "surface": "item_detail",
+   "png": true,
+   "gold": [
+    {
+     "role": "item.open_spec",
+     "label": "月售10",
+     "group": "",
+     "id": "c01",
+     "acceptable": [
+      "c01"
+     ]
+    },
+    {
+     "role": "item.open_spec",
+     "label": "月售10",
+     "group": "",
+     "id": "c01",
+     "acceptable": [
+      "c01"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261201-164458-6b7d51/step-02.xml",
+   "run": "20261201-164458-6b7d51",
+   "step": 2,
+   "surface": "item_detail",
+   "png": true,
+   "gold": [
+    {
+     "role": "item.open",
+     "label": "月售10",
+     "group": "",
+     "id": "c02",
+     "acceptable": [
+      "c02"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261201-164458-6b7d51/step-06.xml",
+   "run": "20261201-164458-6b7d51",
+   "step": 6,
+   "surface": "store_menu",
+   "png": true,
+   "gold": [
+    {
+     "role": "item.open_spec",
+     "label": "埃塞金烘拿铁",
+     "group": "",
+     "id": "c12",
+     "acceptable": [
+      "c12"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261201-165312-da1b42/step-02.xml",
+   "run": "20261201-165312-da1b42",
+   "step": 2,
+   "surface": "spec_sheet",
+   "png": true,
+   "gold": [
+    {
+     "role": "cart.confirm_add",
+     "label": "加入购物车",
+     "group": "",
+     "id": "c08",
+     "acceptable": [
+      "c08"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261201-173625-4bd068/step-05.xml",
+   "run": "20261201-173625-4bd068",
+   "step": 5,
+   "surface": "store_list",
+   "png": true,
+   "gold": [
+    {
+     "role": "store.enter",
+     "label": "瑞幸咖啡(凯达尔集团中心大厦",
+     "group": "",
+     "id": "c03",
+     "acceptable": [
+      "c03"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261201-173819-d7b596/step-01.xml",
+   "run": "20261201-173819-d7b596",
+   "step": 1,
+   "surface": "spec_sheet",
+   "png": true,
+   "gold": [
+    {
+     "role": "cart.confirm_add",
+     "label": "加入购物车",
+     "group": "",
+     "id": "c08",
+     "acceptable": [
+      "c08"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261201-174027-a99462/step-04.xml",
+   "run": "20261201-174027-a99462",
+   "step": 4,
+   "surface": "item_detail",
+   "png": true,
+   "gold": [
+    {
+     "role": "item.open_spec",
+     "label": "月售10",
+     "group": "",
+     "id": "c01",
+     "acceptable": [
+      "c01"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261201-174221-8ef280/step-01.xml",
+   "run": "20261201-174221-8ef280",
+   "step": 1,
+   "surface": "store_menu",
+   "png": true,
+   "gold": [
+    {
+     "role": "item.open_spec",
+     "label": "埃塞金烘拿铁",
+     "group": "",
+     "id": "c05",
+     "acceptable": [
+      "c05"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261201-174221-8ef280/step-03.xml",
+   "run": "20261201-174221-8ef280",
+   "step": 3,
+   "surface": "spec_sheet",
+   "png": true,
+   "gold": [
+    {
+     "role": "cart.confirm_add",
+     "label": "加入购物车",
+     "group": "",
+     "id": "c05",
+     "acceptable": [
+      "c05"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261201-174221-8ef280/step-05.xml",
+   "run": "20261201-174221-8ef280",
+   "step": 5,
+   "surface": "store_header",
+   "png": true,
+   "gold": [
+    {
+     "role": "cart.open",
+     "label": "购物车，已添加2件商品，点击查看",
+     "group": "",
+     "id": "c02",
+     "acceptable": [
+      "c02"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261202-002630-2e5049/step-05.xml",
+   "run": "20261202-002630-2e5049",
+   "step": 5,
+   "surface": "store_list",
+   "png": true,
+   "gold": [
+    {
+     "role": "search.press",
+     "label": "搜索",
+     "group": "",
+     "id": "c02",
+     "acceptable": [
+      "c02"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261202-002630-2e5049/step-07.xml",
+   "run": "20261202-002630-2e5049",
+   "step": 7,
+   "surface": "store_list",
+   "png": true,
+   "gold": [
+    {
+     "role": "store.enter",
+     "label": "库迪咖啡(西丽 366 大街店)",
+     "group": "",
+     "id": "c02",
+     "acceptable": [
+      "c02"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261202-002927-18156e/step-04.xml",
+   "run": "20261202-002927-18156e",
+   "step": 4,
+   "surface": "store_header",
+   "png": true,
+   "gold": [
+    {
+     "role": "cart.open",
+     "label": "购物车，已添加2件商品，点击查看",
+     "group": "",
+     "id": "c02",
+     "acceptable": [
+      "c02"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261202-003205-eaa024/step-05.xml",
+   "run": "20261202-003205-eaa024",
+   "step": 5,
+   "surface": "store_header",
+   "png": true,
+   "gold": [
+    {
+     "role": "cart.open",
+     "label": "购物车，已添加2件商品，点击查看",
+     "group": "",
+     "id": "c05",
+     "acceptable": [
+      "c05"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261202-004007-016607/step-01.xml",
+   "run": "20261202-004007-016607",
+   "step": 1,
+   "surface": "spec_sheet",
+   "png": true,
+   "gold": [
+    {
+     "role": "option.select",
+     "label": "冰",
+     "group": "温度",
+     "id": "c02",
+     "acceptable": [
+      "c02"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261202-004007-016607/step-03.xml",
+   "run": "20261202-004007-016607",
+   "step": 3,
+   "surface": "spec_sheet",
+   "png": true,
+   "gold": [
+    {
+     "role": "cart.confirm_add",
+     "label": "加入购物车",
+     "group": "",
+     "id": "c06",
+     "acceptable": [
+      "c06"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261202-004007-016607/step-05.xml",
+   "run": "20261202-004007-016607",
+   "step": 5,
+   "surface": "store_header",
+   "png": true,
+   "gold": [
+    {
+     "role": "cart.open",
+     "label": "购物车，已添加2件商品，点击查看",
+     "group": "",
+     "id": "c05",
+     "acceptable": [
+      "c05"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261202-004416-c1a00c/step-03.xml",
+   "run": "20261202-004416-c1a00c",
+   "step": 3,
+   "surface": "store_list",
+   "png": true,
+   "gold": [
+    {
+     "role": "store.enter",
+     "label": "库迪咖啡(西丽366大街店)",
+     "group": "",
+     "id": "c03",
+     "acceptable": [
+      "c03"
+     ]
+    }
+   ]
+  },
+  {
+   "frame": "20261202-004539-7bdb48/step-04.xml",
+   "run": "20261202-004539-7bdb48",
+   "step": 4,
+   "surface": "store_header",
+   "png": true,
+   "gold": [
+    {
+     "role": "cart.open",
+     "label": "购物车，已添加1件商品，点击查看",
+     "group": "",
+     "id": "c02",
+     "acceptable": [
+      "c02"
+     ]
+    }
+   ]
+  }
+ ],
+ "stats": {
+  "effect_not_seen:cart.confirm_add": 3,
+  "effect_not_seen:cart.open": 2,
+  "effect_not_seen:item.open": 6,
+  "effect_not_seen:item.open_spec": 7,
+  "effect_not_seen:item.plus": 1,
+  "effect_not_seen:option.select": 9,
+  "effect_not_seen:search.press": 37,
+  "effect_not_seen:store.enter": 3,
+  "effect_not_seen:text.type": 112,
+  "gold:cart.confirm_add": 35,
+  "gold:cart.open": 13,
+  "gold:item.open": 9,
+  "gold:item.open_spec": 37,
+  "gold:item.plus": 4,
+  "gold:option.select": 4,
+  "gold:search.press": 40,
+  "gold:sheet.plus": 3,
+  "gold:store.enter": 8,
+  "gold:text.type": 4,
+  "role_without_effect_check:cart.close": 4,
+  "role_without_effect_check:cart.minus": 2,
+  "role_without_effect_check:item.open_set": 6,
+  "role_without_effect_check:sheet.close": 34,
+  "role_without_effect_check:sheet.minus": 43,
+  "skipped_frame_missing_or_not_in_baseline": 472,
+  "tap_not_in_candidate_set": 978
+ },
+ "note": "effect-verified decision points from historical taps; labels are what the screen called the target"
+}
