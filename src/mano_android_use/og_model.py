@@ -224,3 +224,80 @@ class CachedChooser:
             encoding="utf8",
         )
         return ChooserReply(reply.text, reply.action, (*reply.usage, ("cached", False), ("cost_cny", cost)))
+
+
+# ---------------------------------------------------------------------------
+# the policy a run asks for (og_run policy=rule|chain|model)
+# ---------------------------------------------------------------------------
+
+POLICY_NAMES = ("rule", "chain", "model")
+RUN_MAX_MODEL_CALLS = 12
+RUN_MAX_CNY = 0.1
+
+
+@dataclass
+class BuiltPolicy:
+    """What ``og_run`` hands to ``run_cycle`` and what it reports afterwards."""
+
+    name: str
+    policy: Any = None  # None: the cycle's own RulePolicy
+    chain: Any = None
+    budget: Budget | None = None
+    notes: list[str] = field(default_factory=list)
+
+    def summary(self) -> dict[str, Any]:
+        out: dict[str, Any] = {"policy": self.name, "notes": list(self.notes)}
+        if self.chain is not None:
+            out.update(self.chain.summary())
+            out["policy"] = self.name
+            out["notes"] = [*self.notes, *self.chain.notes]
+        if self.budget is not None:
+            out["model_api_calls"] = self.budget.calls
+            out["model_cost_cny"] = round(self.budget.cny, 4)
+            out["model_unpriced_calls"] = self.budget.unpriced
+        return out
+
+
+def build_policy(
+    name: str,
+    *,
+    run_dir: str | Path | None,
+    max_model_calls: int = RUN_MAX_MODEL_CALLS,
+    max_cny: float = RUN_MAX_CNY,
+    on_event: Any = None,
+    model: str | None = None,
+    grounder: Any = None,
+) -> BuiltPolicy:
+    """``rule``: the cycle's default. ``chain``: rule first, the model as fallback. ``model``: the model alone.
+
+    A model that cannot be set up (no key, no price) leaves ``chain`` as the rule alone and says so in
+    ``notes``; ``model`` alone then has nothing to run and the cycle's default rule is used instead.
+    """
+    from mano_android_use.og.chain import ChainPolicy
+    from mano_android_use.og.model_policy import ModelPolicy
+    from mano_android_use.og.policy import RulePolicy
+
+    if name not in POLICY_NAMES:
+        raise ValueError(f"unknown policy {name!r}; one of {POLICY_NAMES}")
+    if name == "rule":
+        return BuiltPolicy("rule")
+    built = BuiltPolicy(name)
+    try:
+        inner = GrounderChooser(grounder, model=model)
+        model_id = inner.model or model or "gui-plus-2026-02-26"
+        if price_of(model_id) is None:
+            raise ChooserError(f"no price for model {model_id!r}")
+        built.budget = Budget("og_run", max_model_calls, max_cny)
+        cache = Path(run_dir) / "og_model_cache" if run_dir else Path("runs") / "og_model_cache"
+        chooser = CachedChooser(inner, cache / model_id, built.budget, model=model_id)
+        mp = ModelPolicy(chooser, mark=mark_candidates, send_surfaces=SEND_SURFACES, point_fallback=True)
+    except Exception as exc:  # no key, no price, a missing package: the run goes on without a model
+        built.notes.append(f"model_unavailable: {type(exc).__name__}: {exc}"[:300])
+        built.budget = None
+        return built
+    if name == "model":
+        built.policy = mp
+        return built
+    built.chain = ChainPolicy(RulePolicy(), mp, max_model_calls=max_model_calls, on_event=on_event)
+    built.policy = built.chain
+    return built

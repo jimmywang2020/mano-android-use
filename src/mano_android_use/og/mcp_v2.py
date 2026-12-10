@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -100,6 +101,13 @@ class SessionDevice:
 
     def tap(self, x: int, y: int) -> None:
         self.session.tap(int(x), int(y), semantic_hint="og_run", via=self.via)
+
+    # Only a model-chosen scroll or text entry uses these; the session's safety check applies to both.
+    def swipe(self, x1: int, y1: int, x2: int, y2: int) -> None:
+        self.session.swipe(int(x1), int(y1), int(x2), int(y2), semantic_hint="og_run", via=self.via)
+
+    def type_text(self, text: str) -> None:
+        self.session.type_text(str(text), semantic_hint="og_run", via=self.via)
 
 
 def _load_taskspec(
@@ -224,8 +232,14 @@ def og_run(
     max_steps: int | None = None,
     max_wall_s: float | None = None,
     new_run: bool = False,
+    policy_factory: Callable[[Any], Any] | None = None,
 ) -> dict[str, Any]:
-    """Bound main channel: compile TaskSpec (optional) and drive ``run_cycle``."""
+    """Bound main channel: compile TaskSpec (optional) and drive ``run_cycle``.
+
+    ``policy_factory(session)`` is called once the run is open (so it may use ``session.run_dir``) and returns
+    an object with ``.policy`` (a ``Policy`` or None for the default) and ``.summary()``; the summary is
+    reported under ``"policy"``.
+    """
     t0 = time.perf_counter()
     try:
         compiled = _ensure_compiled(
@@ -273,6 +287,7 @@ def og_run(
     )
 
     device = SessionDevice(session, via=VIA_OG_RUN)
+    built = policy_factory(session) if policy_factory is not None else None
     result = run_cycle(
         device,
         rt.ledger,
@@ -282,6 +297,8 @@ def og_run(
         ctx=rt.ctx,
         on_transition=_on_transition,
         on_event=session.log_event,  # og_policy_* / og_assess / og_candidates rows
+        policy=getattr(built, "policy", None),
+        intent=compiled.intent,
     )
     wall_ms = max(0, int((time.perf_counter() - t0) * 1000))
     session.log_event(
@@ -319,6 +336,7 @@ def og_run(
         "run_id": getattr(session, "run_id", None),
         "run_dir": str(getattr(session, "run_dir", "") or ""),
         "isolation_ok": len(unbound_in_steps) == 0,
+        **({"policy": built.summary()} if built is not None else {}),
     }
 
 

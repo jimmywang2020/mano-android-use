@@ -125,7 +125,7 @@ D 数据层
 
 `og_policy_propose`、`og_policy_reject`、`og_act`（含 executed 与 readback）、`og_obligation_delta`（义务状态变化）、`og_policy_escalate`。旧事件保持兼容。
 
-**P4 已落地的事件**（`run_cycle(on_event=…)`，`mcp_v2.og_run` 接进 journal）：`og_candidates`（每帧：surface、verdict、候选数、blocked、withheld）、`og_assess`（每个 PROCEED 帧：`ledger_done`、`assess_complete`、`agree`、`deviations`、`progress`、`stalled`）、`og_policy_propose` / `og_policy_reject`（`policy_event` 原字段）、`og_policy_abstain`、`og_policy_error`、`og_act_skipped`（「+1 没生效，重看」）、`og_assess_error`（shadow 出错，不影响运行）。`og_act` / `og_obligation_delta` / `og_policy_escalate` 仍未实现：终态已在 `og_run_stop` 里，读回与义务变化留到 P5 有动作可比时再加。
+**P4 已落地的事件**（`run_cycle(on_event=…)`，`mcp_v2.og_run` 接进 journal）：`og_candidates`（每帧：surface、verdict、候选数、blocked、withheld）、`og_assess`（每个 PROCEED 帧：`ledger_done`、`assess_complete`、`agree`、`deviations`、`progress`、`stalled`）、`og_policy_propose` / `og_policy_reject`（`policy_event` 原字段）、`og_policy_abstain`、`og_policy_error`、`og_act_skipped`（「+1 没生效，重看」）、`og_assess_error`（shadow 出错，不影响运行）。**P6 新增**（仅 `policy=chain`）：`og_chain_pick`（每次提议：`tier` = rule/model、`why` = rule_abstained / rule_refused / rule_stalled、`stalled`、`model_calls`）、`og_chain_abstain`（链弃权的原因：`refused_2_times`、`model_gave_up:…`、`model_calls_spent:n/N`）。`og_act` / `og_obligation_delta` / `og_policy_escalate` 仍未实现：终态已在 `og_run_stop` 里，读回与义务变化留到 P5 有动作可比时再加。
 
 ### 3.8 终态
 
@@ -147,7 +147,7 @@ class PickPolicy(Protocol):
 |---|---|---|
 | `RulePolicy` | 对象树 + 义务 | 基线与离线回放；由现有 `pick.py` 迁移，薄，不新增美团流程规则 |
 | `ModelPolicy` | 先做 VLM + 候选编号叠加（复用 `Grounder` 与 `som.py`）；纯文本 LLM 为备选模式 | 能力增长的主路径 |
-| `ChainPolicy` | 规则优先，歧义、无进展、读回失败时升级到模型 | 过渡期默认 |
+| `ChainPolicy` | 规则优先，歧义、无进展、读回失败时升级到模型（`og/chain.py`，P6 已实现；`og_run(policy="chain")`） | 过渡期默认（默认通道仍是 `rule`，P9 再定） |
 
 ## 5. 泛化设计与指标
 
@@ -229,7 +229,7 @@ class PickPolicy(Protocol):
 | P3 | 候选集与 Validator；`effect_class`；负例覆盖 | 每个 surface 有候选快照；`commit` 不进可提议集。**进度（2026-12-10）：完成。** `og/candidates.py`、`og/validator.py`；`oas.project_store_cards`；profile 增 `cart.minus`、`cart.close`；`invariants` 增 2 条；16 个 surface 的金标快照（`tests/fixtures/candidates/`，`scripts/og_candidate_snapshots.py`）；覆盖率脚本 `scripts/og_candidate_coverage.py`；Validator 突变测试 8 种。E1–E5 均按推荐。未接入 `cycle.py`（P4）。覆盖率见 §8 F9 |
 | P4 | `Policy` 协议；`RulePolicy` 迁移；`cycle.py` 改为策略驱动；journal 新事件 | 现有 og 测试全过；回放基线 OK。**进度（2026-12-10）：完成。** `og/policy.py`；`run_cycle(policy=, on_event=, strict_done=)`：每帧先生成候选集，策略提议，经 Validator；被拒的提议连同原因回传给策略，最多重试 2 次，仍被拒则 `ESCALATE policy_rejected:<规则>`（预算类拒绝映射为 `BUDGET_EXHAUSTED`）；策略抛异常或返回非 `Proposal` 为 `ESCALATE policy_error:…`。`assess` 与 `Ledger.evaluate` 并行（shadow），分歧写 `og_assess`，只有 `strict_done=True`（默认关）时才会让 DONE 被拦成 ESCALATE。`Device` 协议增加可选的 `swipe` / `type_text`，设备没有时 ESCALATE。MCP 工具 schema 不变，只接了 journal。原有 716 个测试一字不改全部通过；新增 `tests/test_og_policy.py` 30 个（差分、坏策略、shadow、突变各 4 种）。Q1–Q4 均按推荐。弹层的 `active_items` / `options` 暂传空（读不到不拒绝），P5 接入 |
 | P5 | `ModelPolicy`（VLM + 候选编号）；`scripts/og_policy_bench.py` 离线评测 | 非法提议 100% 被拒；报告入 `docs/og/`。**进度（2026-12-10）：阶段 0（离线基础设施）完成，真实模型调用尚未开始。** 已落地：`GiveUp`；`PolicyContext` 增 `profile` / `intent` / `options` / `active_items` / `recent` / `screenshot`（懒取）；`RulePolicy` 的弹层步骤（数据驱动：按读回选「写着要的值」的选项，读回都满足则 `cart.confirm_add`，无美团流程字面量）；`og/model_policy.py`（`ModelPolicy`、`Chooser` 协议、容错解析、候选截断、`send_surfaces` 白名单、`id` / `point` 两种模式）；`og_model.py`（`GrounderChooser`、`mark_candidates`、`CachedChooser` + 持久 `Budget`、价格表）；`scripts/og_policy_bench.py`（`fuzz` / `gold` / `run`）。测试 746 → 840：`test_og_model_policy`（51，含 4 种突变）、`test_og_model_adapters`（17）、`test_og_bench`（26）。**阶段 1、2 已跑（F12、F13），都过**；阶段 3–5 各需单独确认。F11 是离线结果 |
-| P6 | `ChainPolicy`、无进展检测、`og_run` 的 `policy` 参数 | 故障注入下升级顺序正确 |
+| P6 | `ChainPolicy`、无进展检测、`og_run` 的 `policy` 参数 | 故障注入下升级顺序正确。**进度（2026-12-10）：完成（离线，0 次真实调用）。** `og/chain.py`：规则先问；规则弃权（E1）、提议被 Validator 拒绝（E2，规则不重复已拒绝的候选，所以同帧再问时弃权）、规则停滞 `stalled >= 2`（E3，跳过规则层）时才问模型；`stalled >= 4` 时 `GiveUp("no_progress: …")`，理由列出未满足的叶子义务和最近的弹层读回（§3.8）；模型层不可用、放弃、调用用尽、同帧被拒 2 次时链**弃权**，`run_cycle` 返回 `NO_ACTION` 交还 Host（与没有模型时一致），原因写 `og_chain_abstain`；规则层或模型层抛异常不吞，走原有 `policy_error`。`og_model.build_policy(rule|chain|model)`：每次运行单独 `Budget`（默认 12 次 / 0.1 元），缓存在 `runs/<id>/og_model_cache/`，模型建不起来（无 key、无价格）时退回规则并写入 `notes`。`og_run(policy=, max_model_calls=)`（均为可选，默认 `rule`，行为不变）；结果新增 `policy`（各层提议数、模型调用数、费用、notes）；`intent` 现在传入 `run_cycle`；`SessionDevice` 补了 `swipe` / `type_text`，模型选的滚动与输入才走得通，仍经会话的安全检查并标 `bound`。测试 840 → 905：`test_og_chain`（65：升级顺序、模型失败、上限、差分 16 帧、恶意模型 16 帧、构建器、`og_run` 接线、4 种突变）。Q1–Q6 均按推荐。规则文件与 `ready().tips[]` 未动（P9）；第一次 live 在 P7 |
 | P7 | live 对照：纯 1.0 / og 规则 / og 模型 / chain；换 `MAU_GROUNDER_MODEL` 再比 | 完成度、墙钟、越界、可解释性 |
 | P8 | 泛化验证（留出集） | §5 指标 |
 | P9 | 规则消融与默认通道决策 | 你批准后才改规则与 tips |

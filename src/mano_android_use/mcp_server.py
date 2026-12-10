@@ -561,20 +561,40 @@ def og_run(
     max_steps: int = 0,
     max_wall_s: float = 0,
     new_run: bool = False,
+    policy: str = "rule",
+    max_model_calls: int = 12,
 ) -> str:
     """2.0 (M3) PRIMARY bound channel: compile TaskSpec → og cycle (Pick taps only).
 
     Every device act is bound:true and journaled as og_transition
-    (before/after/delta/witness). Does not use VLM. Reuses Ledger across calls
+    (before/after/delta/witness). policy=rule (default) does not use a VLM. Reuses Ledger across calls
     unless a new taskspec is passed. max_steps/max_wall_s 0 → TaskSpec limits.
     new_run=true opens a fresh run_dir. M4 hard line: unbound_count must stay 0
     on this channel. Dual-channel: use debug_act only for explicit Host L0.
+
+    policy: "rule" (default, no model) | "chain" (rule first; on abstain / refusal /
+    stall ask the VLM for one numbered candidate, every answer still passes the
+    Validator; if the model cannot help the run ends NO_ACTION as before) |
+    "model" (VLM only). max_model_calls caps real VLM calls for this run (default 12,
+    also capped at 0.1 CNY). Result["policy"] reports tiers, calls and cost: quote it.
     """
     from .og.mcp_v2 import og_run as _og_run
+    from .og_model import POLICY_NAMES, build_policy
+
+    if policy not in POLICY_NAMES:
+        return _dumps({"ok": False, "status": "ERROR", "reason": f"policy:{policy!r} not in {list(POLICY_NAMES)}"})
+    sess = _session()
+
+    def _factory(session):
+        return build_policy(
+            policy, run_dir=getattr(session, "run_dir", None), max_model_calls=max(0, int(max_model_calls)),
+            on_event=session.log_event,
+        )
 
     return _dumps(
         _og_run(
-            _session(),
+            sess,
+            policy_factory=_factory if policy != "rule" else None,
             taskspec_json=taskspec_json,
             taskspec_path=taskspec_path,
             max_steps=int(max_steps) if int(max_steps) > 0 else None,
