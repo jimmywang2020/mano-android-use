@@ -41,7 +41,8 @@
     "desc_separators": ["·", "、"],
     "spec_summary_colons": ["：", ":"],
     "spec_summary_seps": ["、"],
-    "spec_note_marks": ["，", "。", "！"]
+    "spec_note_marks": ["，", "。", "！"],
+    "row_badge_prefixes": ["仅剩", "限购", "已抢光"]
   },
   "attribute_vocab": {
     "drink_family": ["美式", "拿铁", "摩卡", "卡布奇诺", "澳白", "茶", "柠檬茶"],
@@ -53,6 +54,7 @@
     "spec_sheet_open": ["关闭选规格", "已选规格"],
     "spec_button": ["选规格"],
     "spec_summary": ["已选规格"],
+    "set_button": ["选套餐"],
     "spec_group_headers": ["份量", "杯型", "温度", "冰度", "甜度", "糖度", "咖啡浓度", "咖啡豆", "小料", "吸管", "奶基", "萃取方式", "奶油", "加奶", "口味", "加料", "规格", "可选糖"],
     "spec_group_tags": ["单选", "多选", "必选"],
     "cart_panel_anchor": ["已加购商品"],

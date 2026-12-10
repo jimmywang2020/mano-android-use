@@ -34,12 +34,24 @@ _CURRENCY = frozenset("\u00a5\uffe5")
 _FOLD = str.maketrans({"\uff08": "(", "\uff09": ")", "\uff1a": ":"})
 _WS = re.compile(r"[\s\u2000-\u200f\u00a0]+")
 
+KIND_SCREEN = "screen"
 KIND_SPEC_SHEET = "spec_sheet"
 KIND_OPTION_GROUP = "option_group"
 KIND_OPTION = "option"
+KIND_ITEM_ROW = "item_row"
+KIND_ITEM_BUTTON = "item_button"
+KIND_SEARCH_BOX = "search_box"
+
+ROLE_OPEN_SPEC = "open_spec"
+ROLE_OPEN_SET = "open_set"
+ROLE_PLUS = "plus"
 
 REQUIRED_SPEC_TOKENS = ("spec_summary", "spec_group_headers", "spec_group_tags")
 REQUIRED_SPEC_RULES = ("spec_summary_colons", "spec_summary_seps", "spec_note_marks")
+REQUIRED_ROW_TOKENS = ("spec_button", "set_button", "search_box")
+REQUIRED_ROW_PATTERNS = ("stepper_qty", "tag_only")
+REQUIRED_ROW_ROLES = ("stepper_plus",)
+REQUIRED_ROW_RULES = ("row_badge_prefixes",)
 
 
 @dataclass(frozen=True)
@@ -223,3 +235,272 @@ def project_spec_sheet(xml_text: str, profile: Profile) -> ObjNode | None:
         state={"selected": list(selected), "unmatched_summary": unmatched},
         children=tuple(group_nodes),
     )
+
+
+# ---------------------------------------------------------------------------
+# Item rows and the search box (P1 slice 2)
+# ---------------------------------------------------------------------------
+
+_PRICE_PIECE = re.compile(r"\.?\d+(?:\.\d+)?")
+_PRICE_ONE = re.compile(r"[\u00a5\uffe5](\d+(?:\.\d+)?)")
+
+
+@dataclass(frozen=True)
+class _El:
+    """One XML node with everything the row/search-box projection reads."""
+
+    el: ET.Element
+    label: str
+    cls: str
+    clickable: bool
+    focused: bool
+    left: int
+    top: int
+    right: int
+    bottom: int
+    has_text_attr: bool
+
+    @property
+    def cx(self) -> int:
+        return (self.left + self.right) // 2
+
+    @property
+    def cy(self) -> int:
+        return (self.top + self.bottom) // 2
+
+
+def _el_of(el: ET.Element) -> _El | None:
+    m = _BOUNDS.match(el.attrib.get("bounds", ""))
+    if not m:
+        return None
+    left, top, right, bottom = map(int, m.groups())
+    if right <= left or bottom <= top:
+        return None
+    text = (el.attrib.get("text") or "").strip()
+    desc = (el.attrib.get("content-desc") or "").strip()
+    return _El(
+        el=el,
+        label=text or desc,
+        cls=(el.attrib.get("class") or "").rsplit(".", 1)[-1],
+        clickable=el.attrib.get("clickable") == "true",
+        focused=el.attrib.get("focused") == "true",
+        left=left, top=top, right=right, bottom=bottom,
+        has_text_attr=bool(text),
+    )
+
+
+def check_row_profile(profile: Profile) -> None:
+    missing = (
+        [t for t in REQUIRED_ROW_TOKENS if t not in profile.tokens]
+        + [p for p in REQUIRED_ROW_PATTERNS if p not in profile.patterns]
+        + [r for r in REQUIRED_ROW_ROLES if r not in profile.roles]
+        + [r for r in REQUIRED_ROW_RULES if r not in profile.text_rules]
+    )
+    if missing:
+        raise ValueError(f"profile {profile.id!r} lacks entries needed by row projection: {missing}")
+
+
+def _row_price(labels: list[str]) -> float | None:
+    """First price shown in a row. A price is split over nodes (currency sign, integer, fraction)."""
+    for i, text in enumerate(labels):
+        one = _PRICE_ONE.fullmatch(text)
+        if one:
+            return float(one.group(1))
+        if text and all(ch in _CURRENCY for ch in text):
+            digits = ""
+            for piece in labels[i + 1 : i + 3]:
+                if _PRICE_PIECE.fullmatch(piece):
+                    digits += piece
+                else:
+                    break
+            if digits:
+                return float(digits)
+    return None
+
+
+def _button_role(e: _El, profile: Profile) -> str | None:
+    """Role of a labelled node. Clickability is resolved by the caller (the label may sit on a
+    non-clickable child of the clickable control)."""
+    if e.label in profile.tokens["spec_button"]:
+        return ROLE_OPEN_SPEC
+    if e.label in profile.tokens["set_button"]:
+        return ROLE_OPEN_SET
+    if any(e.label.startswith(w) for w in profile.roles["stepper_plus"]):
+        return ROLE_PLUS
+    return None
+
+
+def _is_row_noise(text: str, profile: Profile) -> bool:
+    return (
+        not text
+        or len(text) < 2
+        or text[0] in _CURRENCY
+        or bool(_PRICE_OR_COUNT.fullmatch(text))
+        or bool(profile.patterns["tag_only"].match(text))
+        or text in profile.tokens["spec_button"]
+        or text in profile.tokens["set_button"]
+        or any(text.startswith(w) for w in profile.text_rules["row_badge_prefixes"])
+    )
+
+
+def project_item_rows(xml_text: str, profile: Profile) -> list[ObjNode]:
+    """Menu/search-result rows: name, price and the buttons that act on the row.
+
+    A row is the smallest ancestor of an action button that holds a price and a name. Reading the
+    subtree (not a position window) keeps rows from neighbouring rows and from the page behind a
+    sheet out of it. Quantity comes from the stepper's own description.
+    """
+    check_row_profile(profile)
+    if not xml_text or not xml_text.strip():
+        return []
+    sku_attrs = _sku_attrs()
+    root = ET.fromstring(xml_text)
+    parent = {child: p for p in root.iter() for child in p}
+    qty_pat = profile.patterns["stepper_qty"]
+
+    def labels_in(container: ET.Element) -> list[str]:
+        out = []
+        for el in container.iter("node"):
+            e = _el_of(el)
+            if e is not None and e.label:
+                out.append(e.label)
+        return out
+
+    def name_of(texts: list[str]) -> str | None:
+        return next((t for t in texts if not _is_row_noise(t, profile)), None)
+
+    def has_price_and_name(container: ET.Element) -> bool:
+        texts = labels_in(container)
+        priced = any((t and all(ch in _CURRENCY for ch in t)) or _PRICE_ONE.fullmatch(t) for t in texts)
+        return priced and name_of(texts) is not None
+
+    def card_of(button: ET.Element) -> ET.Element | None:
+        """The row card: the nearest clickable ancestor that holds a name and a price.
+
+        Cards are clickable (tap opens the item). When no ancestor is clickable, fall back to
+        the smallest ancestor that holds a name and a price.
+        """
+        fallback: ET.Element | None = None
+        node = parent.get(button)
+        while node is not None:
+            if has_price_and_name(node):
+                if node.attrib.get("clickable") == "true":
+                    return node
+                if fallback is None:
+                    fallback = node
+            node = parent.get(node)
+        return fallback
+
+    def control_of(el: ET.Element) -> ET.Element | None:
+        """The clickable element a labelled node belongs to: itself, or a clickable ancestor
+        at most two levels up (the label is often a child of the control)."""
+        node: ET.Element | None = el
+        for _ in range(3):
+            if node is None:
+                return None
+            if node.attrib.get("clickable") == "true":
+                return node
+            node = parent.get(node)
+        return None
+
+    rows: dict[ET.Element, list[tuple[_El, str]]] = {}
+    order: list[ET.Element] = []
+    for el in root.iter("node"):
+        e = _el_of(el)
+        if e is None:
+            continue
+        role = _button_role(e, profile)
+        if role is None:
+            continue
+        control = control_of(el)
+        ce = _el_of(control) if control is not None else None
+        if ce is None:
+            continue
+        container = card_of(control)
+        if container is None:
+            continue
+        if container not in rows:
+            rows[container] = []
+            order.append(container)
+        rows[container].append((_El(**{**ce.__dict__, "label": e.label}), role))
+
+    out: list[ObjNode] = []
+    for container in order:
+        texts = labels_in(container)
+        name = name_of(texts)
+        if name is None:
+            continue
+        buttons: list[ObjNode] = []
+        qty: int | None = None
+        seen: set[tuple[str, int, int]] = set()
+        for b, role in rows[container]:
+            key = (role, b.cx, b.cy)
+            if key in seen:
+                continue
+            seen.add(key)
+            if role == ROLE_PLUS:
+                m = qty_pat.search(b.label)
+                qty = int(m.group(1)) if m else qty
+            buttons.append(ObjNode(KIND_ITEM_BUTTON, b.label, b.cx, b.cy, attrs={"role": role}))
+        box = _el_of(container)
+        cx, cy = (box.cx, box.cy) if box else (0, 0)
+        combo = any(b.attrs["role"] == ROLE_OPEN_SET for b in buttons) or "+" in name
+        out.append(
+            ObjNode(
+                KIND_ITEM_ROW, name, cx, cy,
+                attrs={**sku_attrs(name, None, profile), "price": _row_price(texts), "combo": combo},
+                state={"qty": qty},
+                children=tuple(sorted(buttons, key=lambda n: (n.cy, n.cx))),
+            )
+        )
+    return sorted(out, key=lambda n: n.cy)
+
+
+def _sku_attrs():
+    # Imported here: project.py imports nothing from this module, but keeping the dependency
+    # one-way and lazy leaves room to move attribute extraction into the profile layer (P2).
+    from mano_android_use.og.project import sku_attrs
+
+    return sku_attrs
+
+
+def project_search_box(xml_text: str, profile: Profile) -> ObjNode | None:
+    """The search field, in either form.
+
+    - collapsed: a plain node whose description is the hint; tapping it opens the field.
+    - editable: an EditText. Its text is the hint while empty and the query once typed.
+    ``state.query`` is the typed text, or None when the field is empty or collapsed.
+    """
+    check_row_profile(profile)
+    if not xml_text or not xml_text.strip():
+        return None
+    hints = set(profile.tokens["search_box"])
+    cands: list[_El] = []
+    for el in ET.fromstring(xml_text).iter("node"):
+        e = _el_of(el)
+        if e is None:
+            continue
+        if e.cls == "EditText" or e.label in hints:
+            cands.append(e)
+    if not cands:
+        return None
+    editable = [c for c in cands if c.cls == "EditText"]
+    pick = editable[0] if editable else cands[0]
+    query = pick.label if pick.cls == "EditText" and pick.label and pick.label not in hints else None
+    return ObjNode(
+        KIND_SEARCH_BOX, pick.label, pick.cx, pick.cy,
+        state={"editable": pick.cls == "EditText", "focused": pick.focused, "query": query},
+    )
+
+
+def project_screen(xml_text: str, profile: Profile) -> ObjNode:
+    """Object tree of one frame. A spec sheet is modal: the page behind it is not offered."""
+    sheet = project_spec_sheet(xml_text, profile)
+    if sheet is not None:
+        return ObjNode(KIND_SCREEN, "", 0, 0, state={"modal": KIND_SPEC_SHEET}, children=(sheet,))
+    children: list[ObjNode] = []
+    box = project_search_box(xml_text, profile)
+    if box is not None:
+        children.append(box)
+    children.extend(project_item_rows(xml_text, profile))
+    return ObjNode(KIND_SCREEN, "", 0, 0, state={"modal": None}, children=tuple(children))

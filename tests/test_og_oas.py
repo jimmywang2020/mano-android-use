@@ -159,3 +159,137 @@ def test_corpus_every_spec_sheet_frame_builds_and_temperature_selection_is_uniqu
     # exactly one selected (the rest: a header outside the profile vocabulary, or nothing chosen).
     assert with_temp >= 290
     assert unique / with_temp >= 0.97
+
+
+# ---------------------------------------------------------------------------
+# P1 slice 2: item rows, search box, whole-screen tree
+# ---------------------------------------------------------------------------
+
+from mano_android_use.og.oas import (  # noqa: E402
+    KIND_ITEM_BUTTON,
+    KIND_ITEM_ROW,
+    KIND_SCREEN,
+    KIND_SEARCH_BOX,
+    ROLE_OPEN_SET,
+    ROLE_OPEN_SPEC,
+    ROLE_PLUS,
+    project_item_rows,
+    project_screen,
+    project_search_box,
+)
+
+
+def _xml(name: str) -> str:
+    return (FIX / name).read_text(encoding="utf8")
+
+
+def test_menu_rows_have_name_price_and_one_spec_button_each():
+    rows = project_item_rows(_xml("meituan_menu_rows_spec.xml"), PROFILE)
+    assert len(rows) == 6
+    assert all(r.kind == KIND_ITEM_ROW for r in rows)
+    for r in rows:
+        assert r.label
+        assert r.attrs["price"] is not None
+        assert [c.attrs["role"] for c in r.children] == [ROLE_OPEN_SPEC]
+        assert all(c.kind == KIND_ITEM_BUTTON for c in r.children)
+    # rows are in screen order and do not share a tap point
+    assert [r.cy for r in rows] == sorted(r.cy for r in rows)
+    pts = [(c.cx, c.cy) for r in rows for c in r.children]
+    assert len(pts) == len(set(pts))
+
+
+def test_price_split_over_nodes_is_joined():
+    # One row shows the price as currency sign + integer + fraction in three nodes.
+    rows = project_item_rows(_xml("meituan_menu_rows_spec.xml"), PROFILE)
+    assert 23.1 in {r.attrs["price"] for r in rows}
+
+
+def test_a_neighbour_label_is_never_the_row_name():
+    # The price strip carries a promo label and a 'now/was' price. Neither is the name.
+    rows = project_item_rows(_xml("meituan_menu_rows_spec.xml"), PROFILE)
+    assert not any(r.label.startswith("\u00a5") for r in rows)
+    assert all(len(r.label) >= 2 for r in rows)
+
+
+def test_plus_button_carries_quantity_and_set_rows_are_combos():
+    rows = project_item_rows(_xml("meituan_menu_rows_plus.xml"), PROFILE)
+    plus = [r for r in rows if [c.attrs["role"] for c in r.children] == [ROLE_PLUS]]
+    sets = [r for r in rows if [c.attrs["role"] for c in r.children] == [ROLE_OPEN_SET]]
+    assert len(plus) == 3 and len(sets) == 1 and len(rows) == 4
+    for r in plus:
+        assert r.state["qty"] == 0  # read from the plus button's own description
+        assert r.attrs["combo"] is True  # two drinks in one name: attrs from the name are unreliable
+    assert sets[0].state["qty"] is None
+
+
+def test_set_button_is_found_through_its_clickable_parent():
+    rows = project_item_rows(_xml("meituan_menu_rows_set.xml"), PROFILE)
+    sets = [r for r in rows if any(c.attrs["role"] == ROLE_OPEN_SET for c in r.children)]
+    assert sets
+    assert all(r.attrs["combo"] for r in sets)
+    assert all(c.cx > 0 and c.cy > 0 for r in sets for c in r.children)
+
+
+def test_search_box_three_states():
+    collapsed = project_search_box(_xml("meituan_search_box_collapsed.xml"), PROFILE)
+    empty = project_search_box(_xml("meituan_search_box_empty.xml"), PROFILE)
+    typed = project_search_box(_xml("meituan_search_box_typed.xml"), PROFILE)
+    assert collapsed.kind == KIND_SEARCH_BOX
+    assert collapsed.state == {"editable": False, "focused": False, "query": None}
+    assert empty.state["editable"] and empty.state["query"] is None
+    assert typed.state["editable"] and typed.state["query"]
+    assert typed.label == typed.state["query"]
+
+
+def test_no_search_box_when_absent():
+    assert project_search_box("<hierarchy/>", PROFILE) is None
+    assert project_search_box("", PROFILE) is None
+
+
+def test_screen_with_a_sheet_is_modal_and_hides_the_page_behind_it():
+    screen = project_screen(_xml("meituan_spec_sheet_hot.xml"), PROFILE)
+    assert screen.kind == KIND_SCREEN
+    assert screen.state["modal"] == KIND_SPEC_SHEET
+    assert [c.kind for c in screen.children] == [KIND_SPEC_SHEET]
+    assert not any(n.kind == KIND_ITEM_ROW for n in screen.walk())
+
+
+def test_screen_without_a_sheet_lists_search_box_then_rows():
+    screen = project_screen(_xml("meituan_menu_rows_spec.xml"), PROFILE)
+    assert screen.state["modal"] is None
+    kinds = [c.kind for c in screen.children]
+    assert kinds.count(KIND_ITEM_ROW) == 6
+    assert all(k in (KIND_SEARCH_BOX, KIND_ITEM_ROW) for k in kinds)
+
+
+def test_row_profile_without_entries_is_rejected():
+    bad = replace(PROFILE, tokens={k: v for k, v in PROFILE.tokens.items() if k != "set_button"})
+    with pytest.raises(ValueError, match="set_button"):
+        project_item_rows("<hierarchy/>", bad)
+
+
+def test_corpus_rows_are_well_formed():
+    if not BASELINE.exists():
+        pytest.skip("replay baseline not present")
+    steps = [s["step"] for s in json.loads(BASELINE.read_text(encoding="utf8"))["steps"]
+             if s["surface"] != "spec_sheet"]
+    runs = ROOT / "runs"
+    frames = [runs / s for s in steps if (runs / s).exists()]
+    if len(frames) < 500:
+        pytest.skip("runs/ corpus not on this machine")
+    rows = frames_with_rows = 0
+    for f in frames:
+        xml = f.read_text(encoding="utf8")
+        if not xml.strip():
+            continue
+        found = project_item_rows(xml, PROFILE)
+        frames_with_rows += bool(found)
+        for r in found:
+            rows += 1
+            assert r.label and r.children
+            assert r.attrs["price"] is not None
+            pts = [(c.cx, c.cy) for c in r.children]
+            assert len(pts) == len(set(pts))
+    # Measured 2026-12-10 on the frozen corpus: 1544 rows in 447 frames, every row priced and with a button.
+    assert rows >= 1400
+    assert frames_with_rows >= 400
