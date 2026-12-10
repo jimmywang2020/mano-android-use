@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import json
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from types import MappingProxyType
 from typing import Any, Mapping
@@ -57,11 +57,16 @@ TOP_KEYS = frozenset(
         "attribute_vocab",
         "tokens",
         "affordances",
+        "controls",
     }
 )
 REQUIRED_KEYS = ("schema", "id", "package", "category", "payment_capability")
 LIST_SECTIONS = ("roles", "text_rules", "attribute_vocab", "tokens")
 AFFORDANCE_KEYS = frozenset({"class", "carries_payment"})
+CONTROL_KEYS = frozenset({"labels", "pattern", "zone", "scope", "effect"})
+CONTROL_ZONES = frozenset({"top", "bottom"})
+CONTROL_SCOPES = frozenset({"page", "sheet", "cart"})
+CONTROL_EFFECTS = frozenset({"observe", "nav", "L0.add", "L0.remove", "commit"})
 LAYOUT_KEYS = frozenset({"unit", "reference", "dp"})
 REFERENCE_KEYS = frozenset({"width", "height", "density"})
 
@@ -92,6 +97,7 @@ class Profile:
     tokens: Mapping[str, tuple[str, ...]]
     affordances: Mapping[str, Mapping[str, Any]]
     source: str = ""
+    controls: Mapping[str, Mapping[str, Any]] = field(default_factory=lambda: MappingProxyType({}))
 
     def layout_px_at(self, density: float) -> dict[str, float]:
         """Layout values in px for a device density (dpi): px = dp * density / 160.
@@ -172,6 +178,7 @@ def validate(raw: Any) -> list[str]:
             _check_str_list(section, name, value, problems)
 
     problems += _validate_affordances(raw.get("affordances", {}), capability)
+    problems += _validate_controls(raw.get("controls", {}), raw.get("patterns", {}))
     return problems
 
 
@@ -245,6 +252,41 @@ def _validate_affordances(affordances: Any, capability: Any) -> list[str]:
     return problems
 
 
+def _validate_controls(controls: Any, patterns: Any) -> list[str]:
+    """controls: role -> {labels|pattern, zone?, scope, effect}. A named control is something the
+    projection can find on a screen and the candidate step can offer; its effect class decides
+    whether it may ever be proposed ("commit" never is)."""
+    if not isinstance(controls, dict):
+        return ["controls must be an object of role -> spec"]
+    problems: list[str] = []
+    for role, spec in controls.items():
+        where = f"controls[{role!r}]"
+        if not isinstance(role, str) or not role:
+            problems.append("controls: role must be a non-empty string")
+            continue
+        if not isinstance(spec, dict):
+            problems.append(f"{where} must be an object")
+            continue
+        unknown = sorted(set(spec) - CONTROL_KEYS)
+        if unknown:
+            problems.append(f"{where} unknown keys: {unknown}")
+        has_labels, has_pattern = "labels" in spec, "pattern" in spec
+        if has_labels == has_pattern:
+            problems.append(f"{where} needs exactly one of labels, pattern")
+        if has_labels:
+            _check_str_list(where, "labels", spec["labels"], problems)
+        if has_pattern and (not isinstance(patterns, dict) or spec["pattern"] not in patterns):
+            problems.append(f"{where}.pattern must name an entry of patterns")
+        if "zone" in spec and spec["zone"] not in CONTROL_ZONES:
+            problems.append(f"{where}.zone must be one of {sorted(CONTROL_ZONES)}")
+        scope = spec.get("scope")
+        if not isinstance(scope, list) or not scope or not set(scope) <= CONTROL_SCOPES:
+            problems.append(f"{where}.scope must be a non-empty list drawn from {sorted(CONTROL_SCOPES)}")
+        if spec.get("effect") not in CONTROL_EFFECTS:
+            problems.append(f"{where}.effect must be one of {sorted(CONTROL_EFFECTS)}")
+    return problems
+
+
 def _freeze_list_section(body: dict[str, list[str]]) -> Mapping[str, tuple[str, ...]]:
     return MappingProxyType({k: tuple(v) for k, v in body.items()})
 
@@ -272,6 +314,10 @@ def build(raw: dict[str, Any], source: str = "") -> Profile:
             {label: MappingProxyType(dict(spec)) for label, spec in raw.get("affordances", {}).items()}
         ),
         source=source,
+        controls=MappingProxyType(
+            {role: MappingProxyType({k: (tuple(v) if isinstance(v, list) else v) for k, v in spec.items()})
+             for role, spec in raw.get("controls", {}).items()}
+        ),
     )
 
 

@@ -235,3 +235,44 @@ def test_file_id_must_match_requested_id(tmp_path: Path):
     with pytest.raises(ProfileError) as exc:
         load_profile_by_id("demo", tmp_path)
     assert "does not match requested" in exc.value.problems[0]
+
+
+# ---------------------------------------------------------------------------
+# controls
+# ---------------------------------------------------------------------------
+
+
+def _with_controls(controls: dict) -> dict:
+    raw = demo_raw()
+    raw["controls"] = controls
+    return raw
+
+
+def test_controls_valid_and_frozen():
+    p = build(_with_controls({
+        "search.press": {"labels": ["go"], "zone": "top", "scope": ["page"], "effect": "nav"},
+        "cart.open": {"pattern": "badge", "scope": ["page"], "effect": "nav"},
+    }))
+    assert p.controls["search.press"]["labels"] == ("go",)
+    assert p.controls["cart.open"]["pattern"] == "badge"
+    with pytest.raises(TypeError):
+        p.controls["x"] = {}  # type: ignore[index]
+
+
+def test_profile_without_controls_has_none():
+    assert build(demo_raw()).controls == {}
+
+
+@pytest.mark.parametrize("spec,needle", [
+    ({"scope": ["page"], "effect": "nav"}, "exactly one of labels, pattern"),
+    ({"labels": ["a"], "pattern": "badge", "scope": ["page"], "effect": "nav"}, "exactly one of labels, pattern"),
+    ({"pattern": "missing", "scope": ["page"], "effect": "nav"}, "must name an entry of patterns"),
+    ({"labels": ["a"], "scope": ["page"], "effect": "pay"}, "effect must be one of"),
+    ({"labels": ["a"], "scope": ["modal"], "effect": "nav"}, "scope must be a non-empty list"),
+    ({"labels": ["a"], "scope": [], "effect": "nav"}, "scope must be a non-empty list"),
+    ({"labels": ["a"], "zone": "left", "scope": ["page"], "effect": "nav"}, "zone must be one of"),
+    ({"labels": ["a"], "scope": ["page"], "effect": "nav", "extra": 1}, "unknown keys"),
+])
+def test_controls_invalid_specs_are_rejected(spec, needle):
+    problems = validate(_with_controls({"role.x": spec}))
+    assert any(needle in p for p in problems), problems

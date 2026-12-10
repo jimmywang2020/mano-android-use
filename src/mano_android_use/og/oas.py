@@ -43,6 +43,10 @@ KIND_ITEM_ROW = "item_row"
 KIND_ITEM_BUTTON = "item_button"
 KIND_SEARCH_BOX = "search_box"
 KIND_CART_LINE = "cart_line"
+KIND_CONTROL = "control"
+
+ZONE_TOP_FRAC = 0.15  # top 15% of the screen height
+ZONE_BOTTOM_FRAC = 0.70  # below 70% of the screen height
 
 ROLE_OPEN_SPEC = "open_spec"
 ROLE_OPEN_SET = "open_set"
@@ -291,6 +295,19 @@ def _el_of(el: ET.Element) -> _El | None:
     )
 
 
+def _control_of(el: ET.Element, parent: dict[ET.Element, ET.Element]) -> ET.Element | None:
+    """The clickable element a labelled node belongs to: itself, or a clickable ancestor at most two
+    levels up (the label is often a child of the control)."""
+    node: ET.Element | None = el
+    for _ in range(3):
+        if node is None:
+            return None
+        if node.attrib.get("clickable") == "true":
+            return node
+        node = parent.get(node)
+    return None
+
+
 def check_row_profile(profile: Profile) -> None:
     missing = (
         [t for t in REQUIRED_ROW_TOKENS if t not in profile.tokens]
@@ -392,18 +409,6 @@ def project_item_rows(xml_text: str, profile: Profile) -> list[ObjNode]:
             node = parent.get(node)
         return fallback
 
-    def control_of(el: ET.Element) -> ET.Element | None:
-        """The clickable element a labelled node belongs to: itself, or a clickable ancestor
-        at most two levels up (the label is often a child of the control)."""
-        node: ET.Element | None = el
-        for _ in range(3):
-            if node is None:
-                return None
-            if node.attrib.get("clickable") == "true":
-                return node
-            node = parent.get(node)
-        return None
-
     rows: dict[ET.Element, list[tuple[_El, str]]] = {}
     order: list[ET.Element] = []
     for el in root.iter("node"):
@@ -413,7 +418,7 @@ def project_item_rows(xml_text: str, profile: Profile) -> list[ObjNode]:
         role = _button_role(e, profile)
         if role is None:
             continue
-        control = control_of(el)
+        control = _control_of(el, parent)
         ce = _el_of(control) if control is not None else None
         if ce is None:
             continue
@@ -510,6 +515,51 @@ def cart_line_nodes(obs: Observation) -> list[ObjNode]:
     return out
 
 
+def project_controls(xml_text: str, profile: Profile, *, scope: str) -> list[ObjNode]:
+    """Named controls offered in ``scope`` ("page", "sheet" or "cart"), from the profile's ``controls``.
+
+    A control is found by label (or by a profile pattern) and resolved to the clickable element it
+    belongs to; its tap point is that element's centre. ``zone`` limits a control to the top or bottom
+    band of the screen (fractions of the screen height, so no pixel values). ``attrs.effect`` is the
+    profile's effect class: a ``commit`` control is reported as an object but is never offered later.
+    """
+    if not xml_text or not xml_text.strip():
+        return []
+    root = ET.fromstring(xml_text)
+    parent = {child: p for p in root.iter() for child in p}
+    els = [(el, e) for el in root.iter("node") if (e := _el_of(el)) is not None]
+    height = max((e.bottom for _, e in els), default=0)
+    out: list[ObjNode] = []
+    seen: set[tuple[str, int, int]] = set()
+    for role, spec in profile.controls.items():
+        if scope not in spec["scope"]:
+            continue
+        labels = spec.get("labels")
+        pattern = profile.patterns[spec["pattern"]] if "pattern" in spec else None
+        for el, e in els:
+            if not e.label:
+                continue
+            if labels is not None and e.label not in labels:
+                continue
+            if pattern is not None and not pattern.search(e.label):
+                continue
+            control = _control_of(el, parent)
+            ce = _el_of(control) if control is not None else None
+            if ce is None:
+                continue
+            zone = spec.get("zone")
+            if zone == "top" and ce.top >= ZONE_TOP_FRAC * height:
+                continue
+            if zone == "bottom" and ce.top <= ZONE_BOTTOM_FRAC * height:
+                continue
+            key = (role, ce.cx, ce.cy)
+            if key in seen:
+                continue
+            seen.add(key)
+            out.append(ObjNode(KIND_CONTROL, e.label, ce.cx, ce.cy, attrs={"role": role, "effect": spec["effect"]}))
+    return sorted(out, key=lambda n: (n.cy, n.cx))
+
+
 def project_screen(xml_text: str, profile: Profile, *, density: float) -> ObjNode:
     """Object tree of one frame. A spec sheet or the cart drawer is modal: the page behind it is not offered.
 
@@ -520,14 +570,20 @@ def project_screen(xml_text: str, profile: Profile, *, density: float) -> ObjNod
     base = {"surface": obs.surface, "cart_badge": obs.cart_badge, "cart_consistent": obs.cart_consistent}
     sheet = project_spec_sheet(xml_text, profile)
     if sheet is not None:
-        return ObjNode(KIND_SCREEN, "", 0, 0, state={**base, "modal": KIND_SPEC_SHEET}, children=(sheet,))
-    if obs.cart_panel:
+        controls = project_controls(xml_text, profile, scope="sheet")
         return ObjNode(
-            KIND_SCREEN, "", 0, 0, state={**base, "modal": "cart_panel"}, children=tuple(cart_line_nodes(obs))
+            KIND_SCREEN, "", 0, 0, state={**base, "modal": KIND_SPEC_SHEET}, children=(sheet, *controls)
+        )
+    if obs.cart_panel:
+        controls = project_controls(xml_text, profile, scope="cart")
+        return ObjNode(
+            KIND_SCREEN, "", 0, 0, state={**base, "modal": "cart_panel"},
+            children=(*cart_line_nodes(obs), *controls),
         )
     children: list[ObjNode] = []
     box = project_search_box(xml_text, profile)
     if box is not None:
         children.append(box)
     children.extend(project_item_rows(xml_text, profile))
+    children.extend(project_controls(xml_text, profile, scope="page"))
     return ObjNode(KIND_SCREEN, "", 0, 0, state={**base, "modal": None}, children=tuple(children))

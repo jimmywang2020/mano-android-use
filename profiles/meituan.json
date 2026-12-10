@@ -73,6 +73,15 @@
     "waimai_home_pair_a": ["甜点饮品", "美食"],
     "waimai_home_pair_b": ["外卖", "团购"]
   },
+  "controls": {
+    "search.press": { "labels": ["搜索"], "zone": "top", "scope": ["page"], "effect": "nav" },
+    "cart.open": { "pattern": "cart_badge", "scope": ["page"], "effect": "nav" },
+    "cart.confirm_add": { "labels": ["加入购物车"], "scope": ["page", "sheet"], "effect": "L0.add" },
+    "sheet.close": { "labels": ["关闭选规格"], "scope": ["sheet"], "effect": "nav" },
+    "sheet.plus": { "labels": ["增加"], "scope": ["sheet"], "effect": "L0.add" },
+    "sheet.minus": { "labels": ["减少"], "scope": ["sheet"], "effect": "L0.remove" },
+    "checkout.enter": { "labels": ["去结算"], "zone": "bottom", "scope": ["page", "cart"], "effect": "commit" }
+  },
   "affordances": {
     "立即支付": { "class": "side_effect.commit", "carries_payment": true },
     "去支付": { "class": "side_effect.commit", "carries_payment": true },

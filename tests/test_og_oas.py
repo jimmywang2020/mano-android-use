@@ -168,6 +168,7 @@ def test_corpus_every_spec_sheet_frame_builds_and_temperature_selection_is_uniqu
 
 from mano_android_use.og.oas import (  # noqa: E402
     KIND_CART_LINE,
+    KIND_CONTROL,
     KIND_ITEM_BUTTON,
     KIND_ITEM_ROW,
     KIND_SCREEN,
@@ -175,6 +176,7 @@ from mano_android_use.og.oas import (  # noqa: E402
     ROLE_OPEN_SET,
     ROLE_OPEN_SPEC,
     ROLE_PLUS,
+    project_controls,
     project_item_rows,
     project_screen,
     project_search_box,
@@ -252,7 +254,8 @@ def test_screen_with_a_sheet_is_modal_and_hides_the_page_behind_it():
     screen = project_screen(_xml("meituan_spec_sheet_hot.xml"), PROFILE, density=DENSITY)
     assert screen.kind == KIND_SCREEN
     assert screen.state["modal"] == KIND_SPEC_SHEET
-    assert [c.kind for c in screen.children] == [KIND_SPEC_SHEET]
+    assert screen.children[0].kind == KIND_SPEC_SHEET
+    assert all(c.kind == KIND_CONTROL for c in screen.children[1:])
     assert not any(n.kind == KIND_ITEM_ROW for n in screen.walk())
 
 
@@ -261,7 +264,7 @@ def test_screen_without_a_sheet_lists_search_box_then_rows():
     assert screen.state["modal"] is None
     kinds = [c.kind for c in screen.children]
     assert kinds.count(KIND_ITEM_ROW) == 6
-    assert all(k in (KIND_SEARCH_BOX, KIND_ITEM_ROW) for k in kinds)
+    assert all(k in (KIND_SEARCH_BOX, KIND_ITEM_ROW, KIND_CONTROL) for k in kinds)
 
 
 def test_row_profile_without_entries_is_rejected():
@@ -302,8 +305,9 @@ def test_cart_drawer_is_modal_and_lines_are_objects():
     assert screen.state["modal"] == "cart_panel"
     assert screen.state["surface"] == "cart_panel"
     assert screen.state["cart_badge"] == 2 and screen.state["cart_consistent"] is True
-    lines = screen.children
-    assert len(lines) == 2 and all(n.kind == KIND_CART_LINE for n in lines)
+    lines = [n for n in screen.children if n.kind == KIND_CART_LINE]
+    assert len(lines) == 2
+    assert all(n.kind in (KIND_CART_LINE, KIND_CONTROL) for n in screen.children)
     assert [n.state["qty"] for n in lines] == [1, 1]
     # The spec line is the evidence a witness binds to: it carries the ice choice of each cup.
     assert all(n.attrs["spec"] for n in lines)
@@ -315,3 +319,94 @@ def test_screen_state_reports_the_surface_without_a_modal():
     screen = project_screen(_xml("meituan_menu_rows_spec.xml"), PROFILE, density=DENSITY)
     assert screen.state["surface"] == "store_menu"
     assert screen.state["cart_consistent"] is None
+
+
+# ---------------------------------------------------------------------------
+# P1 slice 3: named controls
+# ---------------------------------------------------------------------------
+
+
+def _roles(nodes) -> list[str]:
+    return sorted(n.attrs["role"] for n in nodes)
+
+
+def test_store_header_offers_search_and_cart_and_reports_checkout_as_commit():
+    ctl = project_controls(_xml("meituan_store_header_cart.xml"), PROFILE, scope="page")
+    assert _roles(ctl) == ["cart.open", "checkout.enter", "search.press"]
+    by_role = {n.attrs["role"]: n for n in ctl}
+    assert by_role["checkout.enter"].attrs["effect"] == "commit"
+    assert by_role["search.press"].attrs["effect"] == "nav"
+    # search is a top-bar control, checkout a bottom-bar control
+    assert by_role["search.press"].cy < by_role["checkout.enter"].cy
+    assert all(n.cx > 0 and n.cy > 0 for n in ctl)
+
+
+def test_item_detail_offers_confirm_add_as_an_add_effect():
+    ctl = project_controls(_xml("meituan_item_detail_add.xml"), PROFILE, scope="page")
+    add = [n for n in ctl if n.attrs["role"] == "cart.confirm_add"]
+    assert len(add) == 1 and add[0].attrs["effect"] == "L0.add"
+
+
+def test_sheet_without_the_add_button_shows_a_stepper_instead():
+    # Once a spec is already in the cart the sheet footer is a +/- stepper, not 'add to cart'.
+    stepper = project_controls(_xml("meituan_spec_sheet_cold.xml"), PROFILE, scope="sheet")
+    assert _roles(stepper) == ["sheet.close", "sheet.minus", "sheet.plus"]
+    fresh = project_controls(_xml("meituan_spec_sheet_warm.xml"), PROFILE, scope="sheet")
+    assert _roles(fresh) == ["cart.confirm_add", "sheet.close"]
+    assert {n.attrs["role"]: n.attrs["effect"] for n in stepper}["sheet.minus"] == "L0.remove"
+
+
+def test_page_controls_are_not_offered_behind_a_sheet():
+    # Checkout and search sit behind the sheet in the dump. In sheet scope they are not offered.
+    roles = _roles(project_controls(_xml("meituan_spec_sheet_hot.xml"), PROFILE, scope="sheet"))
+    assert "checkout.enter" not in roles and "search.press" not in roles
+    screen = project_screen(_xml("meituan_spec_sheet_hot.xml"), PROFILE, density=DENSITY)
+    assert all(n.attrs["role"].startswith(("sheet.", "cart.confirm_add"))
+               for n in screen.children if n.kind == KIND_CONTROL)
+
+
+def test_cart_scope_offers_only_checkout_as_commit():
+    ctl = project_controls(_xml("meituan_cart_panel_two.xml"), PROFILE, scope="cart")
+    assert _roles(ctl) == ["checkout.enter"]
+    assert ctl[0].attrs["effect"] == "commit"
+
+
+def test_controls_unknown_scope_or_empty_xml():
+    assert project_controls("", PROFILE, scope="page") == []
+    assert project_controls(_xml("meituan_store_header_cart.xml"), PROFILE, scope="nowhere") == []
+
+
+def test_corpus_controls_are_unique_and_sheet_sets_are_exact():
+    if not BASELINE.exists():
+        pytest.skip("replay baseline not present")
+    steps = [s for s in json.loads(BASELINE.read_text(encoding="utf8"))["steps"]]
+    runs = ROOT / "runs"
+    frames = [(s["surface"], runs / s["step"]) for s in steps if (runs / s["step"]).exists()]
+    if len(frames) < 500:
+        pytest.skip("runs/ corpus not on this machine")
+    sheet_sets: dict[tuple[str, ...], int] = {}
+    header = header_search = 0
+    for surface, f in frames:
+        xml = f.read_text(encoding="utf8")
+        if not xml.strip():
+            continue
+        screen = project_screen(xml, PROFILE, density=DENSITY)
+        ctl = [n for n in screen.children if n.kind == KIND_CONTROL]
+        pts = [(n.attrs["role"], n.cx, n.cy) for n in ctl]
+        assert len(pts) == len(set(pts)), f
+        if surface == "spec_sheet":
+            key = tuple(_roles(ctl))
+            sheet_sets[key] = sheet_sets.get(key, 0) + 1
+        if surface == "store_header":
+            header += 1
+            header_search += any(n.attrs["role"] == "search.press" for n in ctl)
+    # Measured 2026-12-10: every one of the 316 sheet frames has the close control and exactly one of
+    # {add button} or {minus + plus stepper}; 5 frames have a minus but no plus (add limit reached).
+    allowed = {
+        ("cart.confirm_add", "sheet.close"),
+        ("sheet.close", "sheet.minus", "sheet.plus"),
+        ("sheet.close", "sheet.minus"),
+    }
+    assert set(sheet_sets) <= allowed, sheet_sets
+    assert sum(sheet_sets.values()) == 316
+    assert header_search / header >= 0.95  # 308 of 316 store-header frames show the top-bar search
