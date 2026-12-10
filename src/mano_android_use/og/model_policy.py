@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import json
 import re
+import dataclasses
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Protocol
@@ -54,7 +55,8 @@ SYSTEM_ID = (
     "numbers are drawn on the screenshot. Answer with exactly one JSON object and nothing else:\n"
     '{"action": "click", "som": <number from the list>, "text": "<only when the action types text>", "why": "<short>"}\n'
     'or {"action": "terminate", "status": "failure", "why": "<short>"} when no listed action moves the request forward.\n'
-    "Never invent a number and never answer with coordinates. Payment and order submission are not "
+    "Never invent a number and never answer with coordinates: the number is the answer, even when the "
+    "target is a scroll or a text field. Payment and order submission are not "
     "in the list and are not yours to do."
 )
 
@@ -208,6 +210,8 @@ def build_prompt(ctx: PolicyContext, shown: Sequence[Candidate], cut: int, mode:
         lines += [_candidate_line(c) for c in shown]
         if cut:
             lines.append(f"({cut} less relevant actions are not listed)")
+        lines += ["", 'Reply with the number of one allowed action: {"action": "click", "som": <number>}. '
+                      "Not pixel coordinates, not a description."]
         return Prompt(SYSTEM_ID, "\n".join(lines))
     return Prompt(SYSTEM_POINT, "\n".join(lines))
 
@@ -225,6 +229,7 @@ class Parsed:
     text: str | None = None
     why: str = ""
     detail: str = ""
+    via_point: bool = False  # a coordinate answered an id-mode question
 
 
 def _objects(text: str) -> list[dict[str, Any]]:
@@ -262,7 +267,7 @@ def _point(raw: Any, grid: int) -> tuple[float, float] | None:
     return (x, y) if 0 <= x <= grid and 0 <= y <= grid else None
 
 
-def parse_reply(reply: ChooserReply, shown: Sequence[Candidate], mode: str, grid: int) -> Parsed:
+def parse_reply(reply: ChooserReply, shown: Sequence[Candidate], mode: str, grid: int, fallback: bool = False) -> Parsed:
     act = _first_action(reply)
     if act is None:
         return Parsed(REPLY_INVALID, detail="no JSON object in the answer")
@@ -279,6 +284,11 @@ def parse_reply(reply: ChooserReply, shown: Sequence[Candidate], mode: str, grid
             return Parsed(REPLY_INVALID, detail="no usable coordinate")
         return Parsed(REPLY_POINT, xy=xy, why=why)
     key = next((k for k in ("som", "id", "target_id", "candidate") if k in act), None)
+    if key is None and fallback and ("coordinate" in act or "bbox" in act):
+        # The Grounder's own system prompt pulls models to pixels. The point still goes through the Validator
+        # (snap to the nearest candidate or refuse), so nothing new can be done with it.
+        got = parse_reply(reply, shown, MODE_POINT, grid)
+        return dataclasses.replace(got, via_point=True) if got.kind == REPLY_POINT else got
     if key is None:
         return Parsed(REPLY_INVALID, detail="no candidate number in the answer")
     if act[key] is None:
@@ -303,6 +313,7 @@ class ModelPolicy:
     grid: int = 1000  # a pointing model answers on a 0..grid square over the screen
     use_image: bool = True
     mark: Marker | None = None  # draws the candidate numbers on the screenshot (adapter, outside og)
+    point_fallback: bool = False  # id mode: take a coordinate answer as a point for the Validator to snap
     send_surfaces: frozenset[str] | None = None  # surfaces whose screenshot may leave the machine; None = any
     policy_id: str = field(default="")
 
@@ -333,7 +344,9 @@ class ModelPolicy:
         except ChooserError as exc:
             return GiveUp(f"model_unavailable: {exc}")
         usage = (*reply.usage, ("candidates_cut", cut))
-        got = parse_reply(reply, shown, self.mode, self.grid)
+        got = parse_reply(reply, shown, self.mode, self.grid, self.point_fallback)
+        if got.via_point:
+            usage = (*usage, ("via_point", True))
         if got.kind == REPLY_GIVE_UP:
             return GiveUp(got.why or "the model gave up")
         if got.kind == REPLY_ID:

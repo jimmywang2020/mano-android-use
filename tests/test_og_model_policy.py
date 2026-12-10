@@ -359,6 +359,35 @@ def test_the_prompt_asks_for_the_action_key_the_grounder_requires():
     assert '"action": "click"' in SYSTEM_ID and '"action": "terminate"' in SYSTEM_ID
 
 
+def test_a_coordinate_in_id_mode_is_a_point_only_with_the_fallback_and_still_snaps_or_is_refused():
+    cs = cands_of(sheet("hot"))
+    cold = next(c for c in cs.candidates if c.role == ROLE_OPTION_SELECT and c.label == "冰")
+    w, h = cs.size
+    near = {"action": "click", "coordinate": [round(cold.xy[0] / w * 1000), round(cold.xy[1] / h * 1000)]}
+    res, dev, events = go(sheet("hot"), policy(ScriptedChooser(near), point_fallback=True))
+    assert dev.taps == [cold.xy]
+    prop = next(e for e in events if e["event"] == "og_policy_propose")
+    assert dict(prop["usage"]).get("via_point") is True
+    res, dev, events = go(sheet("hot"), policy(ScriptedChooser(near)))  # fallback off: not an answer
+    assert dev.taps == [] and res.status == "ESCALATE"
+    res, dev, events = go(sheet("hot"), policy(ScriptedChooser({"action": "click", "coordinate": [1, 1]}), point_fallback=True))
+    assert dev.taps == [] and any(e["event"] == "og_policy_reject" for e in events)
+
+
+def test_a_number_still_wins_over_a_coordinate_in_the_same_answer():
+    got = parse_reply(ChooserReply('{"som": 7, "coordinate": [1, 1]}'), [fake(7)], MODE_ID, 1000, True)
+    assert got.kind == REPLY_ID and got.cid == "c07" and not got.via_point
+
+
+def test_the_prompt_says_number_not_coordinates():
+    from mano_android_use.og.model_policy import SYSTEM_ID
+
+    assert "coordinates" in SYSTEM_ID
+    ctx = _ctx_for(sheet("hot"))
+    shown, cut = shown_candidates(ctx.candidates.candidates, 40)
+    assert "Not pixel coordinates" in build_prompt(ctx, shown, cut, MODE_ID).user
+
+
 def test_the_model_is_told_what_was_refused_and_may_answer_again():
     cs = cands_of(sheet("hot"))
     cold = next(c for c in cs.candidates if c.role == ROLE_OPTION_SELECT and c.label == "冰")

@@ -97,6 +97,9 @@ STAGES: dict[str, dict[str, Any]] = {
     "smoke": {"quota": {"spec_sheet": 1, "store_menu": 1, "store_header": 1, "global_search": 1, "item_detail": 1,
                         "store_list": 1, "store_search": 1, "cart_panel": 1},
               "max_calls": 8, "max_cny": 0.2},
+    "smoke2": {"quota": {"spec_sheet": 1, "store_menu": 1, "store_header": 1, "global_search": 1, "item_detail": 1,
+                         "store_list": 1, "store_search": 1, "cart_panel": 1},
+               "max_calls": 8, "max_cny": 0.2},  # the recheck after the F12 fixes (prompt wording, point fallback)
     "pilot": {"quota": {"spec_sheet": 15, "store_menu": 12, "store_header": 8, "global_search": 6, "item_detail": 6,
                         "store_list": 5, "store_search": 4, "cart_panel": 4},
               "max_calls": 60, "max_cny": 1.0},
@@ -453,6 +456,8 @@ def classify(events: list[dict[str, Any]], acceptable: set[str], gold_roles: set
     out["agree_first"] = bool(first and first["event"] == "og_policy_propose" and first["candidate_id"] in acceptable)
     out["agree_final"] = bool(acc and acc["candidate_id"] in acceptable)
     out["role_agree_final"] = bool(acc and acc["role"] in gold_roles)
+    out["chosen_role"] = acc["role"] if acc else None
+    out["via_point"] = any(dict(e.get("usage") or {}).get("via_point") for e in props)
     out["rejected_rules"] = sorted({r for e in props if e["event"] == "og_policy_reject" for r in e["rules"]})
     out["gave_up"] = next((e["reason"] for e in events if e["event"] == "og_policy_give_up"), None)
     out["abstained"] = any(e["event"] == "og_policy_abstain" for e in events)
@@ -485,7 +490,8 @@ def make_policy(args: argparse.Namespace, stage: str | None):
     budget = Budget(stage, args.max_calls or plan["max_calls"], args.max_cny or plan["max_cny"],
                     path=__import__("pathlib").Path(BENCH) / f"spend-{stage}.json")
     chooser = CachedChooser(inner, __import__("pathlib").Path(BENCH) / "cache" / model, budget, model=model)
-    return ModelPolicy(chooser, mode=args.mode, mark=mark_candidates, send_surfaces=SEND_SURFACES), chooser
+    return ModelPolicy(chooser, mode=args.mode, mark=mark_candidates, send_surfaces=SEND_SURFACES,
+                       point_fallback=not args.no_point_fallback), chooser
 
 
 class _GoldPolicy:
@@ -606,6 +612,9 @@ def report(args: argparse.Namespace, stage: str | None, rows: list[dict[str, Any
         "role_agree_final": rate("role_agree_final"), "first_try_valid": rate("first_try_valid"),
         "final_valid": rate("final_valid"), "rejected_by_rule": dict(rej),
         "by_surface": {k: dict(v) for k, v in sorted(by_surface.items())},
+        "chosen_vs_gold": {f"{g or '-'} -> {c or '-'}": n for (g, c), n in sorted(Counter(
+            ("/".join(r["gold_roles"]), r.get("chosen_role")) for r in rows).items(), key=lambda kv: -kv[1])},
+        "via_point": sum(1 for r in rows if r.get("via_point")),
         "usage": _usage_totals(rows) if args.policy == "model" else None,
         "note": "agreement is against effect-verified historical taps; a different valid choice counts as accepted_other, not as wrong",
     }
@@ -636,6 +645,7 @@ def main() -> int:
     r.add_argument("--stage", choices=sorted(STAGES), default="smoke")
     r.add_argument("--mode", choices=[MODE_ID, MODE_POINT], default=MODE_ID)
     r.add_argument("--model", default=None)
+    r.add_argument("--no-point-fallback", action="store_true", help="id mode: do not take a coordinate answer as a point")
     r.add_argument("--live", action="store_true", help="allow real model calls (otherwise only the cache is read)")
     r.add_argument("--max-calls", type=int, default=0)
     r.add_argument("--max-cny", type=float, default=0.0)

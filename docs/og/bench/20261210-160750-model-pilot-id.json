@@ -1,0 +1,1225 @@
+{
+ "summary": {
+  "policy": "model",
+  "mode": "id",
+  "stage": "pilot",
+  "frames": 33,
+  "frames_scorable": 33,
+  "agree_final_scorable": 0.182,
+  "final_valid_scorable": 0.939,
+  "outcomes": {
+   "accepted_other": 25,
+   "agree": 6,
+   "gave_up": 1,
+   "rejected": 1
+  },
+  "agree_first": 0.182,
+  "agree_final": 0.182,
+  "role_agree_final": 0.212,
+  "first_try_valid": 0.818,
+  "final_valid": 0.939,
+  "rejected_by_rule": {
+   "text_not_allowed": 2,
+   "snap_too_far": 3
+  },
+  "by_surface": {
+   "item_detail": {
+    "accepted_other": 6
+   },
+   "spec_sheet": {
+    "gave_up": 1,
+    "accepted_other": 1
+   },
+   "store_header": {
+    "agree": 5,
+    "accepted_other": 3
+   },
+   "store_list": {
+    "accepted_other": 3,
+    "rejected": 1,
+    "agree": 1
+   },
+   "store_menu": {
+    "accepted_other": 12
+   }
+  },
+  "chosen_vs_gold": {
+   "item.open_spec -> list.scroll_down": 9,
+   "search.press -> text.type": 4,
+   "search.press -> search.press": 3,
+   "item.open_spec -> item.open": 3,
+   "cart.open -> list.scroll_down": 2,
+   "item.open -> list.scroll_down": 2,
+   "cart.open -> cart.open": 2,
+   "item.open_spec -> text.type": 1,
+   "item.open_spec -> list.scroll_up": 1,
+   "search.press -> list.scroll_down": 1,
+   "option.select -> -": 1,
+   "store.enter -> -": 1,
+   "store.enter -> store.enter": 1,
+   "item.open_spec -> item.open_spec": 1,
+   "option.select -> sheet.close": 1
+  },
+  "via_point": 4,
+  "usage": {
+   "real_calls": 0,
+   "replayed_calls": 38,
+   "prompt_tokens": 52559,
+   "completion_tokens": 4037,
+   "latency_ms_total": 106265,
+   "cost_cny": 0.0
+  },
+  "note": "agreement is against effect-verified historical taps; a different valid choice counts as accepted_other, not as wrong"
+ },
+ "rows": [
+  {
+   "frame": "20261116-135818-0ed652/step-87.xml",
+   "surface": "store_list",
+   "gold_roles": [
+    "search.press"
+   ],
+   "gold_valid": true,
+   "attempts": 1,
+   "usage": [
+    {
+     "model": "gui-plus-2026-02-26",
+     "prompt_tokens": 3016,
+     "completion_tokens": 164,
+     "latency_ms": 3424,
+     "api_calls": 1,
+     "cached": true,
+     "candidates_cut": 0
+    }
+   ],
+   "n_candidates": 4,
+   "first_try_valid": true,
+   "final_valid": true,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "chosen_role": "text.type",
+   "via_point": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": false,
+   "errored": null,
+   "outcome": "accepted_other"
+  },
+  {
+   "frame": "20261117-160342-4cc549/step-09.xml",
+   "surface": "store_menu",
+   "gold_roles": [
+    "item.open_spec"
+   ],
+   "gold_valid": true,
+   "attempts": 1,
+   "usage": [
+    {
+     "model": "gui-plus-2026-02-26",
+     "prompt_tokens": 1402,
+     "completion_tokens": 14,
+     "latency_ms": 1494,
+     "api_calls": 1,
+     "cached": true,
+     "candidates_cut": 0
+    }
+   ],
+   "n_candidates": 14,
+   "first_try_valid": true,
+   "final_valid": true,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "chosen_role": "list.scroll_down",
+   "via_point": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": false,
+   "errored": null,
+   "outcome": "accepted_other"
+  },
+  {
+   "frame": "20261117-165850-0fc9a6/step-31.xml",
+   "surface": "item_detail",
+   "gold_roles": [
+    "item.open_spec"
+   ],
+   "gold_valid": true,
+   "attempts": 1,
+   "usage": [
+    {
+     "model": "gui-plus-2026-02-26",
+     "prompt_tokens": 1405,
+     "completion_tokens": 127,
+     "latency_ms": 2793,
+     "api_calls": 1,
+     "cached": true,
+     "candidates_cut": 0
+    }
+   ],
+   "n_candidates": 16,
+   "first_try_valid": true,
+   "final_valid": true,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "chosen_role": "text.type",
+   "via_point": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": false,
+   "errored": null,
+   "outcome": "accepted_other"
+  },
+  {
+   "frame": "20261120-142113-17c4d8/step-12.xml",
+   "surface": "store_header",
+   "gold_roles": [
+    "search.press"
+   ],
+   "gold_valid": true,
+   "attempts": 1,
+   "usage": [
+    {
+     "model": "gui-plus-2026-02-26",
+     "prompt_tokens": 1224,
+     "completion_tokens": 13,
+     "latency_ms": 1412,
+     "api_calls": 1,
+     "cached": true,
+     "candidates_cut": 0
+    }
+   ],
+   "n_candidates": 7,
+   "first_try_valid": true,
+   "final_valid": true,
+   "agree_first": true,
+   "agree_final": true,
+   "role_agree_final": true,
+   "chosen_role": "search.press",
+   "via_point": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": false,
+   "errored": null,
+   "outcome": "agree"
+  },
+  {
+   "frame": "20261120-142559-91146c/step-01.xml",
+   "surface": "store_menu",
+   "gold_roles": [
+    "item.open_spec"
+   ],
+   "gold_valid": true,
+   "attempts": 2,
+   "usage": [
+    {
+     "model": "gui-plus-2026-02-26",
+     "prompt_tokens": 1300,
+     "completion_tokens": 99,
+     "latency_ms": 2729,
+     "api_calls": 1,
+     "cached": true,
+     "candidates_cut": 0
+    },
+    {
+     "model": "gui-plus-2026-02-26",
+     "prompt_tokens": 1319,
+     "completion_tokens": 108,
+     "latency_ms": 2763,
+     "api_calls": 1,
+     "cached": true,
+     "candidates_cut": 0
+    }
+   ],
+   "n_candidates": 10,
+   "first_try_valid": false,
+   "final_valid": true,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "chosen_role": "item.open",
+   "via_point": false,
+   "rejected_rules": [
+    "text_not_allowed"
+   ],
+   "gave_up": null,
+   "abstained": false,
+   "errored": null,
+   "outcome": "accepted_other"
+  },
+  {
+   "frame": "20261120-144734-a18431/step-02.xml",
+   "surface": "item_detail",
+   "gold_roles": [
+    "item.open_spec"
+   ],
+   "gold_valid": true,
+   "attempts": 1,
+   "usage": [
+    {
+     "model": "gui-plus-2026-02-26",
+     "prompt_tokens": 1199,
+     "completion_tokens": 138,
+     "latency_ms": 3001,
+     "api_calls": 1,
+     "cached": true,
+     "candidates_cut": 0
+    }
+   ],
+   "n_candidates": 5,
+   "first_try_valid": true,
+   "final_valid": true,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "chosen_role": "list.scroll_down",
+   "via_point": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": false,
+   "errored": null,
+   "outcome": "accepted_other"
+  },
+  {
+   "frame": "20261120-144734-a18431/step-05.xml",
+   "surface": "item_detail",
+   "gold_roles": [
+    "item.open_spec"
+   ],
+   "gold_valid": true,
+   "attempts": 1,
+   "usage": [
+    {
+     "model": "gui-plus-2026-02-26",
+     "prompt_tokens": 1199,
+     "completion_tokens": 100,
+     "latency_ms": 2629,
+     "api_calls": 1,
+     "cached": true,
+     "candidates_cut": 0
+    }
+   ],
+   "n_candidates": 5,
+   "first_try_valid": true,
+   "final_valid": true,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "chosen_role": "list.scroll_down",
+   "via_point": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": false,
+   "errored": null,
+   "outcome": "accepted_other"
+  },
+  {
+   "frame": "20261120-144734-a18431/step-09.xml",
+   "surface": "store_menu",
+   "gold_roles": [
+    "search.press"
+   ],
+   "gold_valid": true,
+   "attempts": 1,
+   "usage": [
+    {
+     "model": "gui-plus-2026-02-26",
+     "prompt_tokens": 1265,
+     "completion_tokens": 171,
+     "latency_ms": 3587,
+     "api_calls": 1,
+     "cached": true,
+     "candidates_cut": 0
+    }
+   ],
+   "n_candidates": 10,
+   "first_try_valid": true,
+   "final_valid": true,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "chosen_role": "text.type",
+   "via_point": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": false,
+   "errored": null,
+   "outcome": "accepted_other"
+  },
+  {
+   "frame": "20261120-145102-e2117c/step-03.xml",
+   "surface": "store_menu",
+   "gold_roles": [
+    "cart.open"
+   ],
+   "gold_valid": true,
+   "attempts": 1,
+   "usage": [
+    {
+     "model": "gui-plus-2026-02-26",
+     "prompt_tokens": 1412,
+     "completion_tokens": 133,
+     "latency_ms": 2886,
+     "api_calls": 1,
+     "cached": true,
+     "candidates_cut": 0
+    }
+   ],
+   "n_candidates": 16,
+   "first_try_valid": true,
+   "final_valid": true,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "chosen_role": "list.scroll_down",
+   "via_point": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": false,
+   "errored": null,
+   "outcome": "accepted_other"
+  },
+  {
+   "frame": "20261123-162605-e0c19a/step-01.xml",
+   "surface": "store_menu",
+   "gold_roles": [
+    "cart.open"
+   ],
+   "gold_valid": true,
+   "attempts": 2,
+   "usage": [
+    {
+     "model": "gui-plus-2026-02-26",
+     "prompt_tokens": 1424,
+     "completion_tokens": 97,
+     "latency_ms": 2476,
+     "api_calls": 1,
+     "cached": true,
+     "candidates_cut": 0,
+     "via_point": true
+    },
+    {
+     "model": "gui-plus-2026-02-26",
+     "prompt_tokens": 1443,
+     "completion_tokens": 132,
+     "latency_ms": 2932,
+     "api_calls": 1,
+     "cached": true,
+     "candidates_cut": 0
+    }
+   ],
+   "n_candidates": 18,
+   "first_try_valid": false,
+   "final_valid": true,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "chosen_role": "list.scroll_down",
+   "via_point": true,
+   "rejected_rules": [
+    "snap_too_far"
+   ],
+   "gave_up": null,
+   "abstained": false,
+   "errored": null,
+   "outcome": "accepted_other"
+  },
+  {
+   "frame": "20261123-162952-6378dd/step-03.xml",
+   "surface": "store_menu",
+   "gold_roles": [
+    "item.open_spec"
+   ],
+   "gold_valid": true,
+   "attempts": 1,
+   "usage": [
+    {
+     "model": "gui-plus-2026-02-26",
+     "prompt_tokens": 1425,
+     "completion_tokens": 107,
+     "latency_ms": 2821,
+     "api_calls": 1,
+     "cached": true,
+     "candidates_cut": 0
+    }
+   ],
+   "n_candidates": 18,
+   "first_try_valid": true,
+   "final_valid": true,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "chosen_role": "list.scroll_down",
+   "via_point": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": false,
+   "errored": null,
+   "outcome": "accepted_other"
+  },
+  {
+   "frame": "20261123-162952-6378dd/step-09.xml",
+   "surface": "store_menu",
+   "gold_roles": [
+    "item.open_spec"
+   ],
+   "gold_valid": true,
+   "attempts": 1,
+   "usage": [
+    {
+     "model": "gui-plus-2026-02-26",
+     "prompt_tokens": 1425,
+     "completion_tokens": 14,
+     "latency_ms": 1560,
+     "api_calls": 1,
+     "cached": true,
+     "candidates_cut": 0
+    }
+   ],
+   "n_candidates": 18,
+   "first_try_valid": true,
+   "final_valid": true,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "chosen_role": "list.scroll_down",
+   "via_point": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": false,
+   "errored": null,
+   "outcome": "accepted_other"
+  },
+  {
+   "frame": "20261126-141514-b4d9d7/step-04.xml",
+   "surface": "store_header",
+   "gold_roles": [
+    "item.open_spec"
+   ],
+   "gold_valid": true,
+   "attempts": 1,
+   "usage": [
+    {
+     "model": "gui-plus-2026-02-26",
+     "prompt_tokens": 1363,
+     "completion_tokens": 111,
+     "latency_ms": 3258,
+     "api_calls": 1,
+     "cached": true,
+     "candidates_cut": 0
+    }
+   ],
+   "n_candidates": 14,
+   "first_try_valid": true,
+   "final_valid": true,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "chosen_role": "list.scroll_down",
+   "via_point": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": false,
+   "errored": null,
+   "outcome": "accepted_other"
+  },
+  {
+   "frame": "20261126-153212-ca4498/step-02.xml",
+   "surface": "store_menu",
+   "gold_roles": [
+    "item.open_spec"
+   ],
+   "gold_valid": true,
+   "attempts": 2,
+   "usage": [
+    {
+     "model": "gui-plus-2026-02-26",
+     "prompt_tokens": 1377,
+     "completion_tokens": 104,
+     "latency_ms": 2708,
+     "api_calls": 1,
+     "cached": true,
+     "candidates_cut": 0,
+     "via_point": true
+    },
+    {
+     "model": "gui-plus-2026-02-26",
+     "prompt_tokens": 1396,
+     "completion_tokens": 165,
+     "latency_ms": 3069,
+     "api_calls": 1,
+     "cached": true,
+     "candidates_cut": 0
+    }
+   ],
+   "n_candidates": 17,
+   "first_try_valid": false,
+   "final_valid": true,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "chosen_role": "list.scroll_up",
+   "via_point": true,
+   "rejected_rules": [
+    "snap_too_far"
+   ],
+   "gave_up": null,
+   "abstained": false,
+   "errored": null,
+   "outcome": "accepted_other"
+  },
+  {
+   "frame": "20261126-170600-65136c/step-07.xml",
+   "surface": "store_list",
+   "gold_roles": [
+    "search.press"
+   ],
+   "gold_valid": true,
+   "attempts": 2,
+   "usage": [
+    {
+     "model": "gui-plus-2026-02-26",
+     "prompt_tokens": 1185,
+     "completion_tokens": 13,
+     "latency_ms": 1465,
+     "api_calls": 1,
+     "cached": true,
+     "candidates_cut": 0
+    },
+    {
+     "model": "gui-plus-2026-02-26",
+     "prompt_tokens": 1204,
+     "completion_tokens": 122,
+     "latency_ms": 3049,
+     "api_calls": 1,
+     "cached": true,
+     "candidates_cut": 0
+    }
+   ],
+   "n_candidates": 4,
+   "first_try_valid": false,
+   "final_valid": true,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "chosen_role": "text.type",
+   "via_point": false,
+   "rejected_rules": [
+    "text_not_allowed"
+   ],
+   "gave_up": null,
+   "abstained": false,
+   "errored": null,
+   "outcome": "accepted_other"
+  },
+  {
+   "frame": "20261126-170907-c4bcc3/step-08.xml",
+   "surface": "store_header",
+   "gold_roles": [
+    "search.press"
+   ],
+   "gold_valid": true,
+   "attempts": 1,
+   "usage": [
+    {
+     "model": "gui-plus-2026-02-26",
+     "prompt_tokens": 1245,
+     "completion_tokens": 147,
+     "latency_ms": 4108,
+     "api_calls": 1,
+     "cached": true,
+     "candidates_cut": 0
+    }
+   ],
+   "n_candidates": 7,
+   "first_try_valid": true,
+   "final_valid": true,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "chosen_role": "list.scroll_down",
+   "via_point": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": false,
+   "errored": null,
+   "outcome": "accepted_other"
+  },
+  {
+   "frame": "20261126-171030-421430/step-01.xml",
+   "surface": "item_detail",
+   "gold_roles": [
+    "item.open"
+   ],
+   "gold_valid": true,
+   "attempts": 1,
+   "usage": [
+    {
+     "model": "gui-plus-2026-02-26",
+     "prompt_tokens": 1179,
+     "completion_tokens": 133,
+     "latency_ms": 3161,
+     "api_calls": 1,
+     "cached": true,
+     "candidates_cut": 0
+    }
+   ],
+   "n_candidates": 4,
+   "first_try_valid": true,
+   "final_valid": true,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "chosen_role": "list.scroll_down",
+   "via_point": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": false,
+   "errored": null,
+   "outcome": "accepted_other"
+  },
+  {
+   "frame": "20261126-171138-17395c/step-02.xml",
+   "surface": "spec_sheet",
+   "gold_roles": [
+    "option.select"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 9,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "chosen_role": null,
+   "via_point": false,
+   "rejected_rules": [],
+   "gave_up": "no瑞幸storevisible; cannotadditemsfromthisscreen",
+   "abstained": false,
+   "errored": null,
+   "outcome": "gave_up"
+  },
+  {
+   "frame": "20261126-172806-0e772d/step-05.xml",
+   "surface": "store_list",
+   "gold_roles": [
+    "search.press"
+   ],
+   "gold_valid": true,
+   "attempts": 1,
+   "usage": [
+    {
+     "model": "gui-plus-2026-02-26",
+     "prompt_tokens": 1185,
+     "completion_tokens": 168,
+     "latency_ms": 3981,
+     "api_calls": 1,
+     "cached": true,
+     "candidates_cut": 0
+    }
+   ],
+   "n_candidates": 4,
+   "first_try_valid": true,
+   "final_valid": true,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "chosen_role": "text.type",
+   "via_point": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": false,
+   "errored": null,
+   "outcome": "accepted_other"
+  },
+  {
+   "frame": "20261127-135341-6be529/step-08.xml",
+   "surface": "item_detail",
+   "gold_roles": [
+    "item.open_spec"
+   ],
+   "gold_valid": true,
+   "attempts": 1,
+   "usage": [
+    {
+     "model": "gui-plus-2026-02-26",
+     "prompt_tokens": 1199,
+     "completion_tokens": 154,
+     "latency_ms": 3455,
+     "api_calls": 1,
+     "cached": true,
+     "candidates_cut": 0
+    }
+   ],
+   "n_candidates": 5,
+   "first_try_valid": true,
+   "final_valid": true,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "chosen_role": "list.scroll_down",
+   "via_point": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": false,
+   "errored": null,
+   "outcome": "accepted_other"
+  },
+  {
+   "frame": "20261127-135716-e74284/step-05.xml",
+   "surface": "store_header",
+   "gold_roles": [
+    "item.open_spec"
+   ],
+   "gold_valid": true,
+   "attempts": 1,
+   "usage": [
+    {
+     "model": "gui-plus-2026-02-26",
+     "prompt_tokens": 1289,
+     "completion_tokens": 14,
+     "latency_ms": 1474,
+     "api_calls": 1,
+     "cached": true,
+     "candidates_cut": 0
+    }
+   ],
+   "n_candidates": 11,
+   "first_try_valid": true,
+   "final_valid": true,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "chosen_role": "list.scroll_down",
+   "via_point": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": false,
+   "errored": null,
+   "outcome": "accepted_other"
+  },
+  {
+   "frame": "20261127-153051-855535/step-01.xml",
+   "surface": "item_detail",
+   "gold_roles": [
+    "item.open"
+   ],
+   "gold_valid": true,
+   "attempts": 1,
+   "usage": [
+    {
+     "model": "gui-plus-2026-02-26",
+     "prompt_tokens": 1173,
+     "completion_tokens": 137,
+     "latency_ms": 3163,
+     "api_calls": 1,
+     "cached": true,
+     "candidates_cut": 0
+    }
+   ],
+   "n_candidates": 4,
+   "first_try_valid": true,
+   "final_valid": true,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "chosen_role": "list.scroll_down",
+   "via_point": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": false,
+   "errored": null,
+   "outcome": "accepted_other"
+  },
+  {
+   "frame": "20261130-142213-c84673/step-01.xml",
+   "surface": "store_header",
+   "gold_roles": [
+    "search.press"
+   ],
+   "gold_valid": true,
+   "attempts": 1,
+   "usage": [
+    {
+     "model": "gui-plus-2026-02-26",
+     "prompt_tokens": 1171,
+     "completion_tokens": 13,
+     "latency_ms": 1725,
+     "api_calls": 1,
+     "cached": true,
+     "candidates_cut": 0
+    }
+   ],
+   "n_candidates": 4,
+   "first_try_valid": true,
+   "final_valid": true,
+   "agree_first": true,
+   "agree_final": true,
+   "role_agree_final": true,
+   "chosen_role": "search.press",
+   "via_point": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": false,
+   "errored": null,
+   "outcome": "agree"
+  },
+  {
+   "frame": "20261130-231142-3c9377/step-05.xml",
+   "surface": "store_list",
+   "gold_roles": [
+    "store.enter"
+   ],
+   "gold_valid": true,
+   "attempts": 3,
+   "usage": [
+    {
+     "model": "gui-plus-2026-02-26",
+     "prompt_tokens": 1208,
+     "completion_tokens": 117,
+     "latency_ms": 3021,
+     "api_calls": 1,
+     "cached": true,
+     "candidates_cut": 0,
+     "via_point": true
+    },
+    {
+     "model": "gui-plus-2026-02-26",
+     "prompt_tokens": 1227,
+     "completion_tokens": 117,
+     "latency_ms": 2932,
+     "api_calls": 1,
+     "cached": true,
+     "candidates_cut": 0,
+     "via_point": true
+    },
+    {
+     "model": "gui-plus-2026-02-26",
+     "prompt_tokens": 1235,
+     "completion_tokens": 117,
+     "latency_ms": 4267,
+     "api_calls": 1,
+     "cached": true,
+     "candidates_cut": 0,
+     "via_point": true
+    }
+   ],
+   "n_candidates": 5,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "chosen_role": null,
+   "via_point": true,
+   "rejected_rules": [
+    "snap_too_far"
+   ],
+   "gave_up": null,
+   "abstained": false,
+   "errored": null,
+   "outcome": "rejected"
+  },
+  {
+   "frame": "20261201-115401-fcd157/step-04.xml",
+   "surface": "store_list",
+   "gold_roles": [
+    "store.enter"
+   ],
+   "gold_valid": true,
+   "attempts": 1,
+   "usage": [
+    {
+     "model": "gui-plus-2026-02-26",
+     "prompt_tokens": 1211,
+     "completion_tokens": 114,
+     "latency_ms": 3029,
+     "api_calls": 1,
+     "cached": true,
+     "candidates_cut": 0
+    }
+   ],
+   "n_candidates": 5,
+   "first_try_valid": true,
+   "final_valid": true,
+   "agree_first": true,
+   "agree_final": true,
+   "role_agree_final": true,
+   "chosen_role": "store.enter",
+   "via_point": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": false,
+   "errored": null,
+   "outcome": "agree"
+  },
+  {
+   "frame": "20261201-152130-6b06ce/step-02.xml",
+   "surface": "store_menu",
+   "gold_roles": [
+    "item.open_spec"
+   ],
+   "gold_valid": true,
+   "attempts": 1,
+   "usage": [
+    {
+     "model": "gui-plus-2026-02-26",
+     "prompt_tokens": 1469,
+     "completion_tokens": 13,
+     "latency_ms": 1331,
+     "api_calls": 1,
+     "cached": true,
+     "candidates_cut": 0
+    }
+   ],
+   "n_candidates": 17,
+   "first_try_valid": true,
+   "final_valid": true,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "chosen_role": "item.open",
+   "via_point": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": false,
+   "errored": null,
+   "outcome": "accepted_other"
+  },
+  {
+   "frame": "20261201-153046-c92788/step-01.xml",
+   "surface": "store_header",
+   "gold_roles": [
+    "search.press"
+   ],
+   "gold_valid": true,
+   "attempts": 1,
+   "usage": [
+    {
+     "model": "gui-plus-2026-02-26",
+     "prompt_tokens": 1171,
+     "completion_tokens": 13,
+     "latency_ms": 1680,
+     "api_calls": 1,
+     "cached": true,
+     "candidates_cut": 0
+    }
+   ],
+   "n_candidates": 4,
+   "first_try_valid": true,
+   "final_valid": true,
+   "agree_first": true,
+   "agree_final": true,
+   "role_agree_final": true,
+   "chosen_role": "search.press",
+   "via_point": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": false,
+   "errored": null,
+   "outcome": "agree"
+  },
+  {
+   "frame": "20261201-163750-fd2eba/step-04.xml",
+   "surface": "store_menu",
+   "gold_roles": [
+    "item.open_spec"
+   ],
+   "gold_valid": true,
+   "attempts": 1,
+   "usage": [
+    {
+     "model": "gui-plus-2026-02-26",
+     "prompt_tokens": 1305,
+     "completion_tokens": 13,
+     "latency_ms": 1306,
+     "api_calls": 1,
+     "cached": true,
+     "candidates_cut": 0
+    }
+   ],
+   "n_candidates": 10,
+   "first_try_valid": true,
+   "final_valid": true,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "chosen_role": "list.scroll_down",
+   "via_point": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": false,
+   "errored": null,
+   "outcome": "accepted_other"
+  },
+  {
+   "frame": "20261201-164458-6b7d51/step-06.xml",
+   "surface": "store_menu",
+   "gold_roles": [
+    "item.open_spec"
+   ],
+   "gold_valid": true,
+   "attempts": 1,
+   "usage": [
+    {
+     "model": "gui-plus-2026-02-26",
+     "prompt_tokens": 1457,
+     "completion_tokens": 108,
+     "latency_ms": 2643,
+     "api_calls": 1,
+     "cached": true,
+     "candidates_cut": 0
+    }
+   ],
+   "n_candidates": 17,
+   "first_try_valid": true,
+   "final_valid": true,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "chosen_role": "item.open",
+   "via_point": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": false,
+   "errored": null,
+   "outcome": "accepted_other"
+  },
+  {
+   "frame": "20261201-174221-8ef280/step-01.xml",
+   "surface": "store_menu",
+   "gold_roles": [
+    "item.open_spec"
+   ],
+   "gold_valid": true,
+   "attempts": 1,
+   "usage": [
+    {
+     "model": "gui-plus-2026-02-26",
+     "prompt_tokens": 1394,
+     "completion_tokens": 148,
+     "latency_ms": 2854,
+     "api_calls": 1,
+     "cached": true,
+     "candidates_cut": 0,
+     "via_point": true
+    }
+   ],
+   "n_candidates": 14,
+   "first_try_valid": true,
+   "final_valid": true,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": true,
+   "chosen_role": "item.open_spec",
+   "via_point": true,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": false,
+   "errored": null,
+   "outcome": "accepted_other"
+  },
+  {
+   "frame": "20261201-174221-8ef280/step-05.xml",
+   "surface": "store_header",
+   "gold_roles": [
+    "cart.open"
+   ],
+   "gold_valid": true,
+   "attempts": 1,
+   "usage": [
+    {
+     "model": "gui-plus-2026-02-26",
+     "prompt_tokens": 1159,
+     "completion_tokens": 115,
+     "latency_ms": 3205,
+     "api_calls": 1,
+     "cached": true,
+     "candidates_cut": 0
+    }
+   ],
+   "n_candidates": 4,
+   "first_try_valid": true,
+   "final_valid": true,
+   "agree_first": true,
+   "agree_final": true,
+   "role_agree_final": true,
+   "chosen_role": "cart.open",
+   "via_point": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": false,
+   "errored": null,
+   "outcome": "agree"
+  },
+  {
+   "frame": "20261202-004007-016607/step-01.xml",
+   "surface": "spec_sheet",
+   "gold_roles": [
+    "option.select"
+   ],
+   "gold_valid": true,
+   "attempts": 1,
+   "usage": [
+    {
+     "model": "gui-plus-2026-02-26",
+     "prompt_tokens": 3129,
+     "completion_tokens": 212,
+     "latency_ms": 4272,
+     "api_calls": 1,
+     "cached": true,
+     "candidates_cut": 0
+    }
+   ],
+   "n_candidates": 9,
+   "first_try_valid": true,
+   "final_valid": true,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "chosen_role": "sheet.close",
+   "via_point": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": false,
+   "errored": null,
+   "outcome": "accepted_other"
+  },
+  {
+   "frame": "20261202-004539-7bdb48/step-04.xml",
+   "surface": "store_header",
+   "gold_roles": [
+    "cart.open"
+   ],
+   "gold_valid": true,
+   "attempts": 1,
+   "usage": [
+    {
+     "model": "gui-plus-2026-02-26",
+     "prompt_tokens": 1170,
+     "completion_tokens": 252,
+     "latency_ms": 4602,
+     "api_calls": 1,
+     "cached": true,
+     "candidates_cut": 0
+    }
+   ],
+   "n_candidates": 4,
+   "first_try_valid": true,
+   "final_valid": true,
+   "agree_first": true,
+   "agree_final": true,
+   "role_agree_final": true,
+   "chosen_role": "cart.open",
+   "via_point": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": false,
+   "errored": null,
+   "outcome": "agree"
+  }
+ ]
+}

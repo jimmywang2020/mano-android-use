@@ -1,0 +1,199 @@
+{
+ "summary": {
+  "policy": "model",
+  "mode": "id",
+  "stage": "smoke2",
+  "frames": 5,
+  "frames_scorable": 5,
+  "agree_final_scorable": 0.4,
+  "final_valid_scorable": 0.8,
+  "outcomes": {
+   "accepted_other": 2,
+   "gave_up": 1,
+   "agree": 2
+  },
+  "agree_first": 0.4,
+  "agree_final": 0.4,
+  "role_agree_final": 0.4,
+  "first_try_valid": 0.8,
+  "final_valid": 0.8,
+  "rejected_by_rule": {},
+  "by_surface": {
+   "item_detail": {
+    "accepted_other": 1
+   },
+   "spec_sheet": {
+    "gave_up": 1
+   },
+   "store_header": {
+    "agree": 1
+   },
+   "store_list": {
+    "agree": 1
+   },
+   "store_menu": {
+    "accepted_other": 1
+   }
+  },
+  "usage": {
+   "real_calls": 4,
+   "replayed_calls": 0,
+   "prompt_tokens": 4986,
+   "completion_tokens": 274,
+   "latency_ms_total": 9430,
+   "cost_cny": 0.0087
+  },
+  "note": "agreement is against effect-verified historical taps; a different valid choice counts as accepted_other, not as wrong"
+ },
+ "rows": [
+  {
+   "frame": "20261123-162952-6378dd/step-09.xml",
+   "surface": "store_menu",
+   "gold_roles": [
+    "item.open_spec"
+   ],
+   "gold_valid": true,
+   "attempts": 1,
+   "usage": [
+    {
+     "model": "gui-plus-2026-02-26",
+     "prompt_tokens": 1425,
+     "completion_tokens": 14,
+     "latency_ms": 1560,
+     "api_calls": 1,
+     "cached": false,
+     "cost_cny": 0.0022005,
+     "candidates_cut": 0
+    }
+   ],
+   "n_candidates": 18,
+   "first_try_valid": true,
+   "final_valid": true,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": false,
+   "errored": null,
+   "outcome": "accepted_other"
+  },
+  {
+   "frame": "20261126-171030-421430/step-01.xml",
+   "surface": "item_detail",
+   "gold_roles": [
+    "item.open"
+   ],
+   "gold_valid": true,
+   "attempts": 1,
+   "usage": [
+    {
+     "model": "gui-plus-2026-02-26",
+     "prompt_tokens": 1179,
+     "completion_tokens": 133,
+     "latency_ms": 3161,
+     "api_calls": 1,
+     "cached": false,
+     "cost_cny": 0.002367,
+     "candidates_cut": 0
+    }
+   ],
+   "n_candidates": 4,
+   "first_try_valid": true,
+   "final_valid": true,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": false,
+   "errored": null,
+   "outcome": "accepted_other"
+  },
+  {
+   "frame": "20261126-171138-17395c/step-02.xml",
+   "surface": "spec_sheet",
+   "gold_roles": [
+    "option.select"
+   ],
+   "gold_valid": true,
+   "attempts": 0,
+   "usage": [],
+   "n_candidates": 9,
+   "first_try_valid": false,
+   "final_valid": false,
+   "agree_first": false,
+   "agree_final": false,
+   "role_agree_final": false,
+   "rejected_rules": [],
+   "gave_up": "no瑞幸storevisible; cannotadditemsfromthisscreen",
+   "abstained": false,
+   "errored": null,
+   "outcome": "gave_up"
+  },
+  {
+   "frame": "20261201-115401-fcd157/step-04.xml",
+   "surface": "store_list",
+   "gold_roles": [
+    "store.enter"
+   ],
+   "gold_valid": true,
+   "attempts": 1,
+   "usage": [
+    {
+     "model": "gui-plus-2026-02-26",
+     "prompt_tokens": 1211,
+     "completion_tokens": 114,
+     "latency_ms": 3029,
+     "api_calls": 1,
+     "cached": false,
+     "cost_cny": 0.0023295,
+     "candidates_cut": 0
+    }
+   ],
+   "n_candidates": 5,
+   "first_try_valid": true,
+   "final_valid": true,
+   "agree_first": true,
+   "agree_final": true,
+   "role_agree_final": true,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": false,
+   "errored": null,
+   "outcome": "agree"
+  },
+  {
+   "frame": "20261201-153046-c92788/step-01.xml",
+   "surface": "store_header",
+   "gold_roles": [
+    "search.press"
+   ],
+   "gold_valid": true,
+   "attempts": 1,
+   "usage": [
+    {
+     "model": "gui-plus-2026-02-26",
+     "prompt_tokens": 1171,
+     "completion_tokens": 13,
+     "latency_ms": 1680,
+     "api_calls": 1,
+     "cached": false,
+     "cost_cny": 0.001815,
+     "candidates_cut": 0
+    }
+   ],
+   "n_candidates": 4,
+   "first_try_valid": true,
+   "final_valid": true,
+   "agree_first": true,
+   "agree_final": true,
+   "role_agree_final": true,
+   "rejected_rules": [],
+   "gave_up": null,
+   "abstained": false,
+   "errored": null,
+   "outcome": "agree"
+  }
+ ]
+}
