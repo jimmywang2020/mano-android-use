@@ -1,0 +1,294 @@
+# 递归对象–动作–状态（OAS）：契约、策略接口与规则审计
+
+Status: **P0 已审阅（§9 记录），可进入 P1。** 本文只是设计，代码尚未改动。
+Last updated: 2026-12-10（核对基线：分支 `v2/object-graph-runtime`，HEAD `0f21f6d`，工作区干净，已与 `origin/v2/object-graph-runtime` 同步）。
+
+读法：§1 先看原则；§2–§5 是契约字段；§6 是规则审计表（P0 的核心产物）；§7 是阶段与验收；§8 是未决项和风险。
+
+## 1. 原则（已定）
+
+| # | 原则 | 理由 |
+|---|---|---|
+| 1 | **harness 写「什么必须成立」，模型决定「怎么做」。** | 「怎么做」的规则随模型变强而过时；「什么必须成立」是信任问题，与模型强弱无关。 |
+| 2 | 契约层做厚，策略层做薄且可换。 | 模型能力增长只改策略，不改契约。 |
+| 3 | 模型只能从**候选集**里选动作，不输出自由坐标。 | 模型再强也越不过契约。 |
+| 4 | 递归体现在**状态和义务**上（对象树、义务树），不体现在动作脚本上。 | 脚本化分解就是「怎么做」。 |
+| 5 | App 相关内容只放在数据里（`profiles/`），不放策略。 | 模型变强后，数据可删，不用改逻辑。 |
+| 6 | 每条补偿弱模型的规则必须标注 `compensates:` 并有消融测试。 | 让规则可以被有依据地退役。 |
+| 7 | 过渡期默认通道仍是 1.0，不改 `mau-android-agent.mdc` 和 `ready().tips[]`，直到你批准。 | 避免半成品影响日常使用。 |
+
+## 2. 四层架构
+
+```text
+A 契约层（厚，模型无关）
+   TaskSpec  义务树  不变量  Ledger/witness/读回  Guard/effect_class/审批
+   对象树投影（确定性）  journal  续跑  预算
+B 接口层
+   Context（给策略的结构化输入）  Candidate（唯一合法动作空间）  Validator
+C 策略层（薄，可换）
+   Policy.propose(Context) -> Proposal
+   RulePolicy | ModelPolicy(VLM/LLM) | ChainPolicy
+D 数据层
+   profiles/<app>.json（语义键 <-> 界面 token、surface 判定、控件角色）
+   prompt 模板  金标帧  评测结果
+```
+
+与现有代码的对应：A 层的大部分已存在于 `og/ledger.py`、`og/guard.py`、`og/project.py`、`og/taskspec.py`、`og/cycle.py`；B 层是新增；C 层由现有 `og/pick.py` 迁移出 `RulePolicy`；D 层是 `profiles/meituan.json`。
+
+## 3. 契约字段（P0 需要你确认的主体）
+
+所有类型只用标准库，核心不得含中文、包名、固定像素（沿用 `tests/test_og_purity.py` 棘轮）。
+
+### 3.1 对象树 `ObjNode`
+
+| 字段 | 含义 |
+|---|---|
+| `id` | 一帧内稳定的对象 id（来自投影，不跨帧保证） |
+| `kind` | 语义种类，取自 profile：如 `store_header`、`item_row`、`spec_sheet`、`option`、`cart_line`、`search_box` |
+| `attrs` | 语义属性：`label_key`、`drink_family`、`ice` 等；值来自 profile 抽取器 |
+| `state` | `known` 的状态键值，**可能为 `unknown`**（选项节点的标志位读不到选中态；弹层的汇总行可以，见 §8 事实 F1） |
+| `bounds` | 来自 XML 的矩形，只用于生成候选的点击位置 |
+| `parent` / `children` | 对象嵌套 |
+
+递归在这里：Store → Item/Surface → SpecSheet → Option；Cart → Line。每层都是同一种 `ObjNode`。
+
+### 3.2 义务树 `Obligation` 与不变量 `Invariant`
+
+| 字段 | 含义 |
+|---|---|
+| `Obligation.id` | 如 `p_sku1` |
+| `Obligation.pattern` | 对象模式 + 期望状态（`item_exists` + `attrs`），与现有 TaskSpec 谓词对应 |
+| `Obligation.children` | 子义务（v0 只实现 `collection` 的一层，递归结构留位） |
+| `Obligation.status` | `satisfied` / `unsatisfied` / `conflict`，**只能由 Ledger 的证据改变** |
+| `Obligation.deviation` | 当前观察到的偏差，例如「该行规格含热」；给策略做提示，不是脚本 |
+| `Invariant` | 始终成立的约束：不进入结算、不离开已锁定分店、规格弹层打开时不去结算、品牌范围 |
+
+进展度量：满足的叶子义务数；连续 N 步度量不变且观察不变即视为无进展。
+
+### 3.3 候选 `Candidate`（唯一合法动作空间）
+
+| 字段 | 含义 |
+|---|---|
+| `id` | 本帧内唯一 |
+| `role` | 动作角色：`nav.open_search`、`item.open_spec`、`option.select`、`cart.confirm_add`、`sheet.close`、`cart.open`、`cart.plus`、`text.type`、`list.scroll`… |
+| `target` | 目标 `ObjNode.id` |
+| `effect_class` | `observe` / `nav` / `L0.add` / `L0.remove` / `commit`（付款、提交订单；永不进入可提议集） |
+| `xy` | 点击位置（来自 XML，策略看不到也改不了） |
+| `label_key` | 语义键，不是界面文字 |
+
+动作种类仅四种：`tap`、`type`（带文本）、`swipe`（带方向，受次数上限）、`press`（带角色，禁止系统 HOME/BACK，沿用现有 og 规则）。
+
+### 3.4 上下文 `Context` 与提议 `Proposal`
+
+| 类型 | 字段 |
+|---|---|
+| `Context` | `tree`、`candidates`、`unsatisfied`（含 `deviation`）、`invariants`、`last_act` 与其前后差异、`history`（最近 N 步及读回）、`screenshot_path`（可选）、`budget_left` |
+| `Proposal` | `candidate_id`、`rationale`（只入 journal）、`policy_id`、`usage`（模型 id、token、延迟） |
+| 特殊返回 | `GiveUp(reason)`、`NeedMore(kind)`（请求截图或重新观察） |
+
+### 3.5 校验器 `Validator`（动作执行前必须全部通过）
+
+1. `candidate_id` 必须在本帧候选集内。
+2. `effect_class` 通过 Guard；`commit` 一律拒绝并走 `HANDOFF`。
+3. 全部 `Invariant` 在执行后仍可能成立（例如锁店前不许 `L0.add`）。
+4. 未超预算（步数、墙钟、每目标重试、swipe 次数）。
+5. 模型若给出坐标：吸附到最近候选，超过阈值拒绝（已定）。
+6. 所有被拒提议写入 journal，不静默丢弃。
+
+### 3.6 证据与读回
+
+- Ledger、witness、`unbound_count`、`forbid_hits` 沿用现状。
+- 新增：`option_readback`、`line_readback` 两类 witness。完成判定只认 **Ledger 证据**，不认策略的声明。
+- 每个动作记录 `proposal`、`executed`、`readback` 三段；`bound=True` 仍是硬线，`debug_act` 是唯一例外。
+
+### 3.7 journal 事件（新增）
+
+`og_policy_propose`、`og_policy_reject`、`og_act`（含 executed 与 readback）、`og_obligation_delta`（义务状态变化）、`og_policy_escalate`。字段在 P4 定稿，旧事件保持兼容。
+
+### 3.8 终态
+
+沿用现有：`DONE`、`NEED_HUMAN`、`HANDOFF`、`HALT`、`REJECT`、`NEED_SCREENSHOT`、`ESCALATE`、`NO_ACTION`、`BUDGET_EXHAUSTED`。新增失败信息必须指出**哪个叶子义务未满足**以及最近一次读回。
+
+## 4. 策略接口
+
+```text
+class PickPolicy(Protocol):
+    policy_id: str
+    def propose(self, ctx: Context) -> Proposal | GiveUp | NeedMore: ...
+```
+
+- 策略是纯函数式：不碰设备、不改 Ledger、不修改候选。
+- 策略可以有内部记忆（例如自己的子目标栈），契约不依赖它。
+- 实现：
+
+| 策略 | 输入 | 角色 |
+|---|---|---|
+| `RulePolicy` | 对象树 + 义务 | 基线与离线回放；由现有 `pick.py` 迁移，薄，不新增美团流程规则 |
+| `ModelPolicy` | 先做 VLM + 候选编号叠加（复用 `Grounder` 与 `som.py`）；纯文本 LLM 为备选模式 | 能力增长的主路径 |
+| `ChainPolicy` | 规则优先，歧义、无进展、读回失败时升级到模型 | 过渡期默认 |
+
+## 5. 泛化设计与指标
+
+- 泛化靠两部分：**模型**（新界面、新任务的感知与规划）和**契约**（成功判定、安全边界、证据）。profile 只是数据。
+- 度量（P8 起记录）：
+  - **零核心改动率**：新任务只改数据即可运行的比例。
+  - **留出集成功率**：留出任务不参与调参，只最后评估一次。
+  - **假完成率**：报告完成但读回不满足，目标 0。
+  - **规则依赖度**：消融补偿性规则后指标下降多少。
+- 留出集（暂定）：美团另一品类加购；一个 `query` 任务（查价，不下单）；第二个 App 只写最小 profile 并识别主要 surface。
+
+## 6. 规则审计（P0 核心产物）
+
+分类定义：
+
+| 类 | 含义 | 处理 |
+|---|---|---|
+| **I 不变量** | 「什么必须成立」 | 保留，迁入契约层 |
+| **H 怎么做（补偿）** | 教模型怎么操作或补偿弱模型 | 标注 `compensates:`，做消融，必要时退役 |
+| **D App 数据** | 界面词、品牌词、店名 | 迁入 `profiles/`，不进逻辑 |
+
+弱点标签（`compensates:` 的取值，待你确认）：
+
+| 标签 | 含义 |
+|---|---|
+| `W1-repeat` | 重复发出无效或已失败的动作 |
+| `W2-false-done` | 误判「已完成」（残车、列表、弹层透出） |
+| `W3-page-misread` | 误判所在页面 |
+| `W4-format` | 模型输出格式怪癖 |
+| `W5-horizon` | 长程任务丢失上下文 |
+
+说明：**以下分类是我按代码阅读做出的提议，属于「待定」**。我读的是各文件含中文的规则行和模块文档，没有逐行审计全部 2326 行的 `run_loop.py`；`run_loop.py` 只审了模块级常量与函数名。每一项都需要你确认或改判。
+
+### 6.1 1.0（`src/mano_android_use/`）
+
+| 位置 | 规则内容 | 类 | `compensates` / 去向 |
+|---|---|---|---|
+| `safety.py` | 付款、提交订单短语拦截；goal 里「不要立即支付」的剥离 | **I**（短语是 D） | 概念保留；短语迁入 profile `affordances`（og 已有同类） |
+| `act_class.py` | 从 goal 文字推断动作类（加购、选规格、结算）并剥离否定句 | I（类别）+ D（词）| 动作类别映射到 `effect_class`；词表迁 profile |
+| `success_check.py` 到店门（请输入商品名；商家背景墙 + 外送/自取） | 到店证据 | **I**（语义：必须在目标店内）+ D（token） | 迁成 surface 谓词；token 入 profile |
+| `success_check.py` 「选规格」在列表页不算进店（Phase Z1）、「堂食店」徽标不算到店（AB）、便利店/超市 veto（AD4） | 防止把列表或首页当店内 | **H** | `W2-false-done`、`W3-page-misread`；对应 og 的 surface 判定已覆盖，可消融 |
+| `success_check.py` 裸「已添加/去结算」不算完成（U2）、「已添加N件」才是件数证据（AG） | 防残车假完成 | **I**（件数必须有读回证据） | 语义已在 og 的 `class_count` + 购物车读回里；1.0 侧保留到默认切换 |
+| `success_check.py` 规格弹层透出的内容不算列表阶段完成（AC5 #5） | 防弹层假完成 | H | `W2-false-done` |
+| `stage_preflight.py` | 从 Host goal 文字推断意图（改搜、加购、关弹层），改写 hints；识别外卖列表、便利店页面 | **H** | `W1-repeat`、`W5-horizon`；这是脚手架中最重的一块，P9 重点消融 |
+| `host_slots.py` | A→A1→B→C→D 槽位模板；`DEFAULT_BANNED_HINTS_ON_ACQUIRE_DONE`；规格弹层关闭话术 | **H** + D | `W5-horizon`、`W1-repeat`；模型能自己规划后应退役 |
+| `explore_list.py` | 品牌词、地名词、滑动词表；店头页禁用 SKU 探索 | D + H | 词表迁 profile；探索逻辑 `W3-page-misread` |
+| `task_ui_gate.py`、`context_gate.py` | 上下文必须匹配、购物车件数正则 | I（上下文必须成立）+ D | 迁成契约层上下文检查 |
+| `run_loop.py`：stuck 检测、`_ACT_GRACE_*`、预算、终态常量 | 无进展、预算、终态 | **I** | 迁入契约层的进展度量与预算 |
+| `run_loop.py`：`task_patch`、`ResumeSpec`、`merge_task_state` | 续跑与状态合并 | **I** | 与 og journal 对齐，不丢 |
+| `run_loop.py`：`try_tree_shortcut`、`collect_tree_candidates`、`extract_quoted_labels` | 树优先，跳过 VLM | 性能优化 | 与「候选集」同构，P3 复用思路 |
+| `grounder.py` / `apply_action.py`：`{"success": true}` 当成功、`system_button_press` 兼容 | 模型输出怪癖 | **H** | `W4-format`；按模型消融，换模型时重测 |
+| `.cursor/rules/mau-android-agent.mdc` 里的 `dont[]` 列表（如 no HOME、no force_stop、no rewrite_goal、no L0_main_loop、type_query_while_sheet） | 约束 Host 行为 | **H**（部分是 I：禁止支付、禁止绕过 STUCK） | `W1-repeat`；P9 才改，过渡期不动 |
+
+### 6.2 og（`src/mano_android_use/og/`）
+
+| 位置 | 规则内容 | 类 | 去向 |
+|---|---|---|---|
+| `guard.py` captcha → NEED_HUMAN；checkout → HANDOFF；品牌冲突 → REJECT；xml 为空 / unknown → 截图兜底 | 硬线 | **I** | 原样保留，成为 Validator 的一部分 |
+| `ledger.py` 锁店、品牌范围、witness、`class_count`、`distinct_witnesses` | 完成证据 | **I** | 保留，扩展读回 |
+| `cycle.py` 店上下文（`StoreContext`）、证据归属、`Limits` | 证据必须归属于锁定分店 | **I** | 保留 |
+| `project.py` surface 判定顺序（16 类） | 页面分类 | I（算法）+ D（token 在 profile） | 保留，P1 扩展对象树 |
+| `pick.py` 错误页重试、看图器返回、购物车 `+1` | 具体恢复动作 | **H** | 迁成 `RulePolicy` 的内容，不新增流程规则 |
+| `profiles/meituan.json` | 词表、角色、布局（dp） | **D** | 保留；新增语义键，不放策略 |
+
+### 6.3 审计结论（提议）
+
+1. **保留并迁入契约层**：付款与结算拦截、到店与店内证据、件数读回证据、上下文匹配、预算与无进展、续跑、og 的 Guard 与 Ledger。
+2. **标为补偿性（待消融）**：`stage_preflight.py` 整体、`host_slots.py` 槽位模板与 banned hints、`success_check.py` 的几条 Phase 软门（Z1、AB、AD4、AC5）、`mau-android-agent.mdc` 的大部分 `dont[]`、`grounder.py` 的格式兼容。
+3. **词表迁数据**：`explore_list.py`、`success_check.py`、`act_class.py`、`safety.py` 里的中文词，目标是进入 `profiles/`。
+4. 本阶段**不删除**任何一条规则，只标注和归类；删除要等 P9 的消融数据和你的批准。
+
+## 7. 阶段与验收
+
+| 阶段 | 内容 | 验收 |
+|---|---|---|
+| **P0** | 本文档 + 规则审计 | 你审阅 §3 字段、§6 分类并确认 |
+| P1 | 对象树投影（规格弹层选项、商品行、搜索框、搜索结果）；profile 只含语义键 | 金标帧一致；回放基线 OK；purity 不上升。**进度：规格弹层切片已完成（`og/oas.py`，`tests/test_og_oas.py`）；商品行、搜索框、搜索结果待做** |
+| P2 | 义务树与证据：递归谓词结构、选项读回、行读回、不变量、进展度量 | 合成帧测试；突变测试 |
+| P3 | 候选集与 Validator；`effect_class`；负例覆盖 | 每个 surface 有候选快照；`commit` 不进可提议集 |
+| P4 | `Policy` 协议；`RulePolicy` 迁移；`cycle.py` 改为策略驱动；journal 新事件 | 现有 og 测试全过；回放基线 OK |
+| P5 | `ModelPolicy`（VLM + 候选编号）；`scripts/og_policy_bench.py` 离线评测 | 非法提议 100% 被拒；报告入 `docs/og/` |
+| P6 | `ChainPolicy`、无进展检测、`og_run` 的 `policy` 参数 | 故障注入下升级顺序正确 |
+| P7 | live 对照：纯 1.0 / og 规则 / og 模型 / chain；换 `MAU_GROUNDER_MODEL` 再比 | 完成度、墙钟、越界、可解释性 |
+| P8 | 泛化验证（留出集） | §5 指标 |
+| P9 | 规则消融与默认通道决策 | 你批准后才改规则与 tips |
+
+本轮范围（已确认）：**P0–P4**，全部离线，不占手机。P5 及之后另行确认。
+
+## 8. 事实、未决与风险
+
+### 事实（有语料依据）
+
+- **F1（2026-12-10 修订）：选项节点本身的标志位读不到选中态，但弹层的「已选规格：…」汇总行可以。**
+  - 对 `runs/` 里全部 316 个 `spec_sheet` 帧核查：选项文字节点（如 `冰`、`热`）及其父容器的 `clickable`、`selected`、`checked` **全部为 false**，所以不能用节点标志判断选中。
+  - 但**全部 316 帧**都带一行「已选规格：…」汇总（如 `已选规格：默认、大杯、热、意式拼配、少甜…`），且在同一 run 的相邻帧里随选择变化（如 `温热` → `冷`）。库迪默认热的状态，在点击「加入购物车」**之前**就能从这一行读到。
+  - 初版（本文首次提交前的草稿）曾写「选中态读不到、事前只能靠截图」，这是只检查了节点标志的结论，**已被推翻**。
+  - 选项可以被定位：文字节点中心可作为点击点（节点不可点，触摸落在可点的父容器上）。
+- **F2：弹层的 XML 里混有弹层背后的页面（菜单行、价格、按钮），按位置切片会混入。** 弹层是一棵独立子树：取「包含汇总行且含分组标题的最小祖先」只读该子树，背后的页面不在其中。
+- **F3：分组标题词表是封闭的。** 语料里出现过 份量、杯型、温度、冰度、甜度、糖度、咖啡浓度、咖啡豆、小料、吸管、奶基、萃取方式、奶油、加奶、口味、加料、规格、可选糖。标题不在词表里时，其选项会被归到上一个分组（选中判断不受影响，因为它只看汇总行）。
+- **F4：汇总行里有些项在 XML 里没有对应选项节点**（如 `牛奶`、`默认浓度`、`含奶油`；弹层可滚动，部分分组未渲染）。投影把它们记入 `unmatched_summary`，不标记任何选项为选中，不编造。
+- **F5：`去冰` 当前会被 `sku_attrs` 判成 `ice=True`**（词表 `ice_true=["冰"]` 做子串匹配）。语料里 `去冰` 只出现 1 次，尚未造成错误，但属于已知隐患，P2 定义 `ice` 读回时要处理。
+
+### 未决
+
+| # | 问题 | 备注 |
+|---|---|---|
+| U1 | 事前确认选中态怎么做 | **已定（2026-12-10 用户确认修订版，见 §9「U1 修订」）**：由 harness 从弹层汇总行读（数据驱动，不做像素检查），模型决定点哪个选项 |
+| U2 | `list.scroll` 次数上限（建议每个义务 ≤ 2）是否进入 Validator | 上一轮问过，未得到你的回答 |
+| U3 | 义务树递归层数在 v0 是否只做一层 | 建议只做一层，留出数据结构 |
+| U4 | 弱点标签集合（W1–W5）是否足够 | 需要你确认 |
+| U5 | 缺少温度选项文字的 109 个 `spec_sheet` 帧是什么情况 | **已解决（2026-12-10）**：不是缺选项，而是该商品的温度选项用了别的词（`温热/冷`、`正常冰(推荐)`），不在我最初检查的词里。全部 316 帧都有分组标题和汇总行 |
+
+### 风险
+
+1. 选项的**位置**可从 XML 得到，选中态可从汇总行读回（F1），所以「选冰」不必依赖视觉；`ModelPolicy` 仍用于歧义场景和别的 App。分组标题词表封闭（F3）和汇总行含无对应节点的项（F4）是投影的已知缺口。
+2. 候选集覆盖率：金标帧里的正确动作必须在候选集中，目标 ≥ 99%，否则模型没得选。
+3. 离线金标帧偏向已采集状态，需要 P7、P8 的 live 暴露新界面。
+4. 审计分类是提议，不是事实；错误分类会导致错误退役，所以 P9 之前不删除任何规则。
+
+## 9. 审阅记录（2026-12-10）
+
+已按推荐确认（已定）：A1、A2、A4–A8；B1–B8；U1（按下方修订版，**已确认**）、U2（每义务滑动 ≤ 2）、U3（v0 只做一层）、U4（W1–W5，可追加）；D1–D3（默认仍 1.0；本轮 P0–P4 离线；P5 起另行确认）。
+U5（109 个缺温度文字的 `spec_sheet` 帧）：已核实，见 §8。
+B7（`dont[]` 里哪些是永远的硬线）：用户未补充，按推荐处理：禁止支付、禁止绕过 STUCK 视为 I，其余视为 H；P9 前不改规则文件。
+
+**U1 修订（已定，2026-12-10 用户确认）：** 你确认的 U1 是「事前确认只靠模型截图，harness 只做事后读回」。依据是当时的 F1（选中态读不到）。该事实已被推翻（见 §8 F1 修订）：弹层的汇总行在加购**之前**就能读到选中态。因此建议改为：
+- **事前读回由 harness 从汇总行做**（纯数据驱动：profile 的汇总行前缀和分隔符，不做像素检查），作为 `option_readback` 证据；
+- 模型仍然决定「点哪个选项」；
+- `confirm_add` 这类 `L0.add` 候选在「汇总行与义务不一致」时由 Validator 拒绝（例如义务要冰、汇总行是热），不必等加购后再返工；
+- 事后读回（购物车行规格串）保留。
+理由：这样默认热的返工从「加购 → 发现热 → 减一杯 → 重加」变成「发现热 → 先选冰 → 再加购」，省掉一轮完整往返，并且仍是「什么必须成立」（不变量），不是「怎么做」。
+
+**A3（`effect_class` 是否加金额、数量维度）：已定，不加。** 理由：
+- `effect_class` 描述「这个动作会产生什么副作用」，不描述「任务要求什么价格或数量」。价格和数量是**义务的属性**，属于谓词，不属于动作类别。
+- 数量已有 `class_count`（TaskSpec 的 `count`）；「一份」「一杯」就是 `count=1`。
+- 金额只在越过 `commit`（付款）时才会变成副作用，而 `commit` 本来就永不进可提议集，所以加金额维度没有额外保护。
+
+但这不等于「25 元左右的粿条 + 瑞幸冰美式」能被 og 完成，见 §10。
+
+## 10. 参考任务：「25 元左右的粿条 + 一杯瑞幸冰美式」需要什么
+
+| 需求 | 现状 | 缺口 |
+|---|---|---|
+| 一份粿条、一杯冰美式 | `class_count` 与 `item_exists` 已支持计数 | 无 |
+| **价格约 25 元** | `og/ledger.py` 的 `CLASS_PRED_KEYS` 只有 `drink_family`、`variant`、`ice`，没有价格；`project.py` 的 `cart_lines` 也没有解析价格。1.0 的现有 plan 也写明「mau 无价格 UNSAT，由 Host 看截图确认」 | 需要新增价格属性与谓词（区间比较），并定义「左右」的容差（U6） |
+| **粿条不是饮品** | `drink_family` 只含饮品词；`attribute_vocab` 只有饮品 | 需要通用的 `item_family` 属性（或 `dish_family`），词表放 profile |
+| **两家店** | 一次 run 只锁一家分店；购物车证据必须归属于锁定分店 | 需要多店（taskspec §15 多对象，仍是未决项）：两个锁定、两个购物车、两次验证 |
+| 一个商品必选项（餐具/无需餐具） | 1.0 的 plan 里有 | 属于「必选」约束，需要义务或不变量表达 |
+
+结论：
+- **A3 不是阻塞项**。不加金额、数量维度，不影响这个任务。
+- **阻塞项是**：价格属性与谓词、非饮品的 `item_family`、多店。这三项都不在 P0–P4 范围内，所以按本轮范围，**og 不能完成这个任务**；1.0 可以（有粿条与瑞幸的现有流程，价格由 Host 看截图确认）。
+- 这个任务适合作为 **P8 留出集的候选**，因为它同时检验：新品类、价格谓词、跨店。契约字段在 P0–P4 里要为它**预留位置**（义务的 `attrs` 可扩展、`children` 可多对象），但不实现。
+
+新增未决项：
+
+| # | 问题 | 建议 |
+|---|---|---|
+| U6 | 「左右」的容差：默认 ±10%？固定区间如 22–28？还是必须由用户或 Host 在 TaskSpec 里写明 | 必须在 TaskSpec 里显式写 `price_range`，由 Host 把「左右」翻译成区间；契约不猜 |
+| U7 | 价格口径：商品标价、到手价、含不含配送费 | 沿用 1.0 的约定（菜价或到手约商品合计，默认不含配送），写在 TaskSpec 里 |
+
+## 相关文档
+
+- [taskspec.md](taskspec.md)：TaskSpec 契约（本文的义务树是它的递归扩展，对应其 §15 多对象与递归的未决项）
+- [refactor-plan.md](refactor-plan.md)：M1 拆分与 2.0 排期
+- [payment-enablement.md](payment-enablement.md)：付款开启清单

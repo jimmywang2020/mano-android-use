@@ -129,5 +129,6 @@ Last updated: 2026-12-04（核对 `f53d3f2` 之后的状态；店切换规则与
 
 ## 相关文档
 
+- [oas.md](oas.md)：递归对象–动作–状态（契约、策略接口、规则审计；P0 草案，待审阅）
 - [taskspec.md](taskspec.md)：TaskSpec 契约与等级定义
 - [payment-enablement.md](payment-enablement.md)：开启支付的清单（依赖第 2f 步的 HANDOFF）
