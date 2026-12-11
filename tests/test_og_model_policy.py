@@ -312,6 +312,7 @@ def test_prompt_reports_refusals_and_recent_acts_and_cuts():
     shown, cut = shown_candidates(ctx.candidates.candidates, 3)
     p = build_prompt(ctx, shown, cut, MODE_ID)
     assert "c99: not_in_set" in p.user and "no target: no_target" in p.user
+    assert "c99: not_in_set (x)" in p.user and "no target: no_target (y)" in p.user  # what was wrong, not only the rule
     assert "item.open_spec on '拿铁'" in p.user and f"{cut} less relevant" in p.user
 
 

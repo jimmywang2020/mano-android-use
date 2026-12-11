@@ -195,6 +195,12 @@ _ADD_ROLES = ("cart.confirm_add", "item.plus", "cart.plus")
 _READ_BACK_ROLE = "cart.open"
 
 
+def _why(r: Any, chars: int = 110) -> str:
+    """A refusal as the model sees it: the rule and, short, what was wrong (e.g. which texts were allowed)."""
+    detail = " ".join(str(r.detail).split())
+    return f"{r.rule} ({detail[:chars]})" if detail else r.rule
+
+
 def _unread_add(ctx: PolicyContext, shown: Sequence[Candidate]) -> bool:
     """An add was made, the cart has not been read back (no ``cart.open`` since), and the cart can be opened now.
 
@@ -243,7 +249,7 @@ def build_prompt(ctx: PolicyContext, shown: Sequence[Candidate], cut: int, mode:
             )
     if ctx.rejected:
         lines.append("Refused earlier on this screen (do not repeat): " + "; ".join(
-            f"{cid or 'no target'}: " + ", ".join(r.rule for r in why) for cid, why in ctx.rejected
+            f"{cid or 'no target'}: " + ", ".join(_why(r) for r in why) for cid, why in ctx.rejected
         ))
     if mode == MODE_ID:
         lines += ["", "Allowed actions:"]
