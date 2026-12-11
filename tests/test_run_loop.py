@@ -253,6 +253,7 @@ def test_stuck_on_unchanged_screen_skips_vlm(monkeypatch, auto_back):
         stuck_repeat=99,
         stuck_same_summary=3,
         auto_back_recover=auto_back,
+        heuristic_stuck=True,
     )
     assert res.status == TERMINAL_STUCK
     assert res.steps == 6
@@ -266,6 +267,64 @@ def test_stuck_on_unchanged_screen_skips_vlm(monkeypatch, auto_back):
         # Default: an unchanged screen is waited out, never BACKed from.
         assert not session._presses
     assert res.continue_hint is not None
+
+
+def _scripted_grounder(monkeypatch, coords):
+    """Grounder that clicks the given coordinates in order (last one repeats)."""
+    calls = {"n": 0}
+
+    class _G:
+        model = "fake"
+
+        def propose(self, image, instruction):
+            from mano_android_use.grounder import GrounderResult
+
+            c = coords[min(calls["n"], len(coords) - 1)]
+            calls["n"] += 1
+            return GrounderResult(
+                True, "fake", {"action": "click", "coordinate": list(c)}, "{}"
+            )
+
+    monkeypatch.setattr("mano_android_use.run_loop.Grounder", lambda model=None: _G())
+    monkeypatch.setattr(
+        "mano_android_use.run_loop.pixel_from_normalized",
+        lambda action, w, h: {
+            "action": "click",
+            "pixel": list(action.get("coordinate") or [1, 1]),
+        },
+    )
+    return calls
+
+
+def test_unchanged_screen_is_a_warning_not_stuck_by_default(monkeypatch):
+    """Inferred stall: no STUCK, the VLM keeps acting, the Host gets a warning."""
+    session = _FakeSession()
+    # Distinct targets each step, so no repeated-action stop either.
+    calls = _scripted_grounder(monkeypatch, [(i + 1, i + 1) for i in range(30)])
+    res = android_run(
+        session,
+        "noop",
+        max_steps=10,
+        stuck_repeat=99,
+        stuck_same_summary=3,
+    )
+    assert res.status != TERMINAL_STUCK
+    assert res.status == "BUDGET_EXCEEDED"
+    assert not session._presses  # never a blind BACK
+    assert res.stall_warnings and res.stall_warnings[0].startswith("unchanged_screen")
+    out = res.to_dict()
+    assert out["task_patch"]["warnings"] == res.stall_warnings
+    # After the warning the grounder is consulted again instead of being skipped.
+    assert calls["n"] > 3
+
+
+def test_repeated_action_is_still_stuck_by_default(monkeypatch):
+    """Evidence-based stop stays: the same click three times is a proven loop."""
+    session = _FakeSession()
+    _scripted_grounder(monkeypatch, [(7, 7)])
+    res = android_run(session, "noop", max_steps=10, stuck_repeat=3, stuck_same_summary=0)
+    assert res.status == TERMINAL_STUCK
+    assert "repeated action" in res.reason
 
 
 def test_terminate_success(monkeypatch):
@@ -1117,6 +1176,41 @@ def test_initial_progress_seeds_run(monkeypatch, tmp_path: Path):
     assert res.progress.get("fare_seen") or res.progress.get("goal_matched")
 
 
+def test_no_progress_is_a_warning_by_default_and_the_run_continues(
+    monkeypatch, tmp_path: Path
+):
+    """Baseline replay: taps that cannot grow the cart must not end the run at K=3."""
+    session = _FakeSession(run_dir=tmp_path)
+    session._summary = "package=app.demo; labels=[商品评价,本店推荐,详情]"
+    session.last_xml = (
+        '<hierarchy><node package="app.demo" text="商品评价" bounds="[0,900][1080,1000]"/>'
+        '<node package="app.demo" text="本店推荐" bounds="[0,1000][1080,1100]"/></hierarchy>'
+    )
+    session._mutate_screen_on_tap = True
+    _scripted_grounder(monkeypatch, [(200, 100 + i * 30) for i in range(1, 30)])
+    from mano_android_use.success_check import SuccessCheck
+
+    res = android_run(
+        session,
+        "加购第二杯到已添加2件",
+        max_steps=8,
+        stuck_same_summary=0,
+        stuck_repeat=99,
+        success_check=SuccessCheck(labels_any=["已添加2件"]),
+        initial_progress={"world": {"cart_count": 1}, "cart_seen": True},
+        no_progress_k=3,
+    )
+    assert res.status != TERMINAL_STUCK
+    assert res.steps > 4  # the old gate stopped at step 4
+    assert any(w.startswith("no_progress") for w in res.stall_warnings)
+    assert not any(
+        e.get("event") == "android_run_stop" and e.get("via") == "no_progress"
+        for e in session._events
+    )
+    assert not session._presses
+    assert res.to_dict()["task_patch"]["warnings"]
+
+
 @pytest.mark.parametrize("auto_back", [False, True])
 def test_no_progress_early_stuck_before_budget(monkeypatch, tmp_path: Path, auto_back):
     """Q4r3-like: cart stage keeps clicking without cart bump → STUCK no_progress."""
@@ -1165,6 +1259,7 @@ def test_no_progress_early_stuck_before_budget(monkeypatch, tmp_path: Path, auto
         initial_progress={"world": {"cart_count": 1}, "cart_seen": True},
         no_progress_k=3,
         auto_back_recover=auto_back,
+        heuristic_stuck=True,
     )
     assert res.status == TERMINAL_STUCK
     assert "no_progress" in res.reason

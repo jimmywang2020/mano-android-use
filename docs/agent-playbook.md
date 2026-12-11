@@ -76,7 +76,7 @@ and dump thrash — **measure wall clock, not tokens**.
 
 **Phase R hard gate:** after `android_run` ends **`STUCK`**, Host L0 (`tap`/`swipe`/`press`/`type`) has **quota=1**; further L0 returns `L0_BLOCKED_AFTER_STUCK` unless `force_l0=true`. `TIME_BUDGET` does **not** arm the gate. `android_run` internal acts are never gated.
 
-**Phase S early stop:** inside `android_run`, consecutive no-progress acts (default K=3) or Host `context_forbid`/`context_expect` miss → one BACK then **`STUCK`** (`no_progress` / `wrong_context`) with ResumeSpec — do **not** wait for full `BUDGET_EXCEEDED`. Host: find → replace hints → **in-store** short run. ResumeSpec may include `dont: reopen_search_enter` — do **not** default to search-results → re-enter store after BACK.
+**STUCK scope (evidence only):** `wrong_package`, `absent_after_explore`, Host `context_forbid`/`context_expect` miss (`wrong_context`), non-success `terminate`, repeated identical action. Inferred stalls — cart-stage no-progress (K=3), unchanged screen, `progress_hold` — are **warnings** in `task_patch.warnings` / `stall_warnings`, not terminal; read them, do not treat as failure. `MAU_HEURISTIC_STUCK=1` restores the old terminal behaviour. Host: find → replace hints → **in-store** short run. ResumeSpec may include `dont: reopen_search_enter` — do **not** default to search-results → re-enter store after BACK.
 
 **Enter-store once (R5/T):** Stage A success =「选规格」(real menu). Store header「外送/点菜」, leftover cart, or **search-box-alone「请输入商品名」** is **not** enter-store DONE (mau may veto search-box-alone GOAL). Prefer A2 `外送`/swipe to expose specs — not 评价/商家/店内搜 shortcuts.
 

@@ -81,9 +81,41 @@ def test_auto_back_recover_env_and_arg(monkeypatch):
     assert _armed(auto_back_recover=True).auto_back_recover is True
 
 
+def test_heuristic_stuck_is_off_by_default(monkeypatch):
+    monkeypatch.delenv("MAU_HEURISTIC_STUCK", raising=False)
+    assert _armed().heuristic_stuck is False
+    monkeypatch.setenv("MAU_HEURISTIC_STUCK", "1")
+    assert _armed().heuristic_stuck is True
+    assert _armed(heuristic_stuck=False).heuristic_stuck is False
+
+
+def test_no_progress_is_only_a_warning_by_default():
+    """Baseline sequence: chip, result row, 冰 option, then the add. Never stops."""
+    st = _armed(k=3)
+    for _ in range(5):
+        st.note_executed_act(act_class="tap_other")
+        assert st.settle_after_observe() is None
+    assert any(w.startswith(REASON_NO_PROGRESS) for w in st.stall_warnings)
+    assert st.pending_stop_reason == ""
+    # A real stop never comes from the inferred gate; the add can still run.
+    st.note_executed_act(act_class="confirm_add")
+    assert st.settle_after_observe() is None
+    # Warning is cleared once the cart actually grows.
+    st.note_world_progress({"world": {"cart_count": 2}, "cart_seen": True})
+    assert not st.stall_warnings
+
+
+def test_no_progress_warning_is_recorded_once():
+    st = _armed(k=1)
+    for _ in range(3):
+        st.note_executed_act(act_class="tap_other")
+        st.settle_after_observe()
+    assert len(st.stall_warnings) == 1
+
+
 def test_no_progress_stops_without_back_by_default():
-    """K misses end in a stop; the gate never asks the loop to press BACK."""
-    st = _armed(k=3, auto_back_recover=False)
+    """Opt-in heuristic: K misses end in a stop; the gate never asks for BACK."""
+    st = _armed(k=3, auto_back_recover=False, heuristic_stuck=True)
     for _ in range(2):
         st.note_executed_act(act_class="tap_other")
         assert st.settle_after_observe() is None
@@ -94,7 +126,7 @@ def test_no_progress_stops_without_back_by_default():
 
 def test_confirm_add_with_unrendered_result_never_asks_for_back():
     """The loading frame right after confirm_add has no 已添加 yet."""
-    st = _armed(k=1, auto_back_recover=False)
+    st = _armed(k=1, auto_back_recover=False, heuristic_stuck=True)
     st.note_executed_act(act_class="confirm_add")
     assert st.settle_after_observe() == REASON_NO_PROGRESS
     assert not st.early_recover_used
@@ -115,7 +147,7 @@ def test_wrong_context_stops_without_back_by_default():
 
 
 def test_no_progress_recover_then_stuck():
-    st = _armed(auto_back_recover=True)
+    st = _armed(auto_back_recover=True, heuristic_stuck=True)
     assert st.progress_gate_armed
     for _ in range(2):
         st.note_executed_act(act_class="tap_other")
@@ -129,7 +161,7 @@ def test_no_progress_recover_then_stuck():
 
 def test_verdict_waits_for_observe_not_the_act():
     """The act itself never decides: only the observe after it does."""
-    st = _armed(k=1, auto_back_recover=True)
+    st = _armed(k=1, auto_back_recover=True, heuristic_stuck=True)
     st.note_executed_act(act_class="confirm_add")
     assert st.settle_after_observe() == "recover"
 
@@ -155,7 +187,7 @@ def test_cart_growth_observed_clears_pending_act():
 
 
 def test_no_progress_on_spec_sheet_stops_without_back():
-    st = _armed(k=2)
+    st = _armed(k=2, heuristic_stuck=True)
     st.note_executed_act(act_class="tap_other")
     assert st.settle_after_observe(sheet_open=True) is None
     st.note_executed_act(act_class="tap_other")

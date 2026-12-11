@@ -449,9 +449,12 @@ def android_run(
     cold_start=true only for a true relaunch. On TIME_BUDGET resume, omit package=
     or keep cold_start=false, and pass progress_json from TaskState.progress
     (OR-seed; mau does not persist Host TaskState).
-    Phase S: cart-stage no-progress (default K=3) or Host context_forbid_labels /
-    context_expect_any (comma-separated) → STUCK (no_progress / wrong_context),
-    leaving the screen untouched — do not wait for full BUDGET. No automatic BACK
+    STUCK only on evidence: wrong_package, absent_after_explore, Host
+    context_forbid_labels / context_expect_any (comma-separated, wrong_context),
+    non-success terminate, or the same action repeated. Inferred stalls (cart-stage
+    no-progress K=3, unchanged screen, progress_hold) do NOT stop the run: they add
+    task_patch.warnings and the run continues to max_steps/TIME_BUDGET (env
+    MAU_HEURISTIC_STUCK=1 restores the old STUCK for them). No automatic BACK
     recovery by default (it can undo a result whose frame has not rendered); opt in
     with env MAU_AUTO_BACK_RECOVER=1. Separate from success_forbid_labels.
     Phase AE: first observe runs stage↔ui preflight. On CONTEXT_MISMATCH follow

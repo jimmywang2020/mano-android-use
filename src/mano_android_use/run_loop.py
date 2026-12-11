@@ -600,6 +600,8 @@ class RunResult:
     continue_hint: dict[str, Any] | None = None
     progress: dict[str, Any] | None = None
     screen_digest: dict[str, Any] | None = None
+    # Non-terminal stall signals (no_progress / unchanged_screen): Host warnings, not STUCK.
+    stall_warnings: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         out = {
@@ -646,6 +648,12 @@ class RunResult:
             package=str(digest.get("package") or self.package or ""),
             summary=str(self.last_summary or ""),
         )
+        if self.stall_warnings:
+            out["stall_warnings"] = list(self.stall_warnings)
+            patch = out["task_patch"]
+            patch["warnings"] = list(
+                dict.fromkeys(list(patch.get("warnings") or []) + self.stall_warnings)
+            )
         return out
 
 
@@ -698,6 +706,8 @@ def _record_step_timing(
             span["target_key"] = str(guard.get("target_key") or "")
         if guard.get("code"):
             span["guard_code"] = str(guard.get("code") or "")
+    if entry.get("action_fp"):
+        span["action_fp"] = str(entry["action_fp"])
     entry["timing"] = span
     if vlm_skipped:
         entry["vlm_skipped"] = True
@@ -923,6 +933,7 @@ def android_run(
     no_progress_k: int | None = None,
     force_stage: bool = False,
     auto_back_recover: bool | None = None,
+    heuristic_stuck: bool | None = None,
 ) -> RunResult:
     """Run a bounded observe→propose→act loop toward ``goal``.
 
@@ -941,6 +952,14 @@ def android_run(
     result whose frame has not rendered yet. Off means wait / stop and leave the
     screen untouched for the Host. BACK chosen on purpose by the grounder is unaffected.
 
+    ``heuristic_stuck``: whether *inferred* stalls may end the run as ``STUCK``
+    (``no_progress`` K, ``progress_hold``, ``unchanged_screen``). Default off
+    (``None`` reads ``MAU_HEURISTIC_STUCK``): they only add ``stall_warnings`` /
+    ``task_patch.warnings`` and the run continues (an unchanged screen stops
+    skipping the VLM and lets the grounder act). ``STUCK`` stays for evidence-based
+    stops: ``wrong_package``, ``absent_after_explore``, ``wrong_context``,
+    ``terminate`` (non-success) and repeated identical actions.
+
     ``tree_hints``: optional labels for tree-first find before VLM (also uses
     quoted labels inside ``goal``). Unique hit → tap with ``via=tree_shortcut``.
 
@@ -958,7 +977,8 @@ def android_run(
     Phase S: cart-stage no-progress streak (``MAU_NO_PROGRESS_K``, default 3) and
     optional Host ``context_forbid_labels`` / ``context_expect_any`` → ``STUCK``
     (``no_progress`` / ``wrong_context``) instead of burning the budget; with
-    ``auto_back_recover`` on, one BACK is tried first.
+    ``auto_back_recover`` on, one BACK is tried first. ``no_progress`` is only a
+    warning unless ``heuristic_stuck`` is on; ``wrong_context`` always stops.
 
     Phase AE: first-step stage_preflight vs live ui → CONTEXT_MISMATCH + repair
     resume.do unless ``force_stage=true`` (journal bypass).
@@ -1057,6 +1077,7 @@ def android_run(
         context_forbid_labels=context_forbid_labels,
         context_expect_any=context_expect_any,
         auto_back_recover=auto_back_recover,
+        heuristic_stuck=heuristic_stuck,
     )
 
     def _result(
@@ -1107,6 +1128,7 @@ def android_run(
             continue_hint=hint,
             progress=dict(progress) if progress else None,
             screen_digest=dict(last_digest) if last_digest else None,
+            stall_warnings=list(early.stall_warnings),
         )
 
     def _early_stop_or_recover(
@@ -1677,7 +1699,7 @@ def android_run(
                         "act_grace_remaining": act_grace_remaining,
                     }
                 )
-            elif cart_or_fare_hold(progress):
+            elif early.heuristic_stuck and cart_or_fare_hold(progress):
                 # Saw fare/cart labels but full success_check not yet ok — hold
                 # the screen (no BACK) and hand Host a ResumeSpec with progress.
                 _record_step_timing(
@@ -1710,7 +1732,34 @@ def android_run(
             else:
                 unchanged_streak += 1
                 entry["unchanged_streak"] = unchanged_streak
-                if unchanged_streak >= stuck_same_summary:
+                unchanged_fallthrough = False
+                if (
+                    unchanged_streak >= stuck_same_summary
+                    and not early.heuristic_stuck
+                ):
+                    unchanged_fallthrough = True
+                    # Inferred stall, not evidence: warn and let the grounder act on
+                    # this frame instead of skipping the VLM or ending the run. A truly
+                    # dead loop still ends via repeated-action STUCK / the budgets.
+                    early.warn(
+                        "unchanged_screen",
+                        f"screen unchanged x{unchanged_streak}"
+                        + (
+                            " with cart/fare labels but success_check unmet"
+                            if cart_or_fare_hold(progress)
+                            else ""
+                        ),
+                    )
+                    entry["unchanged_warn"] = unchanged_streak
+                    session.log_event(
+                        {
+                            "event": "stall_warning",
+                            "step": step,
+                            "code": "unchanged_screen",
+                            "unchanged_streak": unchanged_streak,
+                        }
+                    )
+                elif unchanged_streak >= stuck_same_summary:
                     _record_step_timing(
                         session,
                         entry,
@@ -1739,53 +1788,54 @@ def android_run(
                         reason=f"unchanged screen x{unchanged_streak}",
                         with_continue_hint=True,
                     )
-                # Graded recover: first unchanged → BACK; later → short wait. No VLM.
-                # Phase AF: never BACK-dismiss an open spec sheet while acquiring
-                # (suicide path); wait / STUCK instead so Host can confirm_add.
-                t_act0 = time.perf_counter()
-                from .success_check import is_spec_sheet_open as _sheet_open_af
+                if not unchanged_fallthrough:
+                    # Graded recover: first unchanged → BACK; later → short wait. No VLM.
+                    # Phase AF: never BACK-dismiss an open spec sheet while acquiring
+                    # (suicide path); wait / STUCK instead so Host can confirm_add.
+                    t_act0 = time.perf_counter()
+                    from .success_check import is_spec_sheet_open as _sheet_open_af
 
-                sheet_block_back = _sheet_open_af(last_summary or "")
-                if unchanged_streak == 1 and not sheet_block_back and early.auto_back_recover:
-                    exec_result = session.press("BACK", via=VIA_ANDROID_RUN)
-                    recover_action = "system_button"
-                    skip_reason = "unchanged_recover"
-                else:
-                    time.sleep(0.4)
-                    exec_result = {"ok": True, "waited": True, "via": VIA_ANDROID_RUN}
-                    recover_action = "wait"
-                    skip_reason = (
-                        "unchanged_wait_sheet"
-                        if sheet_block_back
-                        else "unchanged_wait"
+                    sheet_block_back = _sheet_open_af(last_summary or "")
+                    if unchanged_streak == 1 and not sheet_block_back and early.auto_back_recover:
+                        exec_result = session.press("BACK", via=VIA_ANDROID_RUN)
+                        recover_action = "system_button"
+                        skip_reason = "unchanged_recover"
+                    else:
+                        time.sleep(0.4)
+                        exec_result = {"ok": True, "waited": True, "via": VIA_ANDROID_RUN}
+                        recover_action = "wait"
+                        skip_reason = (
+                            "unchanged_wait_sheet"
+                            if sheet_block_back
+                            else "unchanged_wait"
+                        )
+                    act_ms = max(0, int((time.perf_counter() - t_act0) * 1000))
+                    entry["execution"] = exec_result
+                    entry["unchanged_recover"] = skip_reason
+                    session.log_event(
+                        {
+                            "event": "unchanged_recover",
+                            "step": step,
+                            "streak": unchanged_streak,
+                            "action": recover_action,
+                            "skip_reason": skip_reason,
+                        }
                     )
-                act_ms = max(0, int((time.perf_counter() - t_act0) * 1000))
-                entry["execution"] = exec_result
-                entry["unchanged_recover"] = skip_reason
-                session.log_event(
-                    {
-                        "event": "unchanged_recover",
-                        "step": step,
-                        "streak": unchanged_streak,
-                        "action": recover_action,
-                        "skip_reason": skip_reason,
-                    }
-                )
-                _record_step_timing(
-                    session,
-                    entry,
-                    step=step,
-                    model=grounder.model,
-                    observe_ms=observe_ms,
-                    act_ms=act_ms,
-                    action={"action": recover_action},
-                    via="unchanged_recover",
-                    vlm_skipped=True,
-                    skip_reason=skip_reason,
-                )
-                history.append(entry)
-                # Keep prev_screen_sig so next observe can extend the streak.
-                continue
+                    _record_step_timing(
+                        session,
+                        entry,
+                        step=step,
+                        model=grounder.model,
+                        observe_ms=observe_ms,
+                        act_ms=act_ms,
+                        action={"action": recover_action},
+                        via="unchanged_recover",
+                        vlm_skipped=True,
+                        skip_reason=skip_reason,
+                    )
+                    history.append(entry)
+                    # Keep prev_screen_sig so next observe can extend the streak.
+                    continue
         else:
             unchanged_streak = 0
             prev_screen_sig = sig
@@ -2099,6 +2149,7 @@ def android_run(
             mapped["pixel"] = [int(action["pixel"][0]), int(action["pixel"][1])]
         entry["mapped"] = {k: mapped.get(k) for k in ("action", "pixel", "pixel2", "text", "button") if k in mapped or k == "action"}
         fp = _action_fingerprint(action, mapped)
+        entry["action_fp"] = fp  # coordinates for offline replay of repeated-action stops
         recent.append(fp)
         if len(recent) >= stuck_repeat and len(set(recent[-stuck_repeat:])) == 1:
             _record_step_timing(

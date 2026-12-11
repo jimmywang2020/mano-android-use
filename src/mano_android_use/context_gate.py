@@ -16,6 +16,14 @@ DEFAULT_NO_PROGRESS_K = 3
 # (loading skeleton after confirm_add) and the BACK stack depth is unknown. Opt in with
 # ``MAU_AUTO_BACK_RECOVER=1`` or ``android_run(auto_back_recover=True)``.
 ENV_AUTO_BACK_RECOVER = "MAU_AUTO_BACK_RECOVER"
+# Inferred ("I did not see progress") stops are warnings by default, not STUCK:
+# ``no_progress`` K=3, ``progress_hold`` and ``unchanged_screen``. They guess; a false
+# stop costs a Host round trip plus the one-shot L0 quota, a missed stop only costs a few
+# cheap steps before max_steps / TIME_BUDGET. STUCK stays for evidence-based stops
+# (wrong_package, absent_after_explore, wrong_context, terminate, repeated action).
+# Opt back into the old terminal behaviour with ``MAU_HEURISTIC_STUCK=1`` or
+# ``android_run(heuristic_stuck=True)``.
+ENV_HEURISTIC_STUCK = "MAU_HEURISTIC_STUCK"
 CONTEXT_STREAK_NEED = 2
 
 REASON_NO_PROGRESS = "no_progress"
@@ -49,6 +57,14 @@ def resolve_no_progress_k(value: int | None = None) -> int:
         return max(0, int(raw))
     except ValueError:
         return DEFAULT_NO_PROGRESS_K
+
+
+def resolve_heuristic_stuck(value: bool | None = None) -> bool:
+    """Whether inferred no-progress / unchanged / hold may end a run as STUCK."""
+    if value is not None:
+        return bool(value)
+    raw = (os.getenv(ENV_HEURISTIC_STUCK) or "").strip().lower()
+    return raw in {"1", "true", "yes", "on"}
 
 
 def resolve_auto_back_recover(value: bool | None = None) -> bool:
@@ -156,6 +172,9 @@ class EarlyStopState:
 
     no_progress_k: int = DEFAULT_NO_PROGRESS_K
     auto_back_recover: bool = False
+    heuristic_stuck: bool = False
+    # Non-terminal stall signals surfaced to the Host as ``task_patch.warnings``.
+    stall_warnings: list[str] = field(default_factory=list)
     no_progress_streak: int = 0
     context_bad_streak: int = 0
     early_recover_used: bool = False
@@ -177,10 +196,12 @@ class EarlyStopState:
         context_forbid_labels: str | list[str] | None = None,
         context_expect_any: str | list[str] | None = None,
         auto_back_recover: bool | None = None,
+        heuristic_stuck: bool | None = None,
     ) -> "EarlyStopState":
         return cls(
             no_progress_k=resolve_no_progress_k(no_progress_k),
             auto_back_recover=resolve_auto_back_recover(auto_back_recover),
+            heuristic_stuck=resolve_heuristic_stuck(heuristic_stuck),
             baseline_cart=cart_count_from_progress(progress),
             progress_gate_armed=cart_stage_armed(
                 success_check=success_check, progress=progress
@@ -188,6 +209,14 @@ class EarlyStopState:
             context_forbid=_split_labels(context_forbid_labels),
             context_expect_any=_split_labels(context_expect_any),
         )
+
+    def warn(self, code: str, detail: str = "") -> bool:
+        """Record a non-terminal stall signal once per code. True if newly added."""
+        text = f"{code}: {detail}" if detail else code
+        if any(w == code or w.startswith(f"{code}:") for w in self.stall_warnings):
+            return False
+        self.stall_warnings.append(text)
+        return True
 
     def note_world_progress(self, progress: dict[str, Any] | None) -> None:
         if isinstance(progress, dict) and progress.get("cart_seen"):
@@ -200,6 +229,11 @@ class EarlyStopState:
             self.no_progress_streak = 0
             # The pending act is the one that grew the cart: it made progress.
             self.pending_act = False
+            self.stall_warnings = [
+                w
+                for w in self.stall_warnings
+                if not w.startswith(REASON_NO_PROGRESS)
+            ]
             if self.pending_stop_reason == REASON_NO_PROGRESS:
                 self.pending_stop_reason = ""
 
@@ -233,6 +267,14 @@ class EarlyStopState:
         self.pending_act = False
         self.no_progress_streak += 1
         if self.no_progress_streak < self.no_progress_k:
+            return None
+        if not self.heuristic_stuck:
+            # Inferred, not observed: tell the Host, keep running.
+            self.warn(
+                REASON_NO_PROGRESS,
+                f"{self.no_progress_streak} executed acts without cart growth "
+                f"(k={self.no_progress_k})",
+            )
             return None
         if sheet_open:
             self.pending_stop_reason = REASON_NO_PROGRESS
