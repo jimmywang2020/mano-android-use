@@ -315,6 +315,40 @@ def test_prompt_reports_refusals_and_recent_acts_and_cuts():
     assert "item.open_spec on '拿铁'" in p.user and f"{cut} less relevant" in p.user
 
 
+def test_prompt_tells_the_model_where_the_text_of_a_typing_act_goes():
+    ctx = _ctx_for((FIX / "meituan_search_box_typed.xml").read_text(encoding="utf8"))
+    shown, cut = shown_candidates(ctx.candidates.candidates, 40)
+    assert 'put the exact text in "text"' in build_prompt(ctx, shown, cut, MODE_ID).user
+
+
+def test_prompt_warns_against_typing_the_brand_only_inside_a_locked_store():
+    xml = (FIX / "meituan_search_box_typed.xml").read_text(encoding="utf8")
+    for locked, expect in ((True, True), (False, False)):
+        ctx = _ctx_for(xml, led=ledger(locked))
+        shown, cut = shown_candidates(ctx.candidates.candidates, 40)
+        assert ("the store is already chosen" in build_prompt(ctx, shown, cut, MODE_ID).user) is expect
+
+
+def _after_add(role):
+    import dataclasses
+    from mano_android_use.og.validator import ActRecord
+
+    ctx = _ctx_for((FIX / "meituan_store_header_cart.xml").read_text(encoding="utf8"))
+    return dataclasses.replace(ctx, recent=(ActRecord(role, (1, 1), None, "美式"),))
+
+
+def test_prompt_says_to_read_the_cart_back_after_an_add_and_only_then():
+    ctx = _after_add("cart.confirm_add")
+    shown, cut = shown_candidates(ctx.candidates.candidates, 40)
+    assert any(c.role == "cart.open" for c in shown)
+    assert "open the cart (cart.open)" in build_prompt(ctx, shown, cut, MODE_ID).user
+    for role in ("item.open_spec", "cart.open"):  # nothing added yet, or already read back
+        quiet = _after_add(role)
+        assert "open the cart" not in build_prompt(quiet, shown, cut, MODE_ID).user
+    no_cart = [c for c in shown if c.role != "cart.open"]
+    assert "open the cart" not in build_prompt(ctx, no_cart, cut, MODE_ID).user  # not actionable here
+
+
 def test_point_mode_prompt_lists_no_candidates():
     ctx = _ctx_for(sheet("hot"))
     p = build_prompt(ctx, ctx.candidates.candidates, 0, MODE_POINT)

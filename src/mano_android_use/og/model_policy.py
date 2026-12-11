@@ -182,10 +182,30 @@ def _candidate_line(c: Candidate) -> str:
     if c.serves:
         parts.append(f"serves={list(c.serves)}")
     if c.action == ACTION_TYPE:
-        parts.append(f"types one of {list(c.text_options)}")
+        parts.append(f'types one of {list(c.text_options)} - put the exact text in "text"')
     if c.action == ACTION_SWIPE:
         parts.append("scrolls the list")
     return " | ".join(parts)
+
+
+_ADD_ROLES = ("cart.confirm_add", "item.plus", "cart.plus")
+_READ_BACK_ROLE = "cart.open"
+
+
+def _unread_add(ctx: PolicyContext, shown: Sequence[Candidate]) -> bool:
+    """An add was made, the cart has not been read back (no ``cart.open`` since), and the cart can be opened now.
+
+    P7a: after ``cart.confirm_add`` the model reopened the same drink, because a leaf that says
+    ``cart_not_verified`` reads like "not done". The note is only shown when it is true and actionable.
+    """
+    if not any(c.role == _READ_BACK_ROLE for c in shown):
+        return False
+    for r in reversed(ctx.recent):
+        if r.role == _READ_BACK_ROLE:
+            return False
+        if r.role in _ADD_ROLES:
+            return True
+    return False
 
 
 def build_prompt(ctx: PolicyContext, shown: Sequence[Candidate], cut: int, mode: str) -> Prompt:
@@ -201,6 +221,16 @@ def build_prompt(ctx: PolicyContext, shown: Sequence[Candidate], cut: int, mode:
         lines.append("Last acts: " + "; ".join(
             f"{r.role}" + (f" on {r.label!r}" if r.label else "") for r in ctx.recent[-RECENT_ACTS:]
         ))
+    if _unread_add(ctx, shown):
+        lines.append(
+            "Note: an add is listed in the last acts but the cart has not been read back yet. "
+            "Do not add the same item again; open the cart (cart.open) to read it back before adding anything else."
+        )
+    if ctx.ledger.bind.locked is not None and any(c.action == ACTION_TYPE for c in shown):
+        lines.append(
+            f"Note: the store is already chosen. In its own search, typing the brand ({ctx.ledger.bind.brand.value!r}) "
+            "only lists the whole menu; type a drink word to find the item."
+        )
     if ctx.rejected:
         lines.append("Refused earlier on this screen (do not repeat): " + "; ".join(
             f"{cid or 'no target'}: " + ", ".join(r.rule for r in why) for cid, why in ctx.rejected

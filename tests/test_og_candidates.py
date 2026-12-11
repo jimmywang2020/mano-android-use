@@ -131,6 +131,16 @@ def test_typing_is_offered_only_for_an_editable_box_and_bounded_by_the_obligatio
     assert "search.press" in roles(collapsed)
 
 
+def test_locking_the_store_reorders_the_text_options_but_does_not_narrow_them():
+    """P7a: the model typed the brand into the store's own search. Order is a hint; the legal set is unchanged."""
+    led = pr.dual_drink_ledger()
+    led.lock_store("瑞幸|x", "瑞幸", "x")
+    (before,) = [c for c in cands("meituan_search_box_typed.xml").candidates if c.role == ROLE_TEXT_TYPE]
+    (after,) = [c for c in cands("meituan_search_box_typed.xml", ledger=led).candidates if c.role == ROLE_TEXT_TYPE]
+    assert set(after.text_options) == set(before.text_options)
+    assert after.text_options == ("拿铁", "美式", "瑞幸")  # brand last once the store is locked
+
+
 def test_store_header_withholds_checkout_and_offers_search_and_cart():
     cs = cands("meituan_store_header_cart.xml")
     assert {"search.press", "cart.open"} <= set(roles(cs))

@@ -131,13 +131,23 @@ class CandidateSet:
 
 
 def _text_options(ledger: Ledger) -> tuple[str, ...]:
-    words = [ledger.bind.brand.value]
+    """The words a typing act may use: the obligations' drink words, then the brand.
+
+    The set is the same before and after the store lock (legality is not narrowed). Order is a hint for
+    policies: once the store is locked the brand is listed last, because typing it in the store's own search
+    lists the whole menu (P7a live finding); a policy decides, the Validator does not.
+    """
+    words: list[str] = []
     for sku in ledger.bind.skus:
         for key in ("drink_family", "variant"):
             v = sku.class_pred.get(key)
             if isinstance(v, str) and v:
                 words.append(v)
-    return tuple(sorted(dict.fromkeys(words)))
+    drinks = sorted(dict.fromkeys(words))
+    brand = ledger.bind.brand.value
+    if ledger.bind.locked is not None:
+        return tuple(drinks + [w for w in [brand] if w not in drinks])
+    return tuple(sorted(dict.fromkeys(drinks + [brand])))
 
 
 def _items(ledger: Ledger, unsatisfied: Collection[str] | None) -> list[Obligation]:

@@ -1,0 +1,91 @@
+{
+  "schema": "taskspec.v0",
+  "intent": "在美团外卖，点一杯库迪的冰美式和冰拿铁（停在支付前）",
+  "app": {
+    "id": "meituan",
+    "package": "com.sankuai.meituan"
+  },
+  "archetype": "collection",
+  "authorization": {
+    "levels_allowed": [
+      "L0"
+    ],
+    "consent_text": "",
+    "consented_at": "2026-12-02T16:10:00+08:00"
+  },
+  "scope": {
+    "kind": "brand",
+    "value": "库迪",
+    "aliases": [
+      "库迪咖啡"
+    ],
+    "hard": true
+  },
+  "predicates": [
+    {
+      "id": "p_sku1",
+      "kind": "item_exists",
+      "slot": "sku1",
+      "attrs": {
+        "drink_family": "美式",
+        "ice": true
+      }
+    },
+    {
+      "id": "p_sku2",
+      "kind": "item_exists",
+      "slot": "sku2",
+      "attrs": {
+        "drink_family": "拿铁",
+        "ice": true
+      }
+    },
+    {
+      "id": "p_distinct",
+      "kind": "distinct_witnesses",
+      "refs": [
+        "p_sku1",
+        "p_sku2"
+      ]
+    }
+  ],
+  "forbid": [],
+  "verify": {
+    "evidence": "verify_view",
+    "require_screenshot": true
+  },
+  "stop": {
+    "when": "predicates_satisfied",
+    "require_verify": true
+  },
+  "limits": {
+    "max_steps": 10,
+    "max_wall_s": 90
+  },
+  "provenance": {
+    "scope.value": {
+      "source": "nl_explicit",
+      "strength": "hard"
+    },
+    "predicates.p_sku1.attrs.drink_family": {
+      "source": "nl_explicit",
+      "strength": "hard"
+    },
+    "predicates.p_sku1.attrs.ice": {
+      "source": "nl_explicit",
+      "strength": "hard"
+    },
+    "predicates.p_sku2.attrs.drink_family": {
+      "source": "nl_explicit",
+      "strength": "hard"
+    },
+    "predicates.p_sku2.attrs.ice": {
+      "source": "nl_explicit",
+      "strength": "hard"
+    },
+    "authorization.levels_allowed": {
+      "source": "user_confirmed",
+      "strength": "hard"
+    }
+  }
+}
