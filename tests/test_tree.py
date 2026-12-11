@@ -222,3 +222,34 @@ def test_tree_match_ignores_spaces_inside_label():
     hit = resolve_tap_target(xml, "茶百道（兴东 24h 店）", package="com.sankuai.meituan")
     assert hit is not None
     assert (hit["x"], hit["y"]) == (318, 445)
+
+
+_SHEET_XML = """<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
+<hierarchy rotation="0">
+  <node class="f" package="com.sankuai.meituan" bounds="[0,0][1080,2400]">
+    <node class="a" text="冰美式" clickable="true" bounds="[160,130][1000,210]"
+          package="com.sankuai.meituan"/>
+    %s
+  </node>
+</hierarchy>
+"""
+
+
+def test_single_char_hint_does_not_hit_search_box_substring():
+    """f3: hint「冰」matched the search box 冰美式 and a tap there closed the spec sheet."""
+    assert resolve_tap_target(_SHEET_XML % "", "冰", package="com.sankuai.meituan") is None
+
+
+def test_single_char_hint_still_hits_exact_label():
+    opt = (
+        '<node class="b" text="冰" clickable="true" bounds="[100,1000][220,1100]" '
+        'package="com.sankuai.meituan"/>'
+    )
+    hit = resolve_tap_target(_SHEET_XML % opt, "冰", package="com.sankuai.meituan")
+    assert hit is not None
+    assert (hit["x"], hit["y"]) == (160, 1050)
+
+
+def test_multi_char_hint_keeps_substring_match():
+    hit = resolve_tap_target(_SHEET_XML % "", "美式", package="com.sankuai.meituan")
+    assert hit is not None and hit["y"] == 170

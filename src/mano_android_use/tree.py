@@ -456,6 +456,12 @@ def _node_blob(n: dict[str, Any]) -> str:
     )
 
 
+def _blob_parts(n: dict[str, Any]) -> list[str]:
+    return [
+        _fold(str(x)) for x in (n.get("text"), n.get("desc"), n.get("resource_id")) if x
+    ]
+
+
 def looks_like_focus_query(query: str) -> bool:
     """True when ``query`` is typically about focusing a type-in field."""
     q = (query or "").strip()
@@ -528,9 +534,18 @@ def resolve_tap_target(
     if width <= 0:  # 2i: no guessed 1080 default
         raise ValueError("cannot infer screen width: no node has bounds")
 
+    def _matches(n: dict[str, Any]) -> bool:
+        blob = _fold(_node_blob(n))
+        if len(q) == 1:
+            # A one-character hint (「冰」「热」) must name the whole label: as a
+            # substring it also hits 冰美式 in the search box, and tapping that box while
+            # a spec sheet is open lands outside the sheet and dismisses it.
+            return any(part == q for part in _blob_parts(n))
+        return q in blob
+
     labeled: list[dict[str, Any]] = []
     for n in nodes:
-        if q in _fold(_node_blob(n)):
+        if _matches(n):
             labeled.append(n)
         if len(labeled) >= limit:
             break
@@ -538,7 +553,7 @@ def resolve_tap_target(
         return None
 
     def _owns_query(n: dict[str, Any]) -> bool:
-        return q in _fold(_node_blob(n))
+        return _matches(n)
 
     def _is_bottom_chrome(n: dict[str, Any]) -> bool:
         """Wide AND tall strip in the lower half — DiDi operation_view / 代叫."""

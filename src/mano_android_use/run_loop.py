@@ -1957,6 +1957,33 @@ def android_run(
                             "act_ms": act_ms,
                         }
                     )
+                    # The tap DID run; "no change" is only a tree-signature verdict
+                    # (a spec sheet is often missing from the a11y tree, so a tap that
+                    # closed it still looks unchanged). The screenshot taken before the
+                    # tap is therefore stale: re-capture before the VLM acts on it,
+                    # otherwise it can "tap 加入购物车" on a sheet that is already gone.
+                    try:
+                        t_ref0 = time.perf_counter()
+                        fresh = session.observe(detail="both", bump_step=False)
+                        refresh_ms = max(0, int((time.perf_counter() - t_ref0) * 1000))
+                        obs = fresh
+                        observe_ms += refresh_ms
+                        last_summary = str(fresh.get("summary") or last_summary)
+                        last_package = str(fresh.get("package") or last_package)
+                        entry["summary"] = last_summary
+                        entry["package"] = last_package
+                        entry["stale_frame_refresh_ms"] = refresh_ms
+                        session.log_event(
+                            {
+                                "event": "stale_frame_refresh",
+                                "step": step,
+                                "after": "tree_shortcut_miss",
+                                "query": used,
+                                "refresh_ms": refresh_ms,
+                            }
+                        )
+                    except Exception as exc:  # noqa: BLE001 — keep the old frame
+                        entry["stale_frame_refresh_error"] = str(exc)[:160]
                 else:
                     if act_grace_sig != sig:
                         act_grace_remaining = _ACT_GRACE_STEPS

@@ -642,6 +642,52 @@ def test_tree_shortcut_no_screen_change_falls_through_to_vlm(monkeypatch, tmp_pa
     assert miss_steps[0].get("tree_shortcut_miss_reason") == "no_screen_change"
 
 
+def test_tree_shortcut_miss_refreshes_screenshot_before_vlm(monkeypatch, tmp_path: Path):
+    """f3 regression: a shortcut tap that closed an (unseen-by-tree) sheet looked like
+    'no change'; the VLM then acted on the pre-tap screenshot. It must get a fresh one."""
+    session = _FakeSession(run_dir=tmp_path)
+    session._find_hits = [{"text": "设置", "center": [120, 340], "clickable": True}]
+    order: list[str] = []
+    real_observe = session.observe
+    real_tap = session.tap
+
+    def observe(*a, **k):
+        out = real_observe(*a, **k)
+        order.append(f"observe:{k.get('detail') or (a[0] if a else 'tree')}:{k.get('bump_step', True)}")
+        return out
+
+    def tap(*a, **k):
+        order.append("tap")
+        return real_tap(*a, **k)
+
+    session.observe = observe
+    session.tap = tap
+
+    class _G:
+        model = "fake"
+
+        def propose(self, image, instruction):
+            from mano_android_use.grounder import GrounderResult
+
+            order.append("propose")
+            return GrounderResult(
+                True, "fake", {"action": "terminate", "status": "success"}, "{}"
+            )
+
+    monkeypatch.setattr("mano_android_use.run_loop.Grounder", lambda model=None: _G())
+    res = android_run(
+        session, '打开「设置」', max_steps=3, tree_hints=["设置"], stuck_same_summary=0
+    )
+    assert "propose" in order and "tap" in order
+    first_propose = order.index("propose")
+    tap_at = order.index("tap")
+    between = order[tap_at + 1 : first_propose]
+    # post-tap tree check, then one fresh full capture, right before the VLM.
+    assert between[-1] == "observe:both:False"
+    assert any(e.get("event") == "stale_frame_refresh" for e in session._events)
+    assert any(h.get("stale_frame_refresh_ms") is not None for h in res.history)
+
+
 def test_tree_shortcut_multi_hit_falls_through_to_vlm(monkeypatch):
     session = _FakeSession()
     session._find_hits = [
