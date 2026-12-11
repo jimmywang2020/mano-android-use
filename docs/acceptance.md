@@ -179,7 +179,7 @@ See [`docs/plan-next.md`](plan-next.md) Phase R. Hard gate = anti-regression；�
 See [`docs/plan-next.md`](plan-next.md) Phase S. Cut Q4r3-style detail spin via early `STUCK` (not full BUDGET).
 
 - [x] **S0** Contract: plan-next + this table + playbook
-- [x] **S1** Progress gate K=3 → BACK once → `STUCK` `no_progress`
+- [x] **S1** Progress gate K=3 → `STUCK` `no_progress` (screen left untouched; one BACK first only with `MAU_AUTO_BACK_RECOVER=1`)
 - [x] **S2** `context_forbid_labels` / `context_expect_any`
 - [x] **S3** tips/rule/recipe
 - [x] **S4** Q4r4 live wall vs Q4r3

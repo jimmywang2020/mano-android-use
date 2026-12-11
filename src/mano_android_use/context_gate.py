@@ -11,6 +11,11 @@ from .tree import label_index
 
 ENV_NO_PROGRESS_K = "MAU_NO_PROGRESS_K"
 DEFAULT_NO_PROGRESS_K = 3
+# Automatic system BACK as a *blind* recovery (no-progress, wrong-context, unchanged
+# screen) is OFF by default: it can undo a result whose frame has not rendered yet
+# (loading skeleton after confirm_add) and the BACK stack depth is unknown. Opt in with
+# ``MAU_AUTO_BACK_RECOVER=1`` or ``android_run(auto_back_recover=True)``.
+ENV_AUTO_BACK_RECOVER = "MAU_AUTO_BACK_RECOVER"
 CONTEXT_STREAK_NEED = 2
 
 REASON_NO_PROGRESS = "no_progress"
@@ -44,6 +49,14 @@ def resolve_no_progress_k(value: int | None = None) -> int:
         return max(0, int(raw))
     except ValueError:
         return DEFAULT_NO_PROGRESS_K
+
+
+def resolve_auto_back_recover(value: bool | None = None) -> bool:
+    """Whether a blind system BACK may be used to recover. Default ``False``."""
+    if value is not None:
+        return bool(value)
+    raw = (os.getenv(ENV_AUTO_BACK_RECOVER) or "").strip().lower()
+    return raw in {"1", "true", "yes", "on"}
 
 
 def _split_labels(raw: str | list[str] | None) -> list[str]:
@@ -142,6 +155,7 @@ class EarlyStopState:
     """Per-android_run mutable state for Phase S gates."""
 
     no_progress_k: int = DEFAULT_NO_PROGRESS_K
+    auto_back_recover: bool = False
     no_progress_streak: int = 0
     context_bad_streak: int = 0
     early_recover_used: bool = False
@@ -162,9 +176,11 @@ class EarlyStopState:
         no_progress_k: int | None = None,
         context_forbid_labels: str | list[str] | None = None,
         context_expect_any: str | list[str] | None = None,
+        auto_back_recover: bool | None = None,
     ) -> "EarlyStopState":
         return cls(
             no_progress_k=resolve_no_progress_k(no_progress_k),
+            auto_back_recover=resolve_auto_back_recover(auto_back_recover),
             baseline_cart=cart_count_from_progress(progress),
             progress_gate_armed=cart_stage_armed(
                 success_check=success_check, progress=progress
@@ -221,10 +237,12 @@ class EarlyStopState:
         if sheet_open:
             self.pending_stop_reason = REASON_NO_PROGRESS
             return REASON_NO_PROGRESS
-        if not self.early_recover_used:
+        if self.auto_back_recover and not self.early_recover_used:
             self.early_recover_used = True
             self.pending_stop_reason = REASON_NO_PROGRESS
             return "recover"
+        # Default: no blind BACK. Stop and leave the screen as it is for the Host.
+        self.pending_stop_reason = REASON_NO_PROGRESS
         return REASON_NO_PROGRESS
 
     def note_context_observe(
@@ -252,8 +270,9 @@ class EarlyStopState:
             return REASON_WRONG_CONTEXT
         if self.context_bad_streak < CONTEXT_STREAK_NEED:
             return None
-        if not self.early_recover_used:
+        if self.auto_back_recover and not self.early_recover_used:
             self.early_recover_used = True
             self.pending_stop_reason = REASON_WRONG_CONTEXT
             return "recover"
+        self.pending_stop_reason = REASON_WRONG_CONTEXT
         return REASON_WRONG_CONTEXT

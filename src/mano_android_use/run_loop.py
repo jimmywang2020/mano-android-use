@@ -922,6 +922,7 @@ def android_run(
     context_expect_any: list[str] | str | None = None,
     no_progress_k: int | None = None,
     force_stage: bool = False,
+    auto_back_recover: bool | None = None,
 ) -> RunResult:
     """Run a bounded observe→propose→act loop toward ``goal``.
 
@@ -929,10 +930,16 @@ def android_run(
     verifier: early-stop when the screen matches; veto model ``terminate:success``
     when it does not.
 
-    ``stuck_same_summary``: if > 0, skip VLM on unchanged screen (recover then
+    ``stuck_same_summary``: if > 0, skip VLM on unchanged screen (wait, then
     STUCK). Default 3; ``0`` disables; ``None`` reads ``MAU_STUCK_SAME_SUMMARY``.
     After a successful ``type`` / ``click`` / ``swipe``, the next
-    ``_ACT_GRACE_STEPS`` steps skip unchanged→BACK so IME / sheets can settle.
+    ``_ACT_GRACE_STEPS`` steps are not treated as unchanged so IME / sheets can settle.
+
+    ``auto_back_recover``: whether a *blind* system BACK may be used to recover
+    (unchanged screen, ``no_progress``, ``wrong_context``). Default off
+    (``None`` reads ``MAU_AUTO_BACK_RECOVER``): a BACK after a confirm can undo a
+    result whose frame has not rendered yet. Off means wait / stop and leave the
+    screen untouched for the Host. BACK chosen on purpose by the grounder is unaffected.
 
     ``tree_hints``: optional labels for tree-first find before VLM (also uses
     quoted labels inside ``goal``). Unique hit → tap with ``via=tree_shortcut``.
@@ -949,8 +956,9 @@ def android_run(
     ``initial_progress``: OR-seed from prior plan stage / Host TaskState (merge-only).
 
     Phase S: cart-stage no-progress streak (``MAU_NO_PROGRESS_K``, default 3) and
-    optional Host ``context_forbid_labels`` / ``context_expect_any`` → one BACK then
-    ``STUCK`` (``no_progress`` / ``wrong_context``) instead of burning the budget.
+    optional Host ``context_forbid_labels`` / ``context_expect_any`` → ``STUCK``
+    (``no_progress`` / ``wrong_context``) instead of burning the budget; with
+    ``auto_back_recover`` on, one BACK is tried first.
 
     Phase AE: first-step stage_preflight vs live ui → CONTEXT_MISMATCH + repair
     resume.do unless ``force_stage=true`` (journal bypass).
@@ -1048,6 +1056,7 @@ def android_run(
         no_progress_k=no_progress_k,
         context_forbid_labels=context_forbid_labels,
         context_expect_any=context_expect_any,
+        auto_back_recover=auto_back_recover,
     )
 
     def _result(
@@ -1737,7 +1746,7 @@ def android_run(
                 from .success_check import is_spec_sheet_open as _sheet_open_af
 
                 sheet_block_back = _sheet_open_af(last_summary or "")
-                if unchanged_streak == 1 and not sheet_block_back:
+                if unchanged_streak == 1 and not sheet_block_back and early.auto_back_recover:
                     exec_result = session.press("BACK", via=VIA_ANDROID_RUN)
                     recover_action = "system_button"
                     skip_reason = "unchanged_recover"

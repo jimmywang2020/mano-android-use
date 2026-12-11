@@ -1,6 +1,8 @@
 import json
 from pathlib import Path
 
+import pytest
+
 from mano_android_use.success_check import SuccessCheck
 from mano_android_use.run_loop import (
     TERMINAL_ERROR,
@@ -215,7 +217,8 @@ def test_stuck_on_repeated_clicks(monkeypatch):
     assert res.steps == 3
 
 
-def test_stuck_on_unchanged_screen_skips_vlm(monkeypatch):
+@pytest.mark.parametrize("auto_back", [False, True])
+def test_stuck_on_unchanged_screen_skips_vlm(monkeypatch, auto_back):
     session = _FakeSession()
     proposes = {"n": 0}
 
@@ -244,7 +247,12 @@ def test_stuck_on_unchanged_screen_skips_vlm(monkeypatch):
     # Step1 VLM click arms act_grace (once per sig); next 2 same-screen steps
     # skip BACK but may still VLM; then recover/wait; STUCK on 3rd post-grace unchanged.
     res = android_run(
-        session, "noop", max_steps=10, stuck_repeat=99, stuck_same_summary=3
+        session,
+        "noop",
+        max_steps=10,
+        stuck_repeat=99,
+        stuck_same_summary=3,
+        auto_back_recover=auto_back,
     )
     assert res.status == TERMINAL_STUCK
     assert res.steps == 6
@@ -252,7 +260,11 @@ def test_stuck_on_unchanged_screen_skips_vlm(monkeypatch):
     assert proposes["n"] == 3  # initial + 2 grace steps
     assert any(e.get("vlm_skipped") for e in session._events)
     assert res.cost_report and res.cost_report.get("vlm_skipped", 0) >= 1
-    assert session._presses and session._presses[0]["button"] == "BACK"
+    if auto_back:
+        assert session._presses and session._presses[0]["button"] == "BACK"
+    else:
+        # Default: an unchanged screen is waited out, never BACKed from.
+        assert not session._presses
     assert res.continue_hint is not None
 
 
@@ -1105,7 +1117,8 @@ def test_initial_progress_seeds_run(monkeypatch, tmp_path: Path):
     assert res.progress.get("fare_seen") or res.progress.get("goal_matched")
 
 
-def test_no_progress_early_stuck_before_budget(monkeypatch, tmp_path: Path):
+@pytest.mark.parametrize("auto_back", [False, True])
+def test_no_progress_early_stuck_before_budget(monkeypatch, tmp_path: Path, auto_back):
     """Q4r3-like: cart stage keeps clicking without cart bump → STUCK no_progress."""
     session = _FakeSession(run_dir=tmp_path)
     session._summary = "package=app.demo; labels=[商品评价,本店推荐,详情]"
@@ -1151,19 +1164,24 @@ def test_no_progress_early_stuck_before_budget(monkeypatch, tmp_path: Path):
         success_check=SuccessCheck(labels_any=["已添加2件"]),
         initial_progress={"world": {"cart_count": 1}, "cart_seen": True},
         no_progress_k=3,
+        auto_back_recover=auto_back,
     )
     assert res.status == TERMINAL_STUCK
     assert "no_progress" in res.reason
     assert res.steps < 10
-    assert any(e.get("event") == "early_stop_recover" for e in session._events)
     assert any(
         e.get("event") == "android_run_stop" and e.get("via") == "no_progress"
         for e in session._events
     )
-    assert any(p.get("button") == "BACK" for p in session._presses)
+    recovered = any(e.get("event") == "early_stop_recover" for e in session._events)
+    pressed_back = any(p.get("button") == "BACK" for p in session._presses)
+    # Default: stop and leave the screen alone. Opt-in: one BACK first.
+    assert recovered is auto_back
+    assert pressed_back is auto_back
 
 
-def test_wrong_context_early_stuck(monkeypatch, tmp_path: Path):
+@pytest.mark.parametrize("auto_back", [False, True])
+def test_wrong_context_early_stuck(monkeypatch, tmp_path: Path, auto_back):
     session = _FakeSession(run_dir=tmp_path)
     session._summary = "package=app.demo; labels=[商品评价,本店推荐]"
     session.last_xml = (
@@ -1189,10 +1207,13 @@ def test_wrong_context_early_stuck(monkeypatch, tmp_path: Path):
         stuck_repeat=99,
         context_forbid_labels=["商品评价", "本店推荐"],
         context_expect_any=["选规格"],
+        auto_back_recover=auto_back,
     )
     assert res.status == TERMINAL_STUCK
     assert "wrong_context" in res.reason
-    assert any(e.get("event") == "early_stop_recover" for e in session._events)
+    recovered = any(e.get("event") == "early_stop_recover" for e in session._events)
+    assert recovered is auto_back
+    assert bool(session._presses) is auto_back
     assert any(
         e.get("event") == "android_run_stop" and e.get("via") == "wrong_context"
         for e in session._events

@@ -313,8 +313,12 @@ Inside `android_run` (default `stuck_same_summary=3`, override with `0` / env `M
    (so ColorOS status-bar noise cannot pin an unchanged signature).
 2. **`success_check` runs before unchanged recover** (`label_index` by default — cart/fare bars survive deep headers;
    opt into full XML with `use_xml=true`). If matched → `GOAL_REACHED` without BACK.
-3. If signature **unchanged** vs previous step: **do not call VLM** — first time `BACK`
-   recover, then short wait, then `STUCK` + ResumeSpec. Exceptions: `act_grace` after
+3. If signature **unchanged** vs previous step: **do not call VLM** — short wait, then
+   `STUCK` + ResumeSpec. **No automatic system `BACK`** (default; opt in with
+   `MAU_AUTO_BACK_RECOVER=1` / `auto_back_recover=True`): a blind BACK can undo a result
+   whose frame has not rendered yet (e.g. the loading skeleton right after「加入购物车」),
+   and the BACK stack depth is unknown. The same holds for Phase S `no_progress` /
+   `wrong_context`: stop and leave the screen for the Host (`verify_cart` / `find`). Exceptions: `act_grace` after
    type/click/swipe; **`fare_seen` / `cart_seen` progress holds** (no suicide BACK — Host
    gets ResumeSpec with progress).
 4. Before VLM: try **tree-first** on the same dump — `tree_hints` and/or「quoted」labels in

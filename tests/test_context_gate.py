@@ -67,8 +67,55 @@ def _armed(k: int = 3, **kw) -> EarlyStopState:
     )
 
 
+def test_auto_back_recover_is_off_by_default(monkeypatch):
+    monkeypatch.delenv("MAU_AUTO_BACK_RECOVER", raising=False)
+    assert _armed().auto_back_recover is False
+
+
+def test_auto_back_recover_env_and_arg(monkeypatch):
+    monkeypatch.setenv("MAU_AUTO_BACK_RECOVER", "1")
+    assert _armed().auto_back_recover is True
+    # An explicit argument beats the environment.
+    assert _armed(auto_back_recover=False).auto_back_recover is False
+    monkeypatch.delenv("MAU_AUTO_BACK_RECOVER")
+    assert _armed(auto_back_recover=True).auto_back_recover is True
+
+
+def test_no_progress_stops_without_back_by_default():
+    """K misses end in a stop; the gate never asks the loop to press BACK."""
+    st = _armed(k=3, auto_back_recover=False)
+    for _ in range(2):
+        st.note_executed_act(act_class="tap_other")
+        assert st.settle_after_observe() is None
+    st.note_executed_act(act_class="tap_other")
+    assert st.settle_after_observe() == REASON_NO_PROGRESS
+    assert not st.early_recover_used
+
+
+def test_confirm_add_with_unrendered_result_never_asks_for_back():
+    """The loading frame right after confirm_add has no 已添加 yet."""
+    st = _armed(k=1, auto_back_recover=False)
+    st.note_executed_act(act_class="confirm_add")
+    assert st.settle_after_observe() == REASON_NO_PROGRESS
+    assert not st.early_recover_used
+
+
+def test_wrong_context_stops_without_back_by_default():
+    st = EarlyStopState.fresh(
+        context_forbid_labels="商品评价,本店推荐",
+        context_expect_any="选规格",
+        auto_back_recover=False,
+    )
+    assert st.note_context_observe(summary="labels=[商品评价]") is None
+    assert (
+        st.note_context_observe(summary="labels=[商品评价,本店推荐]")
+        == REASON_WRONG_CONTEXT
+    )
+    assert not st.early_recover_used
+
+
 def test_no_progress_recover_then_stuck():
-    st = _armed()
+    st = _armed(auto_back_recover=True)
     assert st.progress_gate_armed
     for _ in range(2):
         st.note_executed_act(act_class="tap_other")
@@ -82,7 +129,7 @@ def test_no_progress_recover_then_stuck():
 
 def test_verdict_waits_for_observe_not_the_act():
     """The act itself never decides: only the observe after it does."""
-    st = _armed(k=1)
+    st = _armed(k=1, auto_back_recover=True)
     st.note_executed_act(act_class="confirm_add")
     assert st.settle_after_observe() == "recover"
 
@@ -141,6 +188,7 @@ def test_context_gate_recover_then_stuck():
     st = EarlyStopState.fresh(
         context_forbid_labels="商品评价,本店推荐",
         context_expect_any="选规格",
+        auto_back_recover=True,
     )
     assert st.note_context_observe(summary="labels=[商品评价]") is None  # streak 1
     assert st.note_context_observe(summary="labels=[商品评价,本店推荐]") == "recover"

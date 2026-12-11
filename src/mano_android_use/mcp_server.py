@@ -450,8 +450,10 @@ def android_run(
     or keep cold_start=false, and pass progress_json from TaskState.progress
     (OR-seed; mau does not persist Host TaskState).
     Phase S: cart-stage no-progress (default K=3) or Host context_forbid_labels /
-    context_expect_any (comma-separated) → BACK once then STUCK (no_progress /
-    wrong_context) — do not wait for full BUDGET. Separate from success_forbid_labels.
+    context_expect_any (comma-separated) → STUCK (no_progress / wrong_context),
+    leaving the screen untouched — do not wait for full BUDGET. No automatic BACK
+    recovery by default (it can undo a result whose frame has not rendered); opt in
+    with env MAU_AUTO_BACK_RECOVER=1. Separate from success_forbid_labels.
     Phase AE: first observe runs stage↔ui preflight. On CONTEXT_MISMATCH follow
     resume.do (do not resend same goal). force_stage=true bypasses once (journaled).
     Long jobs: multiple short MCP calls or CLI `mau run` / `mau run-plan`.
