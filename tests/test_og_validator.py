@@ -376,3 +376,35 @@ def test_battery_catches_each_mutant(name, monkeypatch):
     monkeypatch.setattr(module, attr, make())
     with pytest.raises(AssertionError):
         _battery()
+
+
+# --- removal (P7a / oas.md F15) --------------------------------------------------------------------------------
+
+
+def _remove_check(progress):
+    cs = cset("meituan_cart_panel_two.xml")
+    minus = pick(cs, "cart.minus")
+    return validate(Proposal(candidate_id=minus.id), ctx(cs, progress=progress))
+
+
+def test_a_removal_is_refused_when_the_frame_was_not_assessed():
+    assert rules(_remove_check(None)) == ["invariant:remove_only_on_conflict"]
+
+
+def test_a_removal_is_refused_when_no_row_is_in_conflict():
+    """The live case: the model removed the one drink the request needed."""
+    assert rules(_remove_check(PROGRESS)) == ["invariant:remove_only_on_conflict"]
+
+
+def test_a_removal_passes_when_the_cart_holds_a_surplus_or_a_wrong_row():
+    conflict = Progress(leaves=4, satisfied=1, units_have=2, units_need=2, conflicts=1)
+    assert _remove_check(conflict).ok
+
+
+def _removal_unchecked():
+    return {k: v for k, v in inv_mod.INVARIANTS.items() if k != "remove_only_on_conflict"}
+
+
+def test_mutant_without_the_removal_invariant_the_needed_drink_can_be_removed(monkeypatch):
+    monkeypatch.setattr(inv_mod, "INVARIANTS", _removal_unchecked())
+    assert _remove_check(PROGRESS).ok  # the test above would fail: that is what catches the mutant

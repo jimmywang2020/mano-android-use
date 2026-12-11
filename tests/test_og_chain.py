@@ -396,3 +396,14 @@ def test_battery_catches_each_mutant(name, monkeypatch):
         monkeypatch.setattr(ChainPolicy, attr, make())
     with pytest.raises(AssertionError):
         _battery()
+
+
+def test_code_status_says_stale_when_a_source_file_is_newer_than_the_process():
+    from mano_android_use import mcp_server
+
+    t = mcp_server._STARTED_AT
+    fresh = mcp_server.code_status([(t - 10, "a.py")])
+    assert fresh["stale"] is False and fresh["newer_files"] == []
+    stale = mcp_server.code_status([(t - 10, "a.py"), (t + 5, "og/b.py"), (t + 9, "og/c.py")])
+    assert stale["stale"] is True and stale["newer_files"] == ["og/c.py", "og/b.py"]
+    assert mcp_server.code_status()["started_at"]  # the real scan runs without error

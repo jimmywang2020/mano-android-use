@@ -12,7 +12,7 @@ Order of checks:
    A point at least as close to a withheld (commit) control as to the candidate it would snap to is refused.
 2. ``commit`` is refused outright (it is never generated; this is the second lock).
 3. Typing: the text must be one of the candidate's ``text_options``; other acts carry no text.
-4. Invariants (invariants.py). Unknown readings never violate.
+4. Invariants (invariants.py). Unknown readings never violate, except for a removal (it needs a stated conflict).
 5. Budget: steps, wall clock, at most ``MAX_SCROLLS_IN_ROW`` scrolls in a row once the progress and
    the screen have stopped changing, and at most ``MAX_REPEAT`` identical acts at the same (known) progress.
 
@@ -206,6 +206,7 @@ def validate(p: Proposal, ctx: ValidationContext) -> Verdict:
     probe = Probe(
         brand=ctx.brand, effect=c.effect, role=c.role, option=_option_for(c, ctx),
         serves=_serves(c, ctx), target_brand=c.target_brand,
+        conflicts=None if ctx.progress is None else ctx.progress.conflicts,
     )
     rej.extend(Rejection(RULE_INVARIANT + v.invariant, v.detail) for v in check_invariants(ctx.ledger, probe))
     rej.extend(_budget(c, ctx))

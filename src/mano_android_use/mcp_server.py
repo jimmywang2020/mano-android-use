@@ -31,6 +31,26 @@ _MCP_DEFAULT_MAX_STEPS = 10
 
 _SESSION: DeviceSession | None = None
 
+_STARTED_AT = time.time()
+_SRC_ROOT = Path(__file__).resolve().parent
+
+
+def code_status(now_files: list[tuple[float, str]] | None = None) -> dict[str, Any]:
+    """Is the code in this process the code on disk? Source files newer than the process start mean no.
+
+    The server imports ``src/`` once at start, so an edit after the start is not running until the next
+    restart. ``ready`` reports this so a host can check instead of guessing.
+    """
+    files = now_files
+    if files is None:
+        files = [(p.stat().st_mtime, str(p.relative_to(_SRC_ROOT))) for p in _SRC_ROOT.rglob("*.py")]
+    newer = sorted((f for f in files if f[0] > _STARTED_AT), reverse=True)
+    return {
+        "started_at": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(_STARTED_AT)),
+        "stale": bool(newer),
+        "newer_files": [name for _, name in newer[:8]],
+    }
+
 
 def _session() -> DeviceSession:
     global _SESSION
@@ -73,7 +93,9 @@ def ready() -> str:
     AdbKeyboard; launch/tap work without it. Prefer package=/launch_app over
     browser+中文. Keep screen awake/unlocked. Full playbook: docs/agent-playbook.md.
     """
-    return _dumps(_session().ready())
+    out = _session().ready()
+    out["code"] = code_status()
+    return _dumps(out)
 
 
 @mcp.tool()

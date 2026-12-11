@@ -329,6 +329,27 @@ def test_prompt_warns_against_typing_the_brand_only_inside_a_locked_store():
         assert ("the store is already chosen" in build_prompt(ctx, shown, cut, MODE_ID).user) is expect
 
 
+def test_prompt_after_an_unreadable_answer_names_the_valid_numbers():
+    import dataclasses
+    from mano_android_use.og.validator import Rejection
+
+    ctx = _ctx_for(sheet("hot"))
+    shown, cut = shown_candidates(ctx.candidates.candidates, 40)
+    quiet = build_prompt(ctx, shown, cut, MODE_ID).user
+    assert "not one of the listed numbers" not in quiet
+    ctx = dataclasses.replace(ctx, rejected=(("", (Rejection("no_target", "x"),)),))
+    user = build_prompt(ctx, shown, cut, MODE_ID).user
+    nums = sorted(int(c.id[1:]) for c in shown)
+    assert f"(they are {nums[0]} to {nums[-1]})" in user
+
+
+def test_prompt_says_a_removal_is_refused_unless_there_is_a_surplus():
+    ctx = _ctx_for((FIX / "meituan_cart_panel_two.xml").read_text(encoding="utf8"))
+    shown, cut = shown_candidates(ctx.candidates.candidates, 40)
+    lines = [ln for ln in build_prompt(ctx, shown, cut, MODE_ID).user.splitlines() if "cart.minus" in ln]
+    assert lines and all("refused unless the cart holds a surplus" in ln for ln in lines)
+
+
 def _after_add(role):
     import dataclasses
     from mano_android_use.og.validator import ActRecord

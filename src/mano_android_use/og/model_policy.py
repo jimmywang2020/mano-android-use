@@ -32,6 +32,7 @@ from typing import Any, Protocol
 from mano_android_use.og.candidates import (
     ACTION_SWIPE,
     ACTION_TYPE,
+    EFFECT_REMOVE,
     RECOVER_PREFIX,
     SCROLL_ROLES,
     Candidate,
@@ -183,6 +184,8 @@ def _candidate_line(c: Candidate) -> str:
         parts.append(f"serves={list(c.serves)}")
     if c.action == ACTION_TYPE:
         parts.append(f'types one of {list(c.text_options)} - put the exact text in "text"')
+    if c.effect == EFFECT_REMOVE:
+        parts.append("removes one unit; refused unless the cart holds a surplus or a wrong item")
     if c.action == ACTION_SWIPE:
         parts.append("scrolls the list")
     return " | ".join(parts)
@@ -231,6 +234,13 @@ def build_prompt(ctx: PolicyContext, shown: Sequence[Candidate], cut: int, mode:
             f"Note: the store is already chosen. In its own search, typing the brand ({ctx.ledger.bind.brand.value!r}) "
             "only lists the whole menu; type a drink word to find the item."
         )
+    if any(r.rule == "no_target" for _, why in ctx.rejected for r in why):
+        nums = sorted(n for n in (number_of(c.id) for c in shown) if n is not None)
+        if nums:
+            lines.append(
+                f"Your last answer was not one of the listed numbers (they are {nums[0]} to {nums[-1]}). "
+                "Answer with a listed number only; a pixel position is not a number from the list."
+            )
     if ctx.rejected:
         lines.append("Refused earlier on this screen (do not repeat): " + "; ".join(
             f"{cid or 'no target'}: " + ", ".join(r.rule for r in why) for cid, why in ctx.rejected

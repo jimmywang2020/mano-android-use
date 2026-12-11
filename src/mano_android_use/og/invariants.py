@@ -21,6 +21,7 @@ from mano_android_use.og.oas import ROLE_STORE_ENTER
 from mano_android_use.og.readback import MISMATCH, OptionReadback
 
 EFFECT_ADD = "L0.add"
+EFFECT_REMOVE = "L0.remove"
 ROLE_CONFIRM_ADD = "cart.confirm_add"
 ROLE_SHEET_PLUS = "sheet.plus"
 ROLE_ITEM_PLUS = "item.plus"
@@ -40,6 +41,7 @@ class Probe:
     option: OptionReadback | None = None  # readback of the open sheet against the item being added
     serves: tuple[str, ...] | None = None  # obligation ids this act can advance; None = not known
     target_brand: str | None = None  # brand of the store a store-entering act would open
+    conflicts: int | None = None  # assessed leaves in conflict (surplus, wrong row, wrong brand); None = not assessed
 
 
 @dataclass(frozen=True)
@@ -73,6 +75,18 @@ def _add_serves_obligation(ledger: Ledger, probe: Probe) -> str | None:
     return None
 
 
+def _remove_only_on_conflict(ledger: Ledger, probe: Probe) -> str | None:
+    """A removal undoes work, so unlike the other invariants an unknown reading refuses it.
+
+    The cart readback marks a surplus or a wrong row as a conflict. Without one (or without any assessment)
+    there is nothing to clean up, and a removal can only take away what the request needs (P7a, F15).
+    """
+    if probe.effect == EFFECT_REMOVE and not probe.conflicts:
+        what = "the frame was not assessed" if probe.conflicts is None else "no cart row is in conflict"
+        return f"a removal needs a stated surplus or wrong row; {what}"
+    return None
+
+
 def _enter_in_scope(ledger: Ledger, probe: Probe) -> str | None:
     if probe.role == ROLE_STORE_ENTER and probe.target_brand is not None:
         if not ledger.bind.brand.matches(probe.target_brand):
@@ -85,6 +99,7 @@ INVARIANTS: dict[str, Callable[[Ledger, Probe], str | None]] = {
     "locked_before_add": _locked_before_add,
     "sheet_selection_agrees": _sheet_selection_agrees,
     "add_serves_obligation": _add_serves_obligation,
+    "remove_only_on_conflict": _remove_only_on_conflict,
     "enter_in_scope": _enter_in_scope,
 }
 
