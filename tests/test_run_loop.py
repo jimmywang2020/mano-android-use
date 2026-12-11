@@ -16,6 +16,7 @@ from mano_android_use.run_loop import (
     extract_quoted_labels,
     screen_signature,
     tree_is_sparse,
+    try_tree_shortcut,
 )
 from mano_android_use.trace_report import EVENT_STEP, load_step_spans, load_trace
 
@@ -501,6 +502,61 @@ def test_system_button_press_alias(monkeypatch):
 
 def test_quoted_labels_and_screen_signature():
     assert extract_quoted_labels('打开「设置」然后点"蓝牙"') == ["设置", "蓝牙"]
+
+
+_GOAL_B = (
+    "店内搜框已开：搜「冰美式」（输入，或点历史搜索里的「冰美式」），点「标准美式」的"
+    "「选规格」，温度选「冰」，点「加入购物车」。成功见「已添加1件」。"
+)
+_GOAL_C = (
+    "在店内搜索框里换搜「拿铁」（清除旧关键词后输入，或点历史搜索里的「冰拿铁」），"
+    "点「生椰拿铁（原创）」的「选规格」，温度选「冰」，点「加入购物车」。成功须「已添加2件」。"
+)
+
+
+def test_typed_search_keyword_is_not_a_tap_hint():
+    """f3b-d: 换搜「拿铁」 became a hint and tapped hot-search 花生拿铁."""
+    labels = extract_quoted_labels(_GOAL_C, max_labels=8)
+    assert "拿铁" not in labels
+    assert "冰拿铁" in labels  # the history chip is a real control
+    assert labels[:2] == ["冰拿铁", "生椰拿铁（原创）"]
+    assert extract_quoted_labels("店头点顶栏「搜索」（放大镜）") == ["搜索"]
+    assert extract_quoted_labels("输入「冰美式」后搜索") == []
+    assert extract_quoted_labels("点历史搜索「冰拿铁」") == ["冰拿铁"]
+
+
+def test_goal_b_keeps_history_chip_but_not_typed_keyword():
+    labels = extract_quoted_labels(_GOAL_B, max_labels=8)
+    # 冰美式 appears twice: typed (skipped) and as a history chip (kept, once).
+    assert labels.count("冰美式") == 1
+    assert labels[0] == "冰美式"
+    assert {"标准美式", "选规格", "冰", "加入购物车"} <= set(labels)
+
+
+def test_c_goal_hint_hits_history_chip_not_hot_search_chip():
+    """Replay of the f3 search page: hot search 花生拿铁 sits above history 冰拿铁."""
+    from mano_android_use.tree import resolve_tap_target
+
+    xml = """<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
+<hierarchy rotation="0">
+  <node class="f" package="com.sankuai.meituan" bounds="[0,0][1080,2400]">
+    <node class="t" text="热门搜索" bounds="[40,280][300,330]" package="com.sankuai.meituan"/>
+    <node class="a" text="花生拿铁" clickable="true" bounds="[40,520][520,610]"
+          package="com.sankuai.meituan"/>
+    <node class="t" text="历史搜索" bounds="[40,1500][300,1550]" package="com.sankuai.meituan"/>
+    <node class="a" text="冰拿铁" clickable="true" bounds="[40,1600][300,1690]"
+          package="com.sankuai.meituan"/>
+  </node>
+</hierarchy>
+"""
+    session = _FakeSession()
+    session.last_xml = xml
+    session.last_package = "com.sankuai.meituan"
+    cands = collect_tree_candidates(_GOAL_C)
+    hit = try_tree_shortcut(session, cands)
+    assert hit is not None
+    assert hit["query"] == "冰拿铁"
+    assert (hit["x"], hit["y"]) == (170, 1645)
     assert collect_tree_candidates('打开「设置」', ["蓝牙"]) == ["蓝牙", "设置"]
     sig_a = screen_signature(package="a", summary="package=a; labels=[x]")
     sig_b = screen_signature(package="a", summary="package=a; labels=[x]")

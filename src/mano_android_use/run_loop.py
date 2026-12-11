@@ -795,11 +795,29 @@ def resolve_stuck_same_summary(value: int | None = None) -> int:
     return _DEFAULT_STUCK_SAME
 
 
+# 「X」 right after 搜/换搜/搜索/输入 is text to TYPE, not a control to tap. As a tap
+# hint it substring-matches unrelated chips (「拿铁」 → hot-search 花生拿铁, which then
+# runs the wrong search and pollutes the search history). 「历史搜索里的「X」」 is a
+# real chip and stays a hint.
+_TYPED_KEYWORD_PREFIX_RE = re.compile(r"(?:搜索?|输入|键入)\s*$")
+
+
+def _is_typed_keyword(goal: str, start: int) -> bool:
+    window = goal[max(0, start - 6) : start]
+    return bool(_TYPED_KEYWORD_PREFIX_RE.search(window)) and "历史" not in window
+
+
 def extract_quoted_labels(goal: str, *, max_labels: int = 4) -> list[str]:
-    """Pull short quoted labels from goal for tree-first find."""
+    """Pull short quoted labels from goal for tree-first find.
+
+    Quoted text that the goal says to type (搜「X」/ 换搜「X」/ 输入「X」) is skipped:
+    it is a search keyword, not something to tap.
+    """
     out: list[str] = []
     seen: set[str] = set()
     for m in _QUOTED_LABEL_RE.finditer(goal or ""):
+        if _is_typed_keyword(goal or "", m.start()):
+            continue
         lab = (m.group(1) or "").strip()
         if not lab or lab in seen:
             continue
