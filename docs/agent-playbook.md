@@ -383,11 +383,13 @@ Use `observe` → `find` / `tap` / `swipe` / `type_text` / `press_button` for:
 ```bash
 adb pair <配对IP>:<配对端口> <配对码>
 adb connect <连接IP>:<连接端口>
-export MANO_DEVICE_SERIAL=<连接IP>:<连接端口>
+eval "$(bash scripts/resolve-adb-serial.sh)"   # CLI shell only — do not pin ip:port in MCP env
 uv run mau ready
 ```
 
-Update `~/.cursor/mcp.json` `env.MANO_DEVICE_SERIAL` the same way; bump `MCP_REV` if tools look stale.
+MCP: keep `command` = `scripts/mau-mcp-with-mumu.sh` and **omit** `env.MANO_DEVICE_SERIAL`
+(wrapper re-resolves on each start; pinned wireless ports go stale). After reconnect /
+port change, **Reload MCP** (optional: bump `MCP_REV` if Cursor’s tool cache looks stuck).
 
 ## Cost / timing (always surface to the human)
 

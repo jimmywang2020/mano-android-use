@@ -6,6 +6,13 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
+# Cursor / agent-host often inject HTTP(S)_PROXY / ALL_PROXY / SOCKS* into child
+# processes. adb and u2 then fail (ready → ok:false or opaque "Error executing tool").
+# Clear them for this MCP process only; do not touch the parent IDE env.
+unset HTTP_PROXY HTTPS_PROXY ALL_PROXY http_proxy https_proxy all_proxy \
+  SOCKS_PROXY SOCKS5_PROXY socks_proxy socks5_proxy \
+  GIT_HTTP_PROXY GIT_HTTPS_PROXY 2>/dev/null || true
+
 # Prefer project venv / uv-managed binary when present.
 if [[ -x "$ROOT/.venv/bin/mau-mcp" ]]; then
   MAU_MCP="$ROOT/.venv/bin/mau-mcp"

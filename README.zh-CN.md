@@ -68,11 +68,12 @@ USB / 无线真机：
 
 ```bash
 adb devices
-export MANO_DEVICE_SERIAL=<adb devices 中的串号>   # 如 192.168.x.x:port
+eval "$(bash scripts/resolve-adb-serial.sh)"   # 推荐 — 或仅在本 shell export MANO_DEVICE_SERIAL=ip:port
 ```
 
-无线调试**端口会变**；重连后请更新 `MANO_DEVICE_SERIAL`（及 MCP 环境变量）。推荐 MCP 使用
-`scripts/mau-mcp-with-mumu.sh`，每次启动自动解析串号。
+无线调试**端口会变**。CLI：重连后重新 `resolve-adb-serial.sh`。MCP：用
+`scripts/mau-mcp-with-mumu.sh`（**不要**在 MCP `env` 写死 `MANO_DEVICE_SERIAL`），
+端口变更后 **Reload MCP** 以重新解析。
 
 ---
 

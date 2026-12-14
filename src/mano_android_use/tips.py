@@ -13,7 +13,7 @@ PLAYBOOK_LINES: tuple[str, ...] = (
     "Prefer package= (warm ensure) or launch_app (cold) when the app is installed; avoid browser+中文 type.",
     "Call ready before Chinese type_text; if text_backend.available is false, install OpenATX AdbKeyboard.",
     "APK install / ColorOS「继续安装」dialogs: use observe+tap or a human — not android_run.",
-    "Keep the screen awake and unlocked; wireless ADB ports change — refresh MANO_DEVICE_SERIAL.",
+    "Keep the screen awake and unlocked; wireless ADB ports change — CLI: eval \"$(bash scripts/resolve-adb-serial.sh)\"; MCP: mau-mcp-with-mumu.sh (no pinned MANO_DEVICE_SERIAL) then Reload MCP.",
     "NEED_HUMAN / BLOCKED_BY_POLICY on payment UI is expected; do not force taps.",
     "Optional faster observe: uv sync --extra u2 and MAU_OBSERVE_BACKEND=u2 (ADB fallback if agent down). Default remains ADB.",
 )

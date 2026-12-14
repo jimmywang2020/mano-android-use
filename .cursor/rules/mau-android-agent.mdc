@@ -19,7 +19,7 @@ When controlling Android via this repo's MCP (`mano-android-use` / `mau`):
 7. APK install / ColorOS「继续安装」dialogs: handle with `observe`+`tap` or ask the human — not as an `android_run` goal.
 8. If the screen is off, wake/unlock first; `android_run` only tries one `KEYCODE_WAKEUP`.
 9. On `NEED_HUMAN` / `BLOCKED_BY_POLICY` for payment UI, stop.
-10. Wireless ADB: if connect fails, re-pair/connect and refresh `MANO_DEVICE_SERIAL` (ports change). Prefer MCP L0 over shell `adb input tap` so safety + journal apply.
+10. Wireless ADB: ports change — re-pair/connect, then CLI `eval "$(bash scripts/resolve-adb-serial.sh)"` or **Reload MCP** (`mau-mcp-with-mumu.sh`; never pin `MANO_DEVICE_SERIAL` in MCP env). Prefer MCP L0 over shell `adb input tap` so safety + journal apply.
 11. After every `android_run` / `android_run_plan`, **tell the user the cost**: quote `cost_report.narrative` (or summarize totals). Explain who spent time — `observe` (ADB tree/screenshot), `grounder` (VLM, also all tokens), `act` (tap/type/swipe). For plans, also list each stage’s `total_ms` / tokens / `dominant_phase`. When resuming, also surface `progress` / `resume.do` briefly so the user sees why the next short run is safe (no cold start).
 
 Full playbook: [docs/agent-playbook.md](docs/agent-playbook.md).

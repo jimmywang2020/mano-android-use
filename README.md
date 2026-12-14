@@ -71,12 +71,12 @@ USB / wireless phone:
 
 ```bash
 adb devices
-export MANO_DEVICE_SERIAL=<serial from adb devices>   # e.g. 192.168.x.x:port
+eval "$(bash scripts/resolve-adb-serial.sh)"   # preferred — or export MANO_DEVICE_SERIAL=ip:port for this shell
 ```
 
-Wireless debug **ports change**; refresh `MANO_DEVICE_SERIAL` (and MCP env) after
-reconnect. Prefer MCP command `scripts/mau-mcp-with-mumu.sh` so serial is
-re-resolved on each MCP start.
+Wireless debug **ports change**. For CLI, re-run `resolve-adb-serial.sh` after
+reconnect. For MCP, use `scripts/mau-mcp-with-mumu.sh` (**do not** pin
+`MANO_DEVICE_SERIAL` in MCP `env`) and **Reload MCP** so it re-resolves.
 
 ---
 

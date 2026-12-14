@@ -93,9 +93,35 @@ def ready() -> str:
     AdbKeyboard; launch/tap work without it. Prefer package=/launch_app over
     browser+中文. Keep screen awake/unlocked. Full playbook: docs/agent-playbook.md.
     """
-    out = _session().ready()
-    out["code"] = code_status()
-    return _dumps(out)
+    # Breadcrumb: Cursor often surfaces only "Error executing tool ready"; this
+    # proves the handler was entered even when the host drops the body.
+    try:
+        breadcrumb = Path(os.getenv("MAU_RUNS_DIR", "runs")) / "_mcp_ready_entered.txt"
+        breadcrumb.parent.mkdir(parents=True, exist_ok=True)
+        breadcrumb.write_text(f"{time.time():.3f}\n", encoding="utf-8")
+    except OSError:
+        pass
+    try:
+        out = _session().ready()
+        out["code"] = code_status()
+        return _dumps(out)
+    except Exception as exc:  # noqa: BLE001 — never let Python MCP hide the cause
+        import traceback
+
+        err = {
+            "ok": False,
+            "ready": False,
+            "error": str(exc)[:800],
+            "traceback": traceback.format_exc()[-2000:],
+            "code": code_status(),
+        }
+        try:
+            Path(os.getenv("MAU_RUNS_DIR", "runs")).joinpath("_mcp_ready_error.txt").write_text(
+                _dumps(err), encoding="utf-8"
+            )
+        except OSError:
+            pass
+        return _dumps(err)
 
 
 @mcp.tool()
