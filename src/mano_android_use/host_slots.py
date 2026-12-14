@@ -26,6 +26,8 @@ DEFAULT_BANNED_HINTS_ON_ACQUIRE_DONE = ("已添加", "去结算", "马上抢", "
 
 # Phase AF affordance ids (chrome-level; Host supplies SKU needles).
 AFF_ENTER_STORE = "enter_store"
+AFF_WAIMAI_CHANNEL = "waimai_channel"
+AFF_BRAND_TOPBAR_SEARCH = "brand_topbar_search"
 AFF_OPEN_SEARCH = "open_search"
 AFF_ACQUIRE_SKU = "acquire_sku"
 AFF_DISMISS_SHEET = "dismiss_sheet"
@@ -410,6 +412,42 @@ def pick_affordance(
             return AFF_OPEN_SEARCH  # skip/early GOAL path
         return AFF_OPEN_SEARCH
     if kind == "a":
+        # Fixed arrive: 外卖频道 → 顶栏搜品牌 → 点店卡 (forbid kingkong/promo).
+        blob = snap["blob"]
+        strong = ("请输入商品名" in blob and "请输入商家或商品名称" not in blob) or (
+            "商家背景墙" in blob and ("外送" in blob or "自取" in blob)
+        )
+        if strong:
+            return AFF_ENTER_STORE
+        if "请输入商家或商品名称" in blob or (
+            "特价饮品" not in blob and "起送" in blob and _candidate_by_id(slot, AFF_ENTER_STORE)
+        ):
+            # Waimai feed / brand-result list: top-bar type then tap store row.
+            chrome = {
+                "外卖",
+                "搜索",
+                "请输入商家或商品名称",
+                "起送",
+                "选规格",
+                "加入购物车",
+            }
+            brand_needles = [h for h in slot.hints if h and h not in chrome]
+            on_results = bool(
+                brand_needles
+                and _needles_visible(blob, brand_needles)
+                and "起送" in blob
+                and "特价饮品" not in blob
+                and "请输入商家或商品名称" not in blob
+            )
+            if on_results and _candidate_by_id(slot, AFF_ENTER_STORE):
+                return AFF_ENTER_STORE
+            if _candidate_by_id(slot, AFF_BRAND_TOPBAR_SEARCH):
+                return AFF_BRAND_TOPBAR_SEARCH
+        if "外卖" in blob and "请输入商家或商品名称" not in blob:
+            if _candidate_by_id(slot, AFF_WAIMAI_CHANNEL):
+                return AFF_WAIMAI_CHANNEL
+        if _candidate_by_id(slot, AFF_BRAND_TOPBAR_SEARCH):
+            return AFF_BRAND_TOPBAR_SEARCH
         return AFF_ENTER_STORE
     if kind == "d":
         return AFF_VERIFY_CART
@@ -497,6 +535,74 @@ def _stage_overrides_for_affordance(
         return (
             slot.goal,
             list(slot.hints),
+            dict(slot.done_when or {}),
+        )
+    if aff == AFF_WAIMAI_CHANNEL:
+        return (
+            "点首页「外卖」进入美团外卖频道，直到顶栏出现「请输入商家或商品名称」。"
+            "不要点金刚分类、特价饮品、运营大卡或拼单。不要支付。",
+            ["外卖", "请输入商家或商品名称"],
+            {
+                "package": (slot.done_when or {}).get("package") or slot.package,
+                "labels_any": ["请输入商家或商品名称"],
+                "forbid_labels": ["立即支付", "确认支付", "特价饮品"],
+            },
+        )
+    if aff == AFF_BRAND_TOPBAR_SEARCH:
+        chrome = {
+            "外卖",
+            "搜索",
+            "请输入商家或商品名称",
+            "起送",
+            "选规格",
+            "加入购物车",
+        }
+        brand_needles = [h for h in (sku2_needles or []) if str(h).strip()]
+        if not brand_needles:
+            brand_needles = [h for h in slot.hints if h and h not in chrome]
+        brand = brand_needles[0] if brand_needles else "目标品牌"
+        # f3n: bare 起送/品牌( on waimai feed is vacuous — forbid kingkong/feed chrome
+        # and in-store arrive labels (those belong to enter_store only).
+        return (
+            f"外卖页只点顶栏「请输入商家或商品名称」，输入「{brand}」并搜索；"
+            f"须见搜结果店列「{brand}(…店)」后停。附近商家 feed 的起送/店名不算搜成。"
+            f"禁止金刚分类/特价饮品/运营大卡/拼单。不要进店、不要支付。"
+            f"不要以请输入商品名/商家背景墙为本枪成功。",
+            ["请输入商家或商品名称", brand],
+            {
+                "package": (slot.done_when or {}).get("package") or slot.package,
+                "labels_any": [f"{brand}("],
+                "forbid_labels": [
+                    "立即支付",
+                    "确认支付",
+                    "特价饮品",
+                    "请输入商家或商品名称",
+                    "美食",
+                    "拼好饭",
+                    "限时秒杀",
+                    "猜你想搜",
+                    "请输入商品名",
+                    "商家背景墙",
+                ],
+            },
+        )
+    if aff == AFF_ENTER_STORE:
+        chrome = {
+            "外卖",
+            "搜索",
+            "请输入商家或商品名称",
+            "起送",
+            "选规格",
+            "加入购物车",
+        }
+        brand_needles = [h for h in (sku2_needles or []) if str(h).strip()]
+        if not brand_needles:
+            brand_needles = [h for h in slot.hints if h and h not in chrome]
+        brand = brand_needles[0] if brand_needles else "目标品牌"
+        return (
+            f"在顶栏搜「{brand}」的店列中点任意一家「{brand}(…店)」进店；"
+            f"须见「请输入商品名」或「商家背景墙」+「外送/自取」。不要点金刚/特价饮品/拼单。不要支付。",
+            [brand, f"{brand}("] if brand != "目标品牌" else [brand],
             dict(slot.done_when or {}),
         )
     return slot.goal, list(slot.hints), dict(slot.done_when or {})

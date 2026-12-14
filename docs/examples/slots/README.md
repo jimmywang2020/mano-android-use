@@ -19,7 +19,8 @@ while True:
 
 | File | App |
 |------|-----|
-| [`meituan-dual-drink.slots.json`](meituan-dual-drink.slots.json) | Meituan dual cart |
+| [`meituan-dual-drink.slots.json`](meituan-dual-drink.slots.json) | Meituan dual cart（A=外卖顶栏搜品牌） |
+| [`meituan-luckin-dual-drink.slots.json`](meituan-luckin-dual-drink.slots.json) | 瑞幸双杯针（顶栏搜瑞幸咖啡） |
 | [`meituan-guotiao-under25.slots.json`](meituan-guotiao-under25.slots.json) | Meituan 粿条≤25 cart (Phase U) |
 | [`didi-airport-fare.slots.json`](didi-airport-fare.slots.json) | DiDi airport fare |
 

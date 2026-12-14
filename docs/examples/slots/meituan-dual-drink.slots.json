@@ -1,23 +1,76 @@
 {
   "id": "meituan-dual-drink-slots",
-  "description": "Host SlotSpec dual-drink. Phase AF Y-thin: wall ≲220s then ≤100s; A→A1→B→C→verify (≤5 android_run). pick_affordance: C=dismiss/list_tap first; type_replace only if sku2_absent. A DONE=strong arrive. A1=顶栏搜索. B→C 0×find; L0=0; echo resume.do; immediate next run.",
+  "description": "Host SlotSpec dual-drink. Phase AF Y-thin: wall ≲220s then ≤100s; A→A1→B→C→verify (≤5 android_run). A fixed=外卖顶栏搜品牌→点店卡 (forbid 金刚/特价饮品/拼单). pick_affordance: A=waimai_channel|brand_topbar_search|enter_store; C=dismiss/list_tap first; type_replace only if sku2_absent. A DONE=strong arrive. A1=店内顶栏搜索. B→C 0×find; L0=0; echo resume.do; immediate next run.",
   "slots": [
     {
       "id": "A_enter_store",
       "package": "com.sankuai.meituan",
       "max_steps": 10,
-      "hints": ["外卖", "搜索", "柠檬茶"],
-      "goal": "打开美团外卖，搜索品牌/品类并进入目标店（须见「请输入商品名」，或「商家背景墙」且「外送/自取」）。列表「堂食店」徽章不算到店；便利店/超市不算目标咖啡店。不要为进店点「外送」露菜单「选规格」。tree_hints 不要放「选规格」。不要支付。",
+      "hints": ["外卖", "请输入商家或商品名称", "柠檬茶"],
+      "goal": "进店固定路径：进美团外卖后只点顶栏「请输入商家或商品名称」搜品牌/品类（hints 第三项），再点任意「品牌(…店)」进店。须见「请输入商品名」或「商家背景墙」+「外送/自取」。禁止金刚分类、特价饮品、运营大卡、拼单。列表「堂食店」/便利店/超市不算。不要为进店点「外送」露「选规格」。不要支付。",
       "done_when": {
         "package": "com.sankuai.meituan",
-        "labels_any": ["请输入商品名", "商家背景墙", "外送", "自取"],
-        "forbid_labels": ["立即支付", "确认支付"]
+        "labels_any": ["请输入商品名", "商家背景墙"],
+        "forbid_labels": ["立即支付", "确认支付", "特价饮品", "请输入商家或商品名称"]
       },
-      "affordances": ["type_query", "tap_other", "navigate_back"],
+      "affordances": ["waimai_channel", "brand_topbar_search", "enter_store", "type_query", "tap_other"],
+      "candidates": [
+        {
+          "id": "waimai_channel",
+          "goal": "点首页「外卖」进入外卖频道，直到顶栏「请输入商家或商品名称」。不要点金刚/特价饮品/拼单。不要支付。",
+          "hints": ["外卖", "请输入商家或商品名称"],
+          "done_when": {
+            "package": "com.sankuai.meituan",
+            "labels_any": ["请输入商家或商品名称"],
+            "forbid_labels": ["立即支付", "确认支付", "特价饮品"]
+          }
+        },
+        {
+          "id": "brand_topbar_search",
+          "goal": "外卖页只点顶栏「请输入商家或商品名称」，输入品牌/品类并搜索；须见搜结果店列「品牌(…店)」后停。附近商家 feed 上的起送/店名不算搜成。禁止金刚/特价饮品/运营大卡/拼单。不要进店、不要支付。不要以请输入商品名/商家背景墙为本枪成功。",
+          "hints": ["请输入商家或商品名称", "柠檬茶"],
+          "done_when": {
+            "package": "com.sankuai.meituan",
+            "labels_any": ["柠檬茶("],
+            "forbid_labels": [
+              "立即支付",
+              "确认支付",
+              "特价饮品",
+              "请输入商家或商品名称",
+              "美食",
+              "拼好饭",
+              "限时秒杀",
+              "猜你想搜",
+              "请输入商品名",
+              "商家背景墙"
+            ]
+          }
+        },
+        {
+          "id": "enter_store",
+          "goal": "在顶栏搜出的店列中点任意目标店卡进店；须「请输入商品名」或「商家背景墙」+「外送/自取」。不要点更多好价/单品促销卡、金刚/特价饮品/拼单。不要支付。",
+          "hints": ["柠檬茶("],
+          "done_when": {
+            "package": "com.sankuai.meituan",
+            "labels_any": ["请输入商品名", "商家背景墙"],
+            "forbid_labels": [
+              "立即支付",
+              "确认支付",
+              "特价饮品",
+              "请输入商家或商品名称",
+              "美食",
+              "拼好饭",
+              "限时秒杀",
+              "猜你想搜"
+            ]
+          }
+        }
+      ],
       "host_notes": {
-        "tree_hints": ["外卖", "搜索", "柠檬茶"],
-        "never_hints": ["选规格", "堂食店"],
-        "phase_ad": "A DONE=strong arrive; wrong_store 便利店/超市 ≠ arrive; next=A1 unless 请输入商品名 visible"
+        "tree_hints": ["外卖", "请输入商家或商品名称", "柠檬茶"],
+        "never_hints": ["选规格", "堂食店", "特价饮品", "甜点饮品"],
+        "dont": ["kingkong_category", "promo_tile", "拼单", "特价饮品"],
+        "phase_ad": "A fixed=外卖顶栏搜品牌; Host may N× short guns via pick_affordance; strong arrive; next=A1 unless 请输入商品名 visible"
       }
     },
     {

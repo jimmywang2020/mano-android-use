@@ -5,10 +5,13 @@ from __future__ import annotations
 from pathlib import Path
 
 from mano_android_use.host_slots import (
+    AFF_BRAND_TOPBAR_SEARCH,
     AFF_DISMISS_SHEET,
+    AFF_ENTER_STORE,
     AFF_LIST_TAP,
     AFF_NEED_FIND,
     AFF_TYPE_REPLACE,
+    AFF_WAIMAI_CHANNEL,
     SlotSpec,
     build_android_run_args,
     build_stage_from_ui,
@@ -20,6 +23,7 @@ from mano_android_use.host_slots import (
     slot_peek,
     slots_from_plan_stages,
 )
+from mano_android_use.success_check import SuccessCheck, evaluate_success
 
 ROOT = Path(__file__).resolve().parents[1]
 SLOTS = ROOT / "docs" / "examples" / "slots"
@@ -184,3 +188,126 @@ def test_pick_affordance_c_list_first_y_thin():
     )
     assert "不要改搜" in args.goal
     assert args.tree_hints[0] == "奶茶"
+
+
+def test_pick_affordance_a_fixed_waimai_topbar_brand():
+    """Arrive: home→外卖频道→顶栏搜品牌→点店卡 (not kingkong/promo)."""
+    graph = load_slot_graph(SLOTS / "meituan-dual-drink.slots.json")
+    a = next(s for s in graph.slots if s.id == "A_enter_store")
+    assert {c["id"] for c in a.candidates} >= {
+        "waimai_channel",
+        "brand_topbar_search",
+        "enter_store",
+    }
+    assert pick_affordance(a, "美团首页 外卖 超市") == AFF_WAIMAI_CHANNEL
+    assert (
+        pick_affordance(a, "请输入商家或商品名称 附近商家 综合排序")
+        == AFF_BRAND_TOPBAR_SEARCH
+    )
+    assert (
+        pick_affordance(a, "柠檬茶(某某店) 起送20 免配送费") == AFF_ENTER_STORE
+    )
+    assert (
+        pick_affordance(a, "商家背景墙 瑞幸咖啡 外送 自取") == AFF_ENTER_STORE
+    )
+    stage = build_stage_from_ui(
+        a, "请输入商家或商品名称 附近商家", affordance=AFF_BRAND_TOPBAR_SEARCH
+    )
+    assert "请输入商家或商品名称" in stage.goal
+    assert "金刚" in stage.goal or "特价饮品" in stage.goal
+    assert "柠檬茶" in stage.tree_hints
+
+    luckin = load_slot_graph(SLOTS / "meituan-luckin-dual-drink.slots.json")
+    la = next(s for s in luckin.slots if s.id == "A_enter_store")
+    assert "瑞幸咖啡" in la.hints
+    assert pick_affordance(la, "请输入商家或商品名称") == AFF_BRAND_TOPBAR_SEARCH
+    brand_stage = build_stage_from_ui(
+        la, "请输入商家或商品名称", affordance=AFF_BRAND_TOPBAR_SEARCH
+    )
+    assert "瑞幸咖啡" in brand_stage.goal
+    assert "瑞幸咖啡" in brand_stage.tree_hints
+
+
+def test_brand_topbar_search_done_when_rejects_waimai_feed_f3n():
+    """f3n: feed 起送/瑞幸咖啡( + 金刚 ≠ brand_topbar_search DONE; 搜结果店列才算。
+
+    Also: search gun must not hang in-store arrive labels (请输入商品名/商家背景墙)
+    — those belong to enter_store only (avoids explore-on-list STUCK).
+    """
+    luckin = load_slot_graph(SLOTS / "meituan-luckin-dual-drink.slots.json")
+    a = next(s for s in luckin.slots if s.id == "A_enter_store")
+    brand_cand = next(c for c in a.candidates if c["id"] == "brand_topbar_search")
+    enter_cand = next(c for c in a.candidates if c["id"] == "enter_store")
+    brand_dw = brand_cand["done_when"]
+    assert "起送" not in (brand_dw.get("labels_any") or [])
+    assert "瑞幸咖啡(" in (brand_dw.get("labels_any") or [])
+    for feed_fp in ("美食", "拼好饭", "限时秒杀", "猜你想搜"):
+        assert feed_fp in (brand_dw.get("forbid_labels") or [])
+    for arrive in ("请输入商品名", "商家背景墙"):
+        assert arrive in (brand_dw.get("forbid_labels") or [])
+        assert arrive not in (brand_dw.get("labels_any") or [])
+
+    check = SuccessCheck.from_mapping(brand_dw)
+    assert check is not None
+
+    # Vacuous feed (f3n): nearby Luckin + kingkong — must NOT pass.
+    feed = evaluate_success(
+        check,
+        package="com.sankuai.meituan",
+        summary=(
+            "labels=[美食, 拼好饭, 秒杀, 限时秒杀中, 瑞幸咖啡(稻兴环球科创中心店), "
+            "起送, ¥20, 免配送费]"
+        ),
+        xml="",
+    )
+    assert not feed.ok
+    assert any("forbid_labels present" in r for r in feed.reasons)
+
+    # Suggest page after opening search box — not results yet.
+    suggest = evaluate_success(
+        check,
+        package="com.sankuai.meituan",
+        summary="labels=[茶百道, 搜索, 猜你想搜, 瑞幸, 瑞幸咖啡, 历史搜索]",
+        xml="",
+    )
+    assert not suggest.ok
+
+    # True brand search results store list — no feed/kingkong chrome.
+    results = evaluate_success(
+        check,
+        package="com.sankuai.meituan",
+        summary=(
+            "labels=[瑞幸咖啡, 更多好价, 瑞幸咖啡(甲岸美生智谷店), 月售, 600+, "
+            "起送, ¥20, 免配送费, 1.3km]"
+        ),
+        xml="",
+    )
+    assert results.ok
+
+    # build_stage_from_ui must echo the same non-vacuous success_check.
+    stage = build_stage_from_ui(
+        a, "请输入商家或商品名称 附近商家", affordance=AFF_BRAND_TOPBAR_SEARCH
+    )
+    sc = stage.success_check
+    assert "瑞幸咖啡(" in (sc.get("labels_any") or [])
+    assert "起送" not in (sc.get("labels_any") or [])
+    assert "美食" in (sc.get("forbid_labels") or [])
+    assert "请输入商品名" in (sc.get("forbid_labels") or [])
+
+    # enter_store still owns strong arrive; search results alone ≠ enter DONE.
+    enter_check = SuccessCheck.from_mapping(enter_cand["done_when"])
+    assert enter_check is not None
+    assert not evaluate_success(
+        enter_check,
+        package="com.sankuai.meituan",
+        summary=(
+            "labels=[瑞幸咖啡(甲岸美生智谷店), 起送, ¥20, 更多好价]"
+        ),
+        xml="",
+    ).ok
+    assert evaluate_success(
+        enter_check,
+        package="com.sankuai.meituan",
+        summary="labels=[商家背景墙, 瑞幸咖啡, 外送, 自取]",
+        xml="",
+    ).ok

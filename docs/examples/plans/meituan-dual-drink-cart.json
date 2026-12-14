@@ -1,7 +1,7 @@
 {
   "id": "meituan-dual-drink-cart",
   "role": "production",
-  "description": "PRODUCTION Meituan dual-SKU. Phase AD: A→A1→B→C→verify. C=dismiss sheet then list-tap 2nd SKU (type-replace only if ABSENT). A2 default skip. No SKU hints on store header. Wall ≤100s. Cursor: N× short android_run via slots.",
+  "description": "PRODUCTION Meituan dual-SKU. A fixed=外卖顶栏搜品牌→点店卡 (forbid 金刚/特价饮品/拼单). A→A1→B→C→verify. C=dismiss then list-tap (type-replace only if ABSENT). A2 default skip. Wall ≤100s. Cursor: N× short android_run via slots.",
   "goal_card": {
     "intent": "点两杯饮品并停在可结算购物车",
     "params": {
@@ -18,12 +18,12 @@
       "id": "A_enter_store",
       "package": "com.sankuai.meituan",
       "max_steps": 10,
-      "tree_hints": ["外卖", "搜索", "柠檬茶"],
-      "goal": "打开美团外卖，搜索「柠檬茶」并进入目标店（须「请输入商品名」或「商家背景墙」+「外送/自取」；列表「堂食店」/便利店/超市不算）。不要为进店点外送露菜单选规格。不要支付。",
+      "tree_hints": ["外卖", "请输入商家或商品名称", "柠檬茶"],
+      "goal": "进店固定：进外卖后只点顶栏「请输入商家或商品名称」搜柠檬茶，再点店卡进店（须「请输入商品名」或「商家背景墙」+「外送/自取」）。禁止金刚/特价饮品/拼单。堂食店/便利店/超市不算。不要支付。",
       "success_check": {
         "package": "com.sankuai.meituan",
-        "labels_any": ["请输入商品名", "商家背景墙", "外送", "自取"],
-        "forbid_labels": ["立即支付", "确认支付"]
+        "labels_any": ["请输入商品名", "商家背景墙"],
+        "forbid_labels": ["立即支付", "确认支付", "特价饮品", "请输入商家或商品名称"]
       }
     },
     {

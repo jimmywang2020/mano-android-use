@@ -59,10 +59,14 @@ verify_cart(sku_keys=标准美式,全冰经典拿铁, forbid=生椰拿铁, min_c
 
 **Phase AF Y-thin（API 强制；闸保留；冲 ≲220s 再 ≤100s，≤5 枪）：**
 
-1. **A** 搜品牌/品类 **强到店**（hints `外卖,搜索,<品牌>` — **禁止**「选规格」/「堂食店」；便利店/超市 ≠ 目标店）→ 须「请输入商品名」或「商家背景墙」+「外送/自取」。**不要** A2。  
+1. **A 进店固定「外卖顶栏搜品牌」**（`pick_affordance`：`waimai_channel` → `brand_topbar_search` → `enter_store`）  
+   - 进外卖后 **只**点顶栏「请输入商家或商品名称」type 品牌/品类 → 店列「起送」→ 点「品牌(…店)」。  
+   - **禁止**金刚分类、特价饮品、运营大卡、拼单、feed 瓷砖碰运气。  
+   - DONE = **强到店**：「请输入商品名」或「商家背景墙」+「外送/自取」（**禁止**「选规格」/「堂食店」；便利店/超市 ≠ 目标店）。**不要** A2。  
+   - 瑞幸针：[`../examples/slots/meituan-luckin-dual-drink.slots.json`](../examples/slots/meituan-luckin-dual-drink.slots.json)。  
 2. **A1** 店头点顶栏「搜索」直到「请输入商品名」— hints **只有** `搜索`（已见搜框则 skip）。  
 3. **B** type-in-run 第一杯 → `已添加1件`  
-4. **C** `pick_affordance`：**关弹层 → list_tap**；仅 `sku2_absent` 才 `type_replace` → `已添加2件`；B→C **0×find**；禁 L0；同 done_when ≤2 枪  
+4. **C** `pick_affordance`：**关弹层 → list_tap**；仅 `sku2_absent` 才 `type_replace`（脏框先清再输）→ `已添加2件`；B→C **0×find**；禁 L0；同 done_when ≤2 枪  
 5. **D** 一次 `verify_cart` → 停支付前  
 
 每枪：读 `context.ui` → `host_slots.pick_affordance` → `build_stage_from_ui`；mismatch/`GOAL` 后 **结构 echo `resume.do`**。mau：`P-c:type_while_list_ready` 软拒默认改搜；弹层开时不变屏 **不 BACK**；`dont: L0_main_loop`。Host gap ≪60s。
@@ -72,7 +76,7 @@ verify_cart(sku_keys=标准美式,全冰经典拿铁, forbid=生椰拿铁, min_c
 **主路径：** A 到店 → A1 开搜 → B 第一杯 → C 第二杯 → D verify。  
 **A2_open_menu**：**搜索加购默认 skip**（仅 browse / 搜框不可达且 B STUCK×2 例外）。
 
-**到店 → 开搜 → 加购（Phase AC）：** A `done_when` = `请输入商品名` **或** `商家背景墙+(外送|自取)`。店头可搜入口是顶栏「搜索」，不是运营大卡上的「请输入商品名」文案。**不要**为 A 要求菜单「选规格」；**不要**把列表「堂食店」当到店；**不要**在店头对 SKU 做 explore。
+**到店 → 开搜 → 加购（Phase AC）：** A 固定外卖**顶栏**搜品牌再进店（非金刚/特价饮品）。A `done_when` = `请输入商品名` **或** `商家背景墙+(外送|自取)`。店内开搜入口是店头顶栏「搜索」，不是运营大卡文案。**不要**为 A 要求菜单「选规格」；**不要**把列表「堂食店」当到店；**不要**在店头对 SKU 做 explore。
 
 **进 C 前（Phase AD / Q3）：**
 
