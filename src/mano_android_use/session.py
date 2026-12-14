@@ -445,7 +445,11 @@ class DeviceSession:
             self.last_package = obs.foreground
         if obs.width > 0 and obs.height > 0:
             self.last_size = (obs.width, obs.height)
+        # shot-only: new PNG may not match last_xml — mark summary stale so Host
+        # does not treat channel/list chrome as live after L0 navigated elsewhere.
+        xml_fresh = bool(obs.xml)
         xml_for_tree = obs.xml if obs.xml else self.last_xml
+        summary_stale = bool(obs.xml_skipped) and (not xml_fresh) and bool(self.last_xml)
         package = obs.foreground or self.last_package
         nodes = (
             compact_nodes(xml_for_tree, max_nodes=max_nodes, package=package)
@@ -468,6 +472,7 @@ class DeviceSession:
             "capture_attempt": int(obs.capture_attempt),
             "screenshot_skipped": bool(obs.screenshot_skipped),
             "xml_skipped": bool(obs.xml_skipped),
+            "summary_stale": summary_stale,
             "observe_backend": observe_backend,
         }
         if degrade_from:
@@ -481,6 +486,8 @@ class DeviceSession:
             "stability": obs.stability,
             "size": [self.last_size[0], self.last_size[1]],
             "summary": summary,
+            "summary_stale": summary_stale,
+            "summary_source": "fresh_xml" if xml_fresh else ("last_xml" if xml_for_tree else "none"),
             "tree_compact": nodes,
             "safety": danger.to_dict(),
             "screenshot_path": shot_path,
@@ -493,10 +500,16 @@ class DeviceSession:
             # Host-facing: path only by default; raw base64 is expensive — expose path.
             payload["screenshot_for_host"] = bool(shot_path)
             if shot_path:
-                payload["note"] = (
+                note = (
                     "Screenshot saved on disk for debugging; prefer android_run "
                     "(or propose_action for one-shot debug) instead of feeding PNG to the host model."
                 )
+                if summary_stale:
+                    note += (
+                        " summary_stale=true: PNG is new but a11y summary/tree still from "
+                        "last_xml — use detail=both (or tree) after L0 before trusting labels."
+                    )
+                payload["note"] = note
         else:
             payload["screenshot_for_host"] = False
         self._log(
@@ -505,6 +518,7 @@ class DeviceSession:
                 "step": payload["step"],
                 "package": payload["package"],
                 "summary": payload["summary"],
+                "summary_stale": summary_stale,
                 "stability": payload["stability"],
                 **breakdown,
             }

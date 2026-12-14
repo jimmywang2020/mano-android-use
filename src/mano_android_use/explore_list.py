@@ -14,6 +14,10 @@ STATUS_FOUND = "FOUND"
 STATUS_ABSENT = "ABSENT_AFTER_EXPLORE"
 
 # Hints that are CTAs / chrome — not explore targets.
+# Arrive / channel success chrome must stay out of embed explore: Host often
+# quotes done_when labels in the goal (「请输入商品名」) or wrongly puts them in
+# tree_hints; exploring for them on a store-list page STUCKs before tree_shortcut
+# can tap「瑞幸咖啡(».
 DULL_EXPLORE_HINTS: frozenset[str] = frozenset(
     {
         "选规格",
@@ -21,11 +25,18 @@ DULL_EXPLORE_HINTS: frozenset[str] = frozenset(
         "搜索",
         "外卖",
         "外送",
+        "外送/自取",
+        "自取",
         "去结算",
         "已添加",
         "点菜",
         "评价",
         "商家",
+        "商家背景墙",
+        "请输入商品名",
+        "请输入商品",
+        "请输入商家或商品名称",
+        "请输入商家",
         "清空",
         "删除",
         "餐具",

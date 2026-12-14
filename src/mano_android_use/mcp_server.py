@@ -129,7 +129,9 @@ def observe(detail: str = "tree", max_nodes: int = 80) -> str:
     """Observe the device UI (on-demand capture).
 
     detail=tree (default): accessibility dump only (no PNG) + compact tree/summary.
-    detail=screenshot: PNG only (keeps last XML in session).
+    detail=screenshot: PNG only (keeps last XML in session). When xml is skipped,
+    summary_stale=true — do not trust summary/labels for orchestration; use detail=both
+    (or tree) after L0/act. Screenshot path is still valid evidence.
     detail=both: full capture (screenshot + XML). Prefer android_run for multi-step goals;
     it gates on tree and upgrades to shot/full only before VLM.
     """

@@ -189,6 +189,17 @@ def test_explore_targets_from_hints_drops_dull():
     ]
 
 
+def test_explore_targets_drops_arrive_success_chrome():
+    # Stop-gun / arrive chrome must not embed-explore on store list
+    # (Host quotes done_when in goal or puts them in tree_hints).
+    assert explore_targets_from_hints(
+        ["请输入商品名", "商家背景墙", "外送/自取", "瑞幸咖啡("]
+    ) == []
+    assert explore_targets_from_hints(
+        ["请输入商家或商品名称", "外卖", "冰美式"]
+    ) == ["冰美式"]
+
+
 def test_explore_targets_from_hints_drops_brand_store():
     # Phase W3: enter-store brand must not embed-explore on home.
     assert explore_targets_from_hints(["外卖", "搜索", "瑞幸", "冰美式"]) == ["冰美式"]

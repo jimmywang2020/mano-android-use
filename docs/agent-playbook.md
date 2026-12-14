@@ -180,7 +180,9 @@ verify-via-add-loop**, not from skipping a tree-only observe.
 |----|--------|
 | One stage per subgoal (enter → acquire SKU → verify cart) | One goal spanning 搜店+选品+规格+加购 |
 | **Replace** `tree_hints` every stage | Inherit bare「选规格」across SKUs / stages |
-| Success labels only in `success_check` | Put「已添加」「去结算」「马上抢」in `tree_hints` |
+| Success labels only in `success_check` / `done_when` | Put「已添加」「去结算」「马上抢」「请输入商品名」「商家背景墙」in `tree_hints` |
+| **Contract:** `tree_hints` = labels to **tap**; `success_check` = **stop** gun | Swap them, or quote stop-only chrome in the goal「」 (feeds explore) |
+| After L0/act: `observe detail=both` (or tree) before trusting labels | Trust `detail=screenshot` summary (`summary_stale` may be true) |
 | After add looks done: **`find` / `observe` verify** | Open another add-to-cart `android_run` |
 | Clear foreign cart items in a **separate** stage | Fold「清空」into the same goal as「加入购物车」 |
 | Resume with `progress_json` + current stage goal | After compact, switch main loop to L0 |

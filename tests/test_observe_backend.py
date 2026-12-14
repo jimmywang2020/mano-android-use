@@ -167,6 +167,70 @@ def test_session_observe_u2_falls_back_to_adb(tmp_path: Path, monkeypatch):
     )
 
 
+def test_session_observe_shot_marks_summary_stale(tmp_path: Path, monkeypatch):
+    """detail=screenshot keeps last_xml; summary must be flagged stale for Host."""
+    from mano.observation import Observation
+
+    adb = MagicMock()
+    adb.text_backend = None
+    session = DeviceSession(
+        serial="serial-test",
+        run_dir=tmp_path / "run",
+        adb=adb,
+        run_id="stale-test",
+    )
+    session.run_dir.mkdir(parents=True, exist_ok=True)
+    session.last_xml = (
+        "<hierarchy><node text='瑞幸咖啡(凯达尔' bounds='[0,0][10,10]'/></hierarchy>"
+    )
+    session.last_package = "com.sankuai.meituan"
+
+    png = session.run_dir / "step-01.png"
+    png.write_bytes(
+        b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01"
+        b"\x08\x02\x00\x00\x00\x90wS\xde\x00\x00\x00\x0cIDATx\x9cc\xf8\x0f\x00"
+        b"\x01\x01\x01\x00\x18\xdd\x8d\xb4\x00\x00\x00\x00IEND\xaeB`\x82"
+    )
+
+    def _shot_capture(
+        adb_obj, run_dir, step, *, capture_frame, mode="full", fallback_size=None
+    ):
+        return Observation(
+            observation_id="shot1",
+            step=step,
+            screenshot="step-01.png",
+            xml_path="",
+            width=1,
+            height=1,
+            foreground="com.sankuai.meituan",
+            foreground_before="com.sankuai.meituan",
+            foreground_after="com.sankuai.meituan",
+            xml="",
+            xml_fingerprint="",
+            capture_started_at=1,
+            capture_finished_at=2,
+            foreground_before_at=1,
+            screenshot_started_at=1,
+            screenshot_finished_at=2,
+            xml_started_at=0,
+            xml_finished_at=0,
+            foreground_after_at=2,
+            skew_ms=0,
+            capture_attempt=1,
+            stability="stable",
+            capture_mode="shot",
+        )
+
+    monkeypatch.setattr("mano_android_use.session.capture_observation", _shot_capture)
+    out = session.observe(detail="screenshot")
+    assert out["capture_mode"] == "shot"
+    assert out["summary_stale"] is True
+    assert out["summary_source"] == "last_xml"
+    assert out["observe_breakdown"]["summary_stale"] is True
+    assert "瑞幸" in (out.get("summary") or "")
+    assert "summary_stale=true" in (out.get("note") or "")
+
+
 def test_u2_importable_smoke():
     # CI may or may not have the extra; function must not raise.
     assert isinstance(u2_importable(), bool)
