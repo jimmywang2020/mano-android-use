@@ -49,6 +49,20 @@ def test_classify_intents():
     )
 
 
+def test_classify_waimai_channel_not_enter_store_f3p():
+    """f3o/f3p: 点外卖进入频道 must not classify as enter_store (false P-enter)."""
+    for goal in (
+        "点首页外卖进入外卖频道，直到顶栏出现请输入商家或商品名称；不要点金刚分类或特价饮品",
+        "点首页外卖图标进入外卖频道，直到顶栏请输入商家或商品名称",
+        "点首页外卖图标，到外卖频道顶栏可搜商家。不要点金刚分类或特价饮品。不要支付。",
+    ):
+        assert classify_stage_intent(goal) != INTENT_ENTER_STORE, goal
+    # Still enter when Host really means store entry.
+    assert (
+        classify_stage_intent("打开美团外卖，搜索瑞幸并进入门店") == INTENT_ENTER_STORE
+    )
+
+
 def test_p_sheet_open_spec_mismatch():
     v = preflight_stage(
         goal="点「埃塞金烘美式」右侧「选规格」，打开规格弹层。成功看到「已选规格」。不要加入购物车。",
@@ -107,6 +121,39 @@ def test_wrong_store_fp_skips_when_instore_chrome():
     from mano_android_use.success_check import wrong_store_chrome
 
     assert not wrong_store_chrome("超市优惠 选规格 加入购物车 已添加1件")
+
+
+def test_wrong_store_fp_skips_home_and_waimai_kingkong_f3p():
+    """f3o/f3p: home「小象超市」/ kingkong「超市便利」≠ wrong_store page."""
+    from mano_android_use.success_check import wrong_store_chrome
+
+    home = (
+        "labels=[丽雅苑, 外卖, 团购, 酒店/旅行, 闪购, 小象超市, 美食, 拼好饭]"
+    )
+    assert not wrong_store_chrome(home)
+    kingkong = (
+        "labels=[pop_dialog_area_kingkong, 美食, 甜点饮品, 超市便利, 拼好饭, 秒杀]"
+    )
+    assert not wrong_store_chrome(kingkong)
+    # Real convenience store page still flags.
+    assert wrong_store_chrome(
+        "labels=[全家便利店（创智云城二店）, 综合分, 美团快送, ¥20起送]"
+    )
+
+
+def test_p_enter_not_mismatch_on_meituan_home_f3p():
+    """Even if Host mis-labels waimai goal as enter, home 小象超市 must not P-enter."""
+    v = preflight_stage(
+        goal="点首页外卖进入外卖频道，直到顶栏请输入商家或商品名称",
+        tree_hints=["外卖"],
+        success_check={"labels_any": ["请输入商家或商品名称", "附近商家"]},
+        summary=(
+            "labels=[丽雅苑, 外卖, 团购, 酒店/旅行, 闪购, 小象超市, 美食, 拼好饭]"
+        ),
+        labels=["丽雅苑", "外卖", "团购", "闪购", "小象超市", "美食", "拼好饭"],
+    )
+    assert v.intent != INTENT_ENTER_STORE
+    assert v.ok or v.code != CODE_WRONG_STORE
 
 
 def test_p_c_type_while_list_ready():

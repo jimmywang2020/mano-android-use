@@ -53,6 +53,17 @@ _CART_CHROME_WEAK_EXACT: frozenset[str] = frozenset(
 _SPEC_SHEET_MARKERS: tuple[str, ...] = ("份量", "杯型", "已选规格")
 # Phase AD4: convenience/supermarket chrome ≠ cafe/store-arrive.
 _WRONG_STORE_CHROME: tuple[str, ...] = ("便利店", "超市")
+# Home / waimai-channel tiles that contain「超市」but are not inside a 超市店.
+_WRONG_STORE_HOME_OR_CHANNEL: tuple[str, ...] = (
+    "团购",
+    "闪购",
+    "酒店",
+    "小象超市",
+    "pop_dialog_area_kingkong",
+    "拼好饭",
+    "甜点饮品",
+    "超市便利",
+)
 
 
 def arrive_proof_ok(blob: str) -> bool:
@@ -76,6 +87,9 @@ def wrong_store_chrome(blob: str) -> bool:
 
     Phase AF: home tiles / ads mentioning 超市 must not veto when in-store
     chrome（选规格/点菜/加入购物车）is already visible.
+
+    f3o/f3p: Meituan home「小象超市」and waimai kingkong「超市便利」also embed
+    the substring「超市」— those are channel chrome, not wrong-store pages.
     """
     b = blob or ""
     if not any(m in b for m in _WRONG_STORE_CHROME):
@@ -83,6 +97,8 @@ def wrong_store_chrome(blob: str) -> bool:
     if arrive_proof_ok(b):
         return False
     if any(m in b for m in ("选规格", "点菜", "加入购物车", "份量", "杯型")):
+        return False
+    if any(m in b for m in _WRONG_STORE_HOME_OR_CHANNEL):
         return False
     return True
 

@@ -126,9 +126,22 @@ def classify_stage_intent(
     if any(x in bag for x in ("关掉弹层", "关闭弹层", "关掉规格", "先关掉", "关闭规格")):
         return INTENT_DISMISS_SHEET
     # Enter-store before open_search: success often OR's 请输入商品名 for arrive.
-    if any(x in g for x in ("进入", "进店", "门店", "点进")) and any(
-        x in g for x in ("打开", "搜索", "外卖", "进一家")
-    ):
+    # f3o/f3p: bare「进入」+「外卖」matched「点外卖进入频道」→ false P-enter on home
+    # 小象超市 / 金刚「超市便利」tiles. Channel entry is NOT enter_store.
+    _channel_entry = any(
+        x in g
+        for x in (
+            "进入外卖",
+            "外卖频道",
+            "进入频道",
+            "点首页外卖",
+            "点外卖图标",
+            "功能区外卖",
+        )
+    )
+    if not _channel_entry and any(
+        x in g for x in ("进入", "进店", "门店", "点进")
+    ) and any(x in g for x in ("打开", "搜索", "外卖", "进一家")):
         return INTENT_ENTER_STORE
     if any(x in g for x in ("进入「", "进入门店", "进一家", "点进一家")):
         return INTENT_ENTER_STORE
