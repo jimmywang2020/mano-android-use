@@ -525,8 +525,21 @@ class DeviceSession:
         )
         return payload
 
-    def find(self, query: str, *, limit: int = 10) -> dict[str, Any]:
-        if not self.last_xml:
+    def find(
+        self, query: str, *, limit: int = 10, fresh: bool = True
+    ) -> dict[str, Any]:
+        """Substring search over a11y text/desc/resource-id.
+
+        ``fresh=True`` (default): run Phase Q2 ``_refresh_ui_snapshot`` so a
+        dump older than ``MAU_UI_REFRESH_MAX_AGE_MS`` is replaced — Host calls
+        after human UI changes no longer silently reuse a prior cart tree.
+        ``fresh=False``: keep the old cheap path (dump only when ``last_xml``
+        is empty). Within the TTL window, reuse still applies; call
+        ``observe(detail=tree)`` first if the UI changed outside mau.
+        """
+        if fresh:
+            self._refresh_ui_snapshot()
+        elif not self.last_xml:
             self.observe(detail="tree")
         hits = find_by_text(
             self.last_xml,
@@ -534,7 +547,7 @@ class DeviceSession:
             limit=limit,
             package=self.last_package or None,
         )
-        return {"query": query, "count": len(hits), "hits": hits}
+        return {"query": query, "count": len(hits), "hits": hits, "fresh": fresh}
 
     def launch(self, package: str, *, cold: bool = False) -> dict[str, Any]:
         """Bring ``package`` to foreground.

@@ -29,6 +29,11 @@ def main(argv: list[str] | None = None) -> int:
     p_obs.add_argument("--detail", choices=("tree", "screenshot", "both"), default="tree")
     p_find = sub.add_parser("find", help="Find nodes by substring")
     p_find.add_argument("query")
+    p_find.add_argument(
+        "--no-fresh",
+        action="store_true",
+        help="Search cached last_xml only (default refreshes via Phase Q2 TTL)",
+    )
     p_tap = sub.add_parser("tap", help="Tap pixel coordinates")
     p_tap.add_argument("x", type=int)
     p_tap.add_argument("y", type=int)
@@ -358,7 +363,7 @@ def main(argv: list[str] | None = None) -> int:
         _print(session.observe(detail=args.detail))
         return 0
     if args.cmd == "find":
-        _print(session.find(args.query))
+        _print(session.find(args.query, fresh=not args.no_fresh))
         return 0
     if args.cmd == "explore-list":
         from .explore_list import explore_list as _explore

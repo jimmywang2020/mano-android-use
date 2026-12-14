@@ -6,7 +6,7 @@
       "env": {
         "MAU_GROUNDER_MODEL": "gui-plus-2026-02-26",
         "MAU_RUNS_DIR": "/ABS/PATH/TO/mano-android-use/runs",
-        "MCP_REV": "p0-explore-shot-stale-20261214",
+        "MCP_REV": "find-fresh-default-20261214",
         "MAU_OBSERVE_BACKEND": "u2"
       }
     }

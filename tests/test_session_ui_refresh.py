@@ -77,3 +77,47 @@ def test_refresh_max_age_zero_always_dumps(tmp_path: Path, monkeypatch: pytest.M
     s._last_xml_ms = session_mod._now_ms()
     s._refresh_ui_snapshot()
     assert s.adb.dumps == 1  # type: ignore[attr-defined]
+
+
+def test_find_fresh_default_refreshes_stale_xml(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    monkeypatch.setenv(session_mod.ENV_UI_REFRESH_MAX_AGE_MS, "8000")
+    s = _session(tmp_path)
+    s.last_xml = (
+        "<hierarchy><node text='购物车，已添加1件商品，点击查看' "
+        "content-desc='购物车，已添加1件商品，点击查看'/></hierarchy>"
+    )
+    s._last_xml_ms = session_mod._now_ms() - 20_000
+    out = s.find("已添加", fresh=True)
+    assert s.adb.dumps == 1  # type: ignore[attr-defined]
+    assert out["fresh"] is True
+    # Fresh dump is empty fixture hierarchy — stale cart badge gone.
+    assert out["count"] == 0
+
+
+def test_find_fresh_false_reuses_cache(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv(session_mod.ENV_UI_REFRESH_MAX_AGE_MS, "8000")
+    s = _session(tmp_path)
+    s.last_xml = (
+        "<hierarchy><node text='' content-desc='购物车，已添加1件商品，点击查看'/>"
+        "</hierarchy>"
+    )
+    s._last_xml_ms = session_mod._now_ms() - 20_000
+    out = s.find("已添加", fresh=False)
+    assert s.adb.dumps == 0  # type: ignore[attr-defined]
+    assert out["fresh"] is False
+    assert out["count"] >= 1
+
+
+def test_find_fresh_within_ttl_skips_dump(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    monkeypatch.setenv(session_mod.ENV_UI_REFRESH_MAX_AGE_MS, "8000")
+    s = _session(tmp_path)
+    s.last_xml = "<hierarchy><node text='选规格'/></hierarchy>"
+    s._last_xml_ms = session_mod._now_ms()
+    out = s.find("选规格", fresh=True)
+    assert s.adb.dumps == 0  # type: ignore[attr-defined]
+    assert out["count"] >= 1
+    assert any(e.get("event") == "ui_refresh_skipped" for e in s._journal)

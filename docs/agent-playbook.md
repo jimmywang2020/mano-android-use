@@ -184,6 +184,7 @@ verify-via-add-loop**, not from skipping a tree-only observe.
 | **Contract:** `tree_hints` = labels to **tap**; `success_check` = **stop** gun | Swap them, or quote stop-only chrome in the goal「」 (feeds explore) |
 | After L0/act: `observe detail=both` (or tree) before trusting labels | Trust `detail=screenshot` summary (`summary_stale` may be true) |
 | After add looks done: **`find` / `observe` verify** | Open another add-to-cart `android_run` |
+| `find` default `fresh=true` (Phase Q2 TTL refresh before search) | Trust a bare `find` against a long-lived `last_xml` after human UI changes |
 | Clear foreign cart items in a **separate** stage | Fold「清空」into the same goal as「加入购物车」 |
 | Resume with `progress_json` + current stage goal | After compact, switch main loop to L0 |
 | Production plan + tight gates | Fixture-loose `labels_any` as success truth |

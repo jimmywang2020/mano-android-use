@@ -141,12 +141,16 @@ def observe(detail: str = "tree", max_nodes: int = 80) -> str:
 
 
 @mcp.tool()
-def find(query: str, limit: int = 10) -> str:
+def find(query: str, limit: int = 10, fresh: bool = True) -> str:
     """Find UI nodes by substring in text/content-desc/resource-id (no VLM).
 
     Correction/debug only — for multi-step goals prefer android_run / android_run_plan.
+    fresh=True (default): refresh UI snapshot first (Phase Q2 TTL — dump if
+    last_xml older than MAU_UI_REFRESH_MAX_AGE_MS). fresh=False: search the
+    cached last_xml only (dump only when empty). After a human clears the cart,
+    keep default fresh so find does not report a stale「已添加N件」.
     """
-    return _dumps(_session().find(query, limit=limit))
+    return _dumps(_session().find(query, limit=limit, fresh=fresh))
 
 
 @mcp.tool()
