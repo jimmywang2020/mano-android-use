@@ -15,10 +15,17 @@ This is a **Consumer / MCP facade** over mano Core — **not** a fork of Core. U
 | **L0** | Sole executor: mano ADB observe / act / journal — **no Pack required** |
 | **Safety** | Blocks payment / submit heuristics before ADB |
 
-**In scope:** local/USB/wireless Android (emulator or phone), stdio MCP, bounded
-`android_run` / staged `run-plan`, Host resume via `task_patch` + `progress_json`,
-recipe gates (`labels_all` / `forbid_labels`), optional U2 observe backend.  
-**Out of v1:** WeChat ingress, Pack acceleration, cloud device farms, iOS.
+**Active channel (1.0):** Host-driven `android_run` / slots / `task_patch` resume.
+**2.0 og (object-graph):** code and docs exist under `src/mano_android_use/og/` and
+`docs/og/`, but **development is paused** — do not treat `og_run` / `og_inspect` /
+`debug_act` as the supported path for now. Work continues on **1.0**.
+
+**In scope (1.0):** local/USB/wireless Android (emulator or phone), stdio MCP, bounded
+`android_run` / staged `run-plan`, SlotSpec (`slot_id` / `slots_path`), Host resume via
+`task_patch` + `progress_json`, recipe gates (`labels_all` / `forbid_labels`),
+`explore_list` / `verify_cart` / `commit_slot`, optional U2 observe backend.  
+**Out of scope for now:** WeChat ingress, Pack acceleration, cloud device farms, iOS;
+active 2.0 og delivery.
 
 License: [MIT](LICENSE).
 
@@ -163,6 +170,10 @@ uv run mau run-plan docs/examples/plans/didi-airport-carpool-vs-special.json
 | `mau trace [runs/<id>]` | Step timing/token table (`via` + `by_via`) + KPI block from `trace.json` / journal (`--json`) |
 | `mau kpi [runs/<id>]` | Anti-redo KPIs only (`guard_noop`, `redo_same_act_class`, `l0_share`, …) |
 | `mau resume-from-run [runs/<id>]` | After lost MCP: draft TaskState from journal (`--slots` optional) |
+| `mau slot-next` | Peek next SlotSpec args + find needles (no device) |
+| `mau explore-list` | Swipe list until target FOUND or ABSENT |
+| `mau verify-cart` | Verify cart `sku_keys` / forbid / min_count |
+| `mau commit-slot` | Verify then write `completed_slots` for a SlotSpec id |
 | **`mau run` flags** | |
 | `--package` / `--cold-start` | Warm ensure by default; cold only for true relaunch |
 | `--success-package` / `--success-label` / `--success-label-all` | External success_check |
@@ -217,14 +228,16 @@ picks them up (Cursor’s tool-schema cache may lag; calls can still work).
 
 | Group | Tools |
 |-------|--------|
-| Goal / orchestration | `android_run`, `android_run_plan`, `ready`, `doctor`, `launch_app`, `journal_tail`, `resume_from_run` |
+| Goal / orchestration | `android_run`, `android_run_plan`, `ready`, `doctor`, `launch_app`, `journal_tail`, `resume_from_run`, `slot_peek` |
+| Verify / slots | `explore_list`, `verify_cart`, `commit_slot` |
 | L0 correction | `observe`, `find`, `tap`, `swipe`, `type_text`, `press_button` |
 | Debug | `propose_action` (`execute=true` deprecated; needs `MAU_ALLOW_PROPOSE_EXECUTE=1`) |
+| 2.0 og (paused) | `og_inspect`, `og_run`, `debug_act` — present in the server, **not** the active Host path |
 
 **`android_run` (MCP)** defaults: `max_steps=10`, ~90s soft wall budget. Important
 args beyond `goal`: `package`, `cold_start`, `success_package`,
 `success_labels_any` / `success_labels_all`, **`success_forbid_labels`**,
-`tree_hints`, **`progress_json`**, `stuck_same_summary`.
+`tree_hints`, **`progress_json`**, `stuck_same_summary`, **`slot_id` / `slots_path`**.
 
 On `TIME_BUDGET` / `BUDGET_EXCEEDED` / `STUCK`: read **`task_patch`** / `resume`,
 re-call short `android_run` (omit package, `cold_start=false`, pass
@@ -234,8 +247,9 @@ re-call short `android_run` (omit package, `cold_start=false`, pass
 Always relay `cost_report.narrative` (+ `dominant_phase`) to the user after each run.
 
 Agent hosts should follow [`docs/agent-playbook.md`](docs/agent-playbook.md).  
-Cursor rule: [`.cursor/rules/mau-android-agent.mdc`](.cursor/rules/mau-android-agent.mdc).  
-Golden tasks: [`docs/eval-golden.md`](docs/eval-golden.md).
+Cursor rule (1.0): [`.cursor/rules/mau-android-agent.mdc`](.cursor/rules/mau-android-agent.mdc).  
+Golden tasks: [`docs/eval-golden.md`](docs/eval-golden.md).  
+2.0 og notes (paused): [`docs/og/`](docs/og/), [`.cursor/rules/mau-og-agent.mdc`](.cursor/rules/mau-og-agent.mdc).
 
 ---
 

@@ -14,8 +14,11 @@
 | **L0** | 唯一执行面：mano ADB 观察 / 执行 / journal — **不需要 Pack** |
 | **Safety** | 支付 / 提交类启发式在打到 ADB 前拦截 |
 
-**范围内：** 本机 USB / 无线安卓（模拟器或真机）、stdio MCP、有界 `android_run` / 分阶段 `run-plan`、Host 经 `task_patch` + `progress_json` 续跑、recipe 门禁（`labels_all` / `forbid_labels`）、可选 U2 observe。  
-**v1 不做：** 微信入口、Pack 加速、云真机农场、iOS。
+**当前主通道（1.0）：** Host 驱动的 `android_run` / slots / `task_patch` 续跑。  
+**2.0 og（object-graph）：** 代码与文档在 `src/mano_android_use/og/`、`docs/og/`，但**开发暂挂**——现阶段不要把 `og_run` / `og_inspect` / `debug_act` 当正式路径。后续继续做 **1.0**。
+
+**范围内（1.0）：** 本机 USB / 无线安卓（模拟器或真机）、stdio MCP、有界 `android_run` / 分阶段 `run-plan`、SlotSpec（`slot_id` / `slots_path`）、Host 经 `task_patch` + `progress_json` 续跑、recipe 门禁（`labels_all` / `forbid_labels`）、`explore_list` / `verify_cart` / `commit_slot`、可选 U2 observe。  
+**暂不做 / 非主路径：** 微信入口、Pack 加速、云真机农场、iOS；活跃交付 2.0 og。
 
 许可证：[MIT](LICENSE)。
 
@@ -157,6 +160,10 @@ uv run mau run-plan docs/examples/plans/didi-airport-carpool-vs-special.json
 | `mau trace [runs/<id>]` | 逐步耗时/token 表（`via` + `by_via`）+ KPI 块（`--json`） |
 | `mau kpi [runs/<id>]` | 反重做 KPI（`guard_noop`、`redo_same_act_class`、`l0_share`…） |
 | `mau resume-from-run [runs/<id>]` | MCP 丢包后：从 journal 草稿 TaskState（可选 `--slots`） |
+| `mau slot-next` | 预览下一 SlotSpec 参数 + find 提示（不碰设备） |
+| `mau explore-list` | 列表滑动直到目标 FOUND 或 ABSENT |
+| `mau verify-cart` | 核对购物车 `sku_keys` / forbid / min_count |
+| `mau commit-slot` | 校验后写入某 SlotSpec 的 `completed_slots` |
 | **`mau run` 常用参数** | |
 | `--package` / `--cold-start` | 默认暖启动；仅真冷启时加 `--cold-start` |
 | `--success-package` / `--success-label` / `--success-label-all` | 外部 success_check |
@@ -210,14 +217,16 @@ uv run mau run-plan docs/examples/plans/didi-airport-carpool-vs-special.json
 
 | 组 | 工具 |
 |----|------|
-| 选题 / 编排 | `android_run`、`android_run_plan`、`ready`、`doctor`、`launch_app`、`journal_tail` |
+| 选题 / 编排 | `android_run`、`android_run_plan`、`ready`、`doctor`、`launch_app`、`journal_tail`、`resume_from_run`、`slot_peek` |
+| 校验 / 槽位 | `explore_list`、`verify_cart`、`commit_slot` |
 | 纠偏 L0 | `observe`、`find`、`tap`、`swipe`、`type_text`、`press_button` |
 | 调试 | `propose_action`（`execute=true` 已废弃，需 `MAU_ALLOW_PROPOSE_EXECUTE=1`） |
+| 2.0 og（暂挂） | `og_inspect`、`og_run`、`debug_act` — 服务里仍在，**不是**当前正式 Host 路径 |
 
 **`android_run`（MCP）** 默认：`max_steps=10`，约 90s 软墙钟。除 `goal` 外常用：
 `package`、`cold_start`、`success_package`、`success_labels_any` /
 `success_labels_all`、**`success_forbid_labels`**、`tree_hints`、**`progress_json`**、
-`stuck_same_summary`。
+`stuck_same_summary`、**`slot_id` / `slots_path`**。
 
 遇到 `TIME_BUDGET` / `BUDGET_EXCEEDED` / `STUCK`：读 **`task_patch`** / `resume`，
 再短调 `android_run`（省略 package、`cold_start=false`、带 `progress_json`）—
@@ -227,8 +236,9 @@ uv run mau run-plan docs/examples/plans/didi-airport-carpool-vs-special.json
 每次跑完务必向用户转述 `cost_report.narrative`（及 `dominant_phase`）。
 
 Agent 请遵循 [`docs/agent-playbook.md`](docs/agent-playbook.md)。  
-Cursor 规则：[`.cursor/rules/mau-android-agent.mdc`](.cursor/rules/mau-android-agent.mdc)。  
-黄金任务：[`docs/eval-golden.md`](docs/eval-golden.md)。
+Cursor 规则（1.0）：[`.cursor/rules/mau-android-agent.mdc`](.cursor/rules/mau-android-agent.mdc)。  
+黄金任务：[`docs/eval-golden.md`](docs/eval-golden.md)。  
+2.0 og 说明（暂挂）：[`docs/og/`](docs/og/)、[`.cursor/rules/mau-og-agent.mdc`](.cursor/rules/mau-og-agent.mdc)。
 
 ---
 
