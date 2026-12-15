@@ -222,7 +222,8 @@ progress = {}
 slot = next_slot(graph, progress)
 args = build_android_run_args(slot, progress)   # slot's own tree_hints only
 # MCP: android_run(**args.to_mcp_arguments())
-progress = on_done(progress, slot)              # completed_slots + forbid_when_done → policy/world
+progress = on_done(progress, slot)              # AG: requires_verify → pending only
+# progress = commit_slot(progress, slot)        # after verify_cart VERIFIED → completed_slots
 ```
 
 - **`next_slot`**: first unfinished slot whose `depends_on` ⊆ `completed_slots`

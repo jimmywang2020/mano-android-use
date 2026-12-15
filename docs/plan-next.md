@@ -37,7 +37,82 @@
 | **AC Open-search handoff** | **Done*** — AC0–AC4 PASS；AC5×5 FAIL* 墙钟（最佳~342s；中位~9min）→ **Phase AD** |
 | **AD Sheet-aware 2nd SKU + gap/stage cap** | **Done*** — AD0–AD5；AD6 live 可与 AE 并行另窗（AD 合同保留） |
 | **AE Stage↔ui preflight（硬闭环）** | **Done*** — AE0–AE6 PASS；AE7 live PASS*（完成+闸有效；墙~6–7min / ~11 枪，未回 Y）→ **Phase AF** |
-| **AF API 强制 Y-thin（闸保留）** | **Active** — AF0 合同；默认路径必须复现 Y 瘦枪结构 |
+| **AF API 强制 Y-thin（闸保留）** | **Done*** — AF0–AF5 Done；AF6 live×3 **FAIL**（0/3 墙≲220s，2026-12-15）→ **Phase AG** |
+| **AG Slot commit 验真闸** | **Done*** — AG0–AG5 code Done；AG6 live×1 **PASS** 2026-12-15 |
+
+## Phase AG — Slot commit 验真闸（焊进工具）
+
+**Why (AF6)：** 枪停靠裸「已添加N件」假 GOAL；Host 把 `GOAL_REACHED` OR-merge 进 `completed_slots`，下一枪吃假进度（#2：2×生椰）。`verify_cart` / `on_done` 已有，但是 **软纪律**。要把 2.0「验真」语义焊进 1.0 默认交换：**未 verify 不得 commit 槽。**
+
+**North star 不变。** 不引入 LangGraph；不把逐步 verify 丢给 Host；不加美团 FSM。
+
+**一句话：** `success_check` 仍只停枪；**`completed_slots` 只经 `commit_slot`（验真通过）写入。**
+
+### Success metrics
+
+| # | 目标 | 度量 |
+|---|------|------|
+| 1 | 假进度 | 加购槽 GOAL 后 `task_patch.progress.completed_slots` **不含**该槽，直至 VERIFIED |
+| 2 | Host 合同 | `needs_verify` + `resume.do` → `verify_cart`/`commit_slot`；tips/rule 硬句 |
+| 3 | 回归 | dual-drink slots：B/C 无 verify 无法 `next_slot` 到下游；unit + 1×live 烟 |
+
+### 不做
+
+自动开抽屉进 `android_run` 主环；Host 逐步复验每一屏；把 Ledger/og 读回整锅搬进 1.0。
+
+### Sub-phases
+
+| ID | Scope | Exit |
+|----|--------|------|
+| **AG0** | 本合同 + acceptance 骨架；AF6→Done*；`failure-taxonomy` 链到 commit 规则 | Docs **Done** |
+| **AG1** | Slot 合同：`host_notes.verify_key` / `forbid_when_done.sku_keys` → `requires_verify: true`；A/A1 默认 false；B/C/D true | Code **Done** |
+| **AG2** | `on_done` / `next_slot`：**拒绝**在无 `verified_slots` 时把 requires_verify 槽当完成；暴露 `pending_verify` | Code **Done** |
+| **AG3** | `android_run` `GOAL_REACHED`：`task_patch` **不** append 该槽 id；设 `needs_verify` + `resume.do`→commit_slot | Code **Done** |
+| **AG4** | MCP/CLI：`commit_slot`；`verify_cart` 空格归一 + `commit_hint`；`MCP_REV=ag-commit-slot-20261215` | Code **Done** |
+| **AG5** | tips / rule / playbook / 半页合同：GOAL≠completed | Docs **Done** |
+| **AG6** | Live×1 烟：B→needs_verify→commit→C→commit→D | Live **PASS** 2026-12-15 |
+
+**Order:** AG0–AG5 → **停** →（另窗 AG6）。
+
+### 交换形状（目标）
+
+```text
+android_run → GOAL_REACHED
+  task_patch.progress.completed_slots   # 不含本槽（若 requires_verify）
+  needs_verify: { slot_id, sku_keys, min_count, evidence_refs }
+  resume.do: commit_slot | verify_cart
+
+commit_slot / verify_cart(VERIFIED) →
+  progress.completed_slots += [slot_id]
+  progress.verified_slots += [slot_id]
+  world/policy ← forbid_when_done
+```
+
+### 文件落点
+
+| 路径 | 变更 |
+|------|------|
+| `host_slots.py` | `requires_verify`；`on_done` 门闩；`pending_verify`；`commit_slot` 纯函数 |
+| `run_loop.py` / `build_task_patch` | GOAL 时不偷偷完成槽；`needs_verify` |
+| `mcp_server.py` / `cli.py` | `commit_slot`；`MCP_REV` |
+| `verify_cart.py` | 可选 normalize SKU 空白；返回 `commit_hint` |
+| slots JSON | B/C/D 标明 verify；A/A1 显式免验 |
+| tips / rule / playbook / `failure-taxonomy.md` / acceptance | Host 硬纪律 |
+| `tests/test_host_slots.py` 等 | 门闩矩阵 |
+
+### Risks
+
+| 风险 | 缓解 |
+|------|------|
+| Host 忽略 `needs_verify` 仍手写 progress | `next_slot` 读 `verified_slots`；缺则卡住 + tip |
+| verify 必须开抽屉，墙+1 枪 | 合同允许；短枪 `open_cart`→`commit_slot`；计入墙三分 |
+| `标准美式` vs `标准 美式` | AG4 normalize / slots 双针 |
+| 非加购槽误要求 verify | 仅 `verify_key` 或 `forbid_when_done.sku_keys` 或 slot 显式 flag |
+
+### 与前后相
+
+- **AF：** Y-thin 保留；AG 修假进度，不解决墙≲220s（可另开复测）。
+- **P7：** AG 落地后再固定起点多臂，避免 og/1.0 都吃假 `completed_slots`。
 
 ## Phase AF — API / 标准交换强制 Y-thin（闸保留）
 

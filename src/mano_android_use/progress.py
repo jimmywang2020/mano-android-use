@@ -17,13 +17,18 @@ from __future__ import annotations
 from typing import Any
 
 COMPLETED_SLOTS_KEY = "completed_slots"
+VERIFIED_SLOTS_KEY = "verified_slots"
 WORLD_KEY = "world"
 POLICY_KEY = "policy"
 
 WORLD_LIST_KEYS = frozenset({"sku_keys"})
 WORLD_MAX_INT_KEYS = frozenset({"cart_count"})
 POLICY_LIST_KEYS = frozenset({"banned_act_classes", "banned_hint_labels"})
-CONTRACT_KEYS = frozenset({COMPLETED_SLOTS_KEY, WORLD_KEY, POLICY_KEY})
+# Top-level ordered-union list keys (Phase AG: verified_slots gates commit).
+SLOT_LIST_KEYS = frozenset({COMPLETED_SLOTS_KEY, VERIFIED_SLOTS_KEY})
+CONTRACT_KEYS = frozenset(
+    {COMPLETED_SLOTS_KEY, VERIFIED_SLOTS_KEY, WORLD_KEY, POLICY_KEY}
+)
 
 
 def _as_str_list(value: Any) -> list[str]:
@@ -64,7 +69,7 @@ def normalize_progress(raw: dict[str, Any] | None) -> dict[str, Any]:
     out: dict[str, Any] = {}
     for key, value in raw.items():
         k = str(key)
-        if k == COMPLETED_SLOTS_KEY:
+        if k in SLOT_LIST_KEYS:
             out[k] = _as_str_list(value)
         elif k == WORLD_KEY and isinstance(value, dict):
             world: dict[str, Any] = {}
@@ -106,7 +111,7 @@ def or_merge_progress(
     """
     out = normalize_progress(base)
     for key, value in normalize_progress(extra).items():
-        if key == COMPLETED_SLOTS_KEY:
+        if key in SLOT_LIST_KEYS:
             out[key] = _union_str_list(out.get(key), value)
             continue
         if key == WORLD_KEY and isinstance(value, dict):
@@ -162,6 +167,12 @@ def progress_prompt_lines(progress: dict[str, Any] | None) -> list[str]:
     slots = _as_str_list(prog.get(COMPLETED_SLOTS_KEY))
     if slots:
         lines.append("Completed slots (do not redo): " + ", ".join(slots[:16]) + ".")
+    verified = _as_str_list(prog.get(VERIFIED_SLOTS_KEY))
+    if verified:
+        lines.append("Verified slots: " + ", ".join(verified[:16]) + ".")
+    pending = str(prog.get("pending_verify") or "").strip()
+    if pending:
+        lines.append(f"Pending verify (do not advance): {pending}.")
     world = prog.get(WORLD_KEY) if isinstance(prog.get(WORLD_KEY), dict) else {}
     world_bits: list[str] = []
     if isinstance(world, dict) and world:

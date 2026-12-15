@@ -86,9 +86,18 @@ def verify_cart(
             "xml_path": "",
         }
     blob = _search_blob(session, obs)
-    matched = [s for s in skus if s in blob]
-    missing = [s for s in skus if s not in blob]
-    forbidden_hits = [f for f in forbid_l if f in blob]
+    blob_ns = "".join(blob.split())
+
+    def _sku_hit(needle: str) -> bool:
+        if needle in blob:
+            return True
+        # AF6: UI often has「标准 美式」while Host passes「标准美式」
+        n2 = "".join(needle.split())
+        return bool(n2) and n2 in blob_ns
+
+    matched = [s for s in skus if _sku_hit(s)]
+    missing = [s for s in skus if not _sku_hit(s)]
+    forbidden_hits = [f for f in forbid_l if f in blob or "".join(f.split()) in blob_ns]
     cart_count = extract_cart_count(
         str(obs.get("summary") or ""),
         str(getattr(session, "last_xml", "") or ""),

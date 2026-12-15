@@ -13,14 +13,17 @@ from mano_android_use.host_slots import (
     AFF_TYPE_REPLACE,
     AFF_WAIMAI_CHANNEL,
     SlotSpec,
+    apply_goal_verify_gate,
     build_android_run_args,
     build_stage_from_ui,
+    commit_slot,
     host_step,
     load_slot_graph,
     next_slot,
     on_done,
     pick_affordance,
     slot_peek,
+    slot_requires_verify,
     slots_from_plan_stages,
 )
 from mano_android_use.success_check import SuccessCheck, evaluate_success
@@ -83,7 +86,15 @@ def test_next_slot_linear_and_on_done_replaces_hints():
     assert "柠檬茶" in mcp["tree_hints"]
     assert "已添加" in mcp["success_labels_any"]
 
-    prog = on_done(prog, b)
+    # Phase AG: requires_verify → on_done alone does not complete
+    pending = on_done(prog, b)
+    assert "B_add_lemon_tea" not in pending.get("completed_slots", [])
+    assert pending.get("pending_verify") == "B_add_lemon_tea"
+    assert next_slot(graph, pending) is not None and next_slot(graph, pending).id == "B_add_lemon_tea"
+
+    prog = commit_slot(prog, b)
+    assert prog["completed_slots"][-1] == "B_add_lemon_tea"
+    assert "B_add_lemon_tea" in prog["verified_slots"]
     assert "柠檬茶" in prog["world"]["sku_keys"]
     assert prog["world"]["cart_count"] == 1
     # Phase T/U: while still acquiring, do not ban 已添加/去结算 into next progress.
@@ -97,18 +108,34 @@ def test_next_slot_linear_and_on_done_replaces_hints():
     assert c.hints[0] == "奶茶"
     assert "柠檬茶" not in c.hints
 
-    prog = on_done(prog, c)
+    prog = commit_slot(prog, c)
     assert set(prog["world"]["sku_keys"]) >= {"柠檬茶", "奶茶"}
     assert prog["world"]["cart_count"] == 2
 
     d = next_slot(graph, prog)
     assert d is not None and d.id == "D_verify_cart"
     assert d.hints == []
-    prog = on_done(prog, d)
+    assert slot_requires_verify(d) is True
+    prog = commit_slot(prog, d)
     assert next_slot(graph, prog) is None
     step = host_step(graph, prog)
     assert step["done"] is True
     assert slot_peek(graph, prog)["done"] is True
+
+
+def test_ag_goal_gate_strips_completed_until_commit():
+    graph = load_slot_graph(SLOTS / "meituan-luckin-dual-drink.slots.json")
+    b = graph.by_id()["B_add_americano"]
+    assert slot_requires_verify(b) is True
+    args = build_android_run_args(b, {"completed_slots": ["A_enter_store", "A1_open_search"]})
+    assert args.progress["active_slot"]["requires_verify"] is True
+    prog, nv = apply_goal_verify_gate(args.progress, status="GOAL_REACHED")
+    assert nv is not None and nv["slot_id"] == "B_add_americano"
+    assert "B_add_americano" not in prog.get("completed_slots", [])
+    assert prog.get("pending_verify") == "B_add_americano"
+    prog2 = commit_slot(prog, b)
+    assert "B_add_americano" in prog2["completed_slots"]
+    assert next_slot(graph, prog2).id == "C_add_coconut_latte"
 
 
 def test_didi_and_meituan_share_same_next_slot_api():

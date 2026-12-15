@@ -420,7 +420,24 @@ See [`docs/plan-next.md`](plan-next.md) Phase AF. **正确性闸保留；默认�
 - [x] **AF3** `P-c:type_while_list_ready` + B→C list_tap ResumeSpec + sheet 禁 BACK + wrong_store FP
 - [x] **AF4** STUCK/`dont: L0_main_loop` 强化（dump 连环仍靠 Host 纪律 + R 闸；post_stop 见 KPI）
 - [x] **AF5** acceptance KPI 表
-- [ ] **AF6** Live×3（另窗）
+- [x] **AF6** Live×3（另窗）— **FAIL** 2026-12-15（0/3 墙）；假进度 → **Phase AG**（见 `plan-next.md`）
+
+## Phase AG — Slot commit 验真闸
+
+See [`docs/plan-next.md`](plan-next.md) Phase AG. **`GOAL_REACHED` ≠ `completed_slots`.**
+
+- [x] **AG0** Contract（plan-next + 本表 + failure-taxonomy）
+- [x] **AG1** `requires_verify` / `host_notes` + luckin A/A1 `requires_verify:false`
+- [x] **AG2** `on_done` 门闩 + `commit_slot` + `verified_slots` + unit
+- [x] **AG3** `android_run` GOAL → `needs_verify` / resume.do→commit_slot
+- [x] **AG4** MCP/CLI `commit_slot` + `verify_cart` 空格归一 + `MCP_REV=ag-commit-slot-20261215`
+- [x] **AG5** tips / rule 硬句
+- [x] **AG6** Live×1 烟（另窗）— **PASS** 2026-12-15
+
+| Check | Date | Result | Notes |
+|-------|------|--------|-------|
+| AG0–AG5 code/docs | 2026-12-15 | PASS | unit `test_ag_*` / dual-drink on_done→commit |
+| AG6 live smoke | 2026-12-15 | PASS | A→A1→B→needs_verify→commit→C→commit→D；world `标准 美式`+`生椰拿铁`×2；停支付前 |
 
 | Check | Date | Result | Notes |
 |-------|------|--------|-------|
@@ -430,7 +447,17 @@ See [`docs/plan-next.md`](plan-next.md) Phase AF. **正确性闸保留；默认�
 | AF3 mau wire | 2026-12-02 | PASS | P-c；sheet wait-not-BACK；wrong_store FP；list_tap do |
 | AF4 STUCK/L0 | 2026-12-02 | PASS* | dont L0 强化；连环 dump 靠 R 闸+Host；live 验 AF6 |
 | AF5 KPI | 2026-12-02 | PASS | 见下表 |
-| AF6 live×3 | — | — | 墙≲220s≥2/3；≤5 枪；C list-first；L0=0；gap≪60s；verify |
+| AF6 live×3 | 2026-12-15 | FAIL | 0/3 墙≲220s；详见下表（产品对≠KPI） |
+
+**AF6 live 记分（2026-12-15，店内起算 B→verify，slots=`meituan-luckin-dual-drink`）：**
+
+| # | 墙 | 枪 | C 改搜 | SKU2 可见 | force_stage | L0 | verify | 裁决 |
+|---|----|----|--------|-----------|-------------|----|--------|------|
+| 1 | ~8min / ≳480s | 9 | 有（STUCK/ERROR resume） | 后期可见 | — | 0 | VERIFIED 美式冰+生椰冰 | FAIL 墙/枪 |
+| 2 | ~2.5min 中段 | 5（含 P-c×2） | 0（list_tap+force） | 是（生椰列表） | 1×（P-c 误判 list_tap） | 0 | MISMATCH：2×生椰 / 缺美式 | FAIL 产品 |
+| 3 | ~7min / ≳420s | 4（B `-32001`+resume+C+开抽屉） | 1×type_replace（SKU2 ABSENT，合法） | B 后否 | 0 | 1×BACK 离支付 | 结算页目视两杯冰；API 卡「标准 美式」空格+`立即支付` | FAIL 墙；停支付 |
+
+**根因摘录：** #2 B 未真正 type 美式却假 GOAL；#3 MCP `-32001` 拉长墙；开抽屉误进结算；`P-c` 对 list_tap 目标仍判 `type_search` → 需 `force_stage`。复盘合同见 [`docs/failure-taxonomy.md`](failure-taxonomy.md)（三问：证据 / 墙三分 / 四桶）。
 
 **AF 墙三分 KPI（记法）：** `wall = mau_run_Σ + post_stop_Σ + host_gap_Σ`（AE7 口径）。幸福路径：mau_run 主导；post_stop≈0；host_gap≪60s。
 

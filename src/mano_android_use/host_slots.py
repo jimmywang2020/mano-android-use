@@ -19,7 +19,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Sequence
 
-from .progress import normalize_progress, or_merge_progress
+from .progress import (
+    COMPLETED_SLOTS_KEY,
+    VERIFIED_SLOTS_KEY,
+    normalize_progress,
+    or_merge_progress,
+)
 from .success_check import is_spec_sheet_open
 
 DEFAULT_BANNED_HINTS_ON_ACQUIRE_DONE = ("已添加", "去结算", "马上抢", "支付", "提交订单")
@@ -50,9 +55,12 @@ class SlotSpec:
     forbid_when_done: dict[str, Any] = field(default_factory=dict)
     affordances: list[str] = field(default_factory=list)
     candidates: list[dict[str, Any]] = field(default_factory=list)
+    host_notes: dict[str, Any] = field(default_factory=dict)
     package: str | None = None
     max_steps: int = 10
     cold_start: bool = False
+    # Phase AG: None = infer from forbid_when_done.sku_keys / host_notes.verify_key|phase_v
+    requires_verify: bool | None = None
 
     def to_dict(self) -> dict[str, Any]:
         out: dict[str, Any] = {
@@ -72,10 +80,14 @@ class SlotSpec:
             out["affordances"] = list(self.affordances)
         if self.candidates:
             out["candidates"] = [dict(c) for c in self.candidates]
+        if self.host_notes:
+            out["host_notes"] = dict(self.host_notes)
         if self.package:
             out["package"] = self.package
         if self.cold_start:
             out["cold_start"] = True
+        if self.requires_verify is not None:
+            out["requires_verify"] = bool(self.requires_verify)
         return out
 
     @classmethod
@@ -102,7 +114,16 @@ class SlotSpec:
         cands = raw.get("candidates") or []
         if not isinstance(cands, list):
             cands = []
+        notes = raw.get("host_notes") or {}
+        if not isinstance(notes, dict):
+            notes = {}
         pkg = raw.get("package")
+        req_raw = raw.get("requires_verify")
+        requires: bool | None
+        if req_raw is None:
+            requires = None
+        else:
+            requires = bool(req_raw)
         return cls(
             id=sid,
             goal=goal,
@@ -112,9 +133,11 @@ class SlotSpec:
             forbid_when_done=dict(forbid),
             affordances=[str(x).strip() for x in afford if str(x).strip()],
             candidates=[dict(x) for x in cands if isinstance(x, dict)],
+            host_notes=dict(notes),
             package=str(pkg).strip() if pkg else None,
             max_steps=max(1, int(raw.get("max_steps") or 10)),
             cold_start=bool(raw.get("cold_start")),
+            requires_verify=requires,
         )
 
 
@@ -200,15 +223,69 @@ class AndroidRunArgs:
 
 def completed_slot_ids(progress: dict[str, Any] | None) -> list[str]:
     prog = normalize_progress(progress)
-    raw = prog.get("completed_slots") or []
+    raw = prog.get(COMPLETED_SLOTS_KEY) or []
     return [str(x).strip() for x in raw if str(x).strip()]
+
+
+def verified_slot_ids(progress: dict[str, Any] | None) -> list[str]:
+    prog = normalize_progress(progress)
+    raw = prog.get(VERIFIED_SLOTS_KEY) or []
+    return [str(x).strip() for x in raw if str(x).strip()]
+
+
+def slot_requires_verify(slot: SlotSpec) -> bool:
+    """Phase AG: acquire/verify slots need verify_cart before completed_slots."""
+    if slot.requires_verify is not None:
+        return bool(slot.requires_verify)
+    fw = dict(slot.forbid_when_done or {})
+    skus = fw.get("sku_keys") or []
+    if isinstance(skus, (list, tuple)) and any(str(x).strip() for x in skus):
+        return True
+    if isinstance(skus, str) and skus.strip():
+        return True
+    notes = dict(slot.host_notes or {})
+    if notes.get("verify_key") or notes.get("phase_v"):
+        return True
+    return False
+
+
+def slot_verify_spec(slot: SlotSpec) -> dict[str, Any]:
+    """sku_keys / min_count for needs_verify + commit_slot."""
+    fw = dict(slot.forbid_when_done or {})
+    notes = dict(slot.host_notes or {})
+    skus: list[str] = []
+    raw_skus = fw.get("sku_keys") or []
+    if isinstance(raw_skus, str):
+        skus = [p.strip() for p in raw_skus.split(",") if p.strip()]
+    elif isinstance(raw_skus, (list, tuple)):
+        skus = [str(x).strip() for x in raw_skus if str(x).strip()]
+    vk = notes.get("verify_key")
+    if vk and str(vk).strip() and str(vk).strip() not in skus:
+        skus.append(str(vk).strip())
+    min_count = fw.get("cart_count")
+    try:
+        min_count_i = int(min_count) if min_count is not None else None
+    except (TypeError, ValueError):
+        min_count_i = None
+    out: dict[str, Any] = {
+        "slot_id": slot.id,
+        "requires_verify": True,
+        "sku_keys": skus,
+    }
+    if min_count_i is not None:
+        out["min_count"] = min_count_i
+    return out
 
 
 def next_slot(
     graph: SlotGraph | list[SlotSpec],
     progress: dict[str, Any] | None = None,
 ) -> SlotSpec | None:
-    """First slot whose deps are done and id is not yet in ``completed_slots``."""
+    """First slot whose deps are done and id is not yet in ``completed_slots``.
+
+    Phase AG: ``pending_verify`` without commit keeps the gun on that slot
+    (it is not in ``completed_slots``).
+    """
     slots = graph.slots if isinstance(graph, SlotGraph) else list(graph)
     done = set(completed_slot_ids(progress))
     for slot in slots:
@@ -220,20 +297,19 @@ def next_slot(
     return None
 
 
-def on_done(
-    progress: dict[str, Any] | None,
+def _commit_patch(
     slot: SlotSpec,
     *,
     sku_keys: list[str] | None = None,
     cart_count: int | None = None,
     extra: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Merge DONE evidence: completed_slots + forbid_when_done → policy/world.
-
-    Host should call this after ``GOAL_REACHED`` (or Host ``find`` verify) for
-    ``slot``, then pass the result as the next ``progress_json``.
-    """
-    patch: dict[str, Any] = {"completed_slots": [slot.id]}
+    """Build progress patch that marks slot completed + verified."""
+    patch: dict[str, Any] = {
+        COMPLETED_SLOTS_KEY: [slot.id],
+        VERIFIED_SLOTS_KEY: [slot.id],
+        "pending_verify": "",
+    }
     fw = dict(slot.forbid_when_done or {})
     policy: dict[str, Any] = {}
     world: dict[str, Any] = {}
@@ -243,7 +319,16 @@ def on_done(
         policy["banned_act_classes"] = list(banned_acts)
     if banned_hints:
         policy["banned_hint_labels"] = list(banned_hints)
-    skus = [str(x).strip() for x in (sku_keys if sku_keys is not None else fw.get("sku_keys") or []) if str(x).strip()]
+    skus = [
+        str(x).strip()
+        for x in (
+            sku_keys if sku_keys is not None else fw.get("sku_keys") or []
+        )
+        if str(x).strip()
+    ]
+    notes_key = (slot.host_notes or {}).get("verify_key")
+    if notes_key and str(notes_key).strip() and str(notes_key).strip() not in skus:
+        skus.append(str(notes_key).strip())
     if skus:
         world["sku_keys"] = skus
     count = cart_count if cart_count is not None else fw.get("cart_count")
@@ -260,7 +345,128 @@ def on_done(
             patch["cart_seen"] = True
     if extra:
         patch = or_merge_progress(patch, extra)
-    return or_merge_progress(progress, patch)
+    return patch
+
+
+def on_done(
+    progress: dict[str, Any] | None,
+    slot: SlotSpec,
+    *,
+    sku_keys: list[str] | None = None,
+    cart_count: int | None = None,
+    extra: dict[str, Any] | None = None,
+    verified: bool = False,
+) -> dict[str, Any]:
+    """Merge slot completion into progress.
+
+    Phase AG: if ``slot_requires_verify(slot)`` and ``verified`` is False,
+    do **not** append ``completed_slots`` — only set ``pending_verify`` /
+    ``needs_verify`` / ``active_slot``. Call ``commit_slot`` after
+    ``verify_cart`` VERIFIED (or pass ``verified=True``).
+    """
+    if slot_requires_verify(slot) and not verified:
+        spec = slot_verify_spec(slot)
+        if sku_keys is not None:
+            spec["sku_keys"] = [str(x).strip() for x in sku_keys if str(x).strip()]
+        if cart_count is not None:
+            try:
+                spec["min_count"] = int(cart_count)
+            except (TypeError, ValueError):
+                pass
+        patch: dict[str, Any] = {
+            "pending_verify": slot.id,
+            "needs_verify": spec,
+            "active_slot": spec,
+        }
+        # Strip accidental completed for this slot if Host OR-merged early.
+        prog = normalize_progress(progress)
+        done = [s for s in completed_slot_ids(prog) if s != slot.id]
+        if done != completed_slot_ids(prog):
+            patch[COMPLETED_SLOTS_KEY] = done
+        if extra:
+            patch = or_merge_progress(patch, extra)
+        out = or_merge_progress(prog, patch)
+        # or_merge unions completed_slots — force drop this slot id
+        out[COMPLETED_SLOTS_KEY] = [s for s in completed_slot_ids(out) if s != slot.id]
+        return out
+
+    patch = _commit_patch(
+        slot, sku_keys=sku_keys, cart_count=cart_count, extra=extra
+    )
+    out = or_merge_progress(progress, patch)
+    # Clear pending when committed
+    if out.get("pending_verify") == slot.id:
+        out["pending_verify"] = ""
+    if isinstance(out.get("needs_verify"), dict):
+        nv = out["needs_verify"]
+        if str(nv.get("slot_id") or "") == slot.id:
+            out.pop("needs_verify", None)
+    return out
+
+
+def commit_slot(
+    progress: dict[str, Any] | None,
+    slot: SlotSpec,
+    *,
+    sku_keys: list[str] | None = None,
+    cart_count: int | None = None,
+    extra: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Mark slot completed after product verify (Phase AG)."""
+    return on_done(
+        progress,
+        slot,
+        sku_keys=sku_keys,
+        cart_count=cart_count,
+        extra=extra,
+        verified=True,
+    )
+
+
+def apply_goal_verify_gate(
+    progress: dict[str, Any] | None,
+    *,
+    status: str,
+) -> tuple[dict[str, Any], dict[str, Any] | None]:
+    """On GOAL_REACHED, strip completed for active requires_verify slot.
+
+    Returns ``(progress, needs_verify|None)`` for task_patch / resume.do.
+    """
+    prog = normalize_progress(progress)
+    if str(status or "") != "GOAL_REACHED":
+        return prog, None
+    active = prog.get("active_slot")
+    if not isinstance(active, dict):
+        pending = str(prog.get("pending_verify") or "").strip()
+        nv = prog.get("needs_verify")
+        if pending and isinstance(nv, dict):
+            return prog, dict(nv)
+        return prog, None
+    if not active.get("requires_verify"):
+        return prog, None
+    sid = str(active.get("slot_id") or active.get("id") or "").strip()
+    if not sid:
+        return prog, None
+    spec = {
+        "slot_id": sid,
+        "requires_verify": True,
+        "sku_keys": [
+            str(x).strip()
+            for x in (active.get("sku_keys") or [])
+            if str(x).strip()
+        ],
+    }
+    if active.get("min_count") is not None:
+        try:
+            spec["min_count"] = int(active["min_count"])
+        except (TypeError, ValueError):
+            pass
+    prog = dict(prog)
+    prog[COMPLETED_SLOTS_KEY] = [s for s in completed_slot_ids(prog) if s != sid]
+    prog["pending_verify"] = sid
+    prog["needs_verify"] = spec
+    prog["active_slot"] = spec
+    return prog, spec
 
 
 def build_android_run_args(
@@ -276,6 +482,15 @@ def build_android_run_args(
     use_package = bool(slot.package) and (
         force_package or slot.cold_start or not done
     )
+    # Phase AG: seed active_slot so GOAL_REACHED can emit needs_verify.
+    if slot_requires_verify(slot):
+        prog = or_merge_progress(prog, {"active_slot": slot_verify_spec(slot)})
+    else:
+        prog = dict(prog)
+        prog["active_slot"] = {
+            "slot_id": slot.id,
+            "requires_verify": False,
+        }
     return AndroidRunArgs(
         goal=slot.goal,
         max_steps=slot.max_steps,

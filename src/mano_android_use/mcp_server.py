@@ -194,11 +194,11 @@ def verify_cart(
     forbid: str = "",
     min_count: int = -1,
 ) -> str:
-    """Phase V: verify cart/world-state SKUs (and optional count) — not bare 已添加.
+    """Phase V/AG: verify cart/world-state SKUs (and optional count) — not bare 已添加.
 
     sku_keys/forbid: comma-separated substrings. min_count=-1 means omit.
     Returns VERIFIED or MISMATCH (missing / forbidden_hits / cart_count). Call before
-    advancing completed_slots or celebrating dual-SKU done. Prefer over wide labels_any.
+    commit_slot / advancing completed_slots. Prefer over wide labels_any.
     """
     from .verify_cart import verify_cart as _verify
 
@@ -206,13 +206,128 @@ def verify_cart(
         return [p.strip() for p in (raw or "").split(",") if p.strip()]
 
     mc = None if int(min_count) < 0 else int(min_count)
-    return _dumps(
-        _verify(
+    out = _verify(
+        _session(),
+        sku_keys=_split(sku_keys),
+        forbid=_split(forbid),
+        min_count=mc,
+    )
+    if out.get("ok"):
+        out["commit_hint"] = {
+            "tool": "commit_slot",
+            "note": "Phase AG: after VERIFIED, commit_slot(slot_id) before next_slot",
+        }
+    return _dumps(out)
+
+
+@mcp.tool()
+def commit_slot(
+    slot_id: str,
+    slots_path: str = "",
+    progress_json: str = "",
+    sku_keys: str = "",
+    min_count: int = -1,
+    skip_verify: bool = False,
+) -> str:
+    """Phase AG: after GOAL_REACHED, verify then write completed_slots.
+
+    Loads SlotSpec from slots_path (default luckin dual-drink). Runs verify_cart
+    unless skip_verify=true (Host already VERIFIED). On success merges
+    completed_slots + verified_slots + forbid_when_done into progress.
+    """
+    from pathlib import Path
+
+    from .host_slots import commit_slot as _commit
+    from .host_slots import load_slot_graph, slot_requires_verify, slot_verify_spec
+    from .run_loop import parse_progress_json
+    from .verify_cart import verify_cart as _verify
+
+    def _split(raw: str) -> list[str]:
+        return [p.strip() for p in (raw or "").split(",") if p.strip()]
+
+    sid = str(slot_id or "").strip()
+    if not sid:
+        return _dumps({"ok": False, "status": "ERROR", "reason": "slot_id required"})
+    path = (slots_path or "").strip() or str(
+        Path(__file__).resolve().parents[2]
+        / "docs"
+        / "examples"
+        / "slots"
+        / "meituan-luckin-dual-drink.slots.json"
+    )
+    try:
+        graph = load_slot_graph(path)
+    except Exception as exc:  # noqa: BLE001
+        return _dumps({"ok": False, "status": "ERROR", "reason": f"slots: {exc}"})
+    slot = graph.by_id().get(sid)
+    if slot is None:
+        return _dumps(
+            {
+                "ok": False,
+                "status": "ERROR",
+                "reason": f"unknown slot_id={sid!r} in {path}",
+            }
+        )
+    try:
+        progress = parse_progress_json(progress_json) or {}
+    except Exception as exc:  # noqa: BLE001
+        return _dumps({"ok": False, "status": "ERROR", "reason": f"progress_json: {exc}"})
+
+    spec = slot_verify_spec(slot) if slot_requires_verify(slot) else {
+        "slot_id": sid,
+        "sku_keys": [],
+        "requires_verify": False,
+    }
+    keys = _split(sku_keys) or list(spec.get("sku_keys") or [])
+    mc = None if int(min_count) < 0 else int(min_count)
+    if mc is None and spec.get("min_count") is not None:
+        mc = int(spec["min_count"])
+
+    verify_out: dict = {"ok": True, "status": "SKIPPED", "skipped": True}
+    if slot_requires_verify(slot) and not skip_verify:
+        if not keys and mc is None:
+            return _dumps(
+                {
+                    "ok": False,
+                    "status": "ERROR",
+                    "reason": "commit_slot requires sku_keys or min_count for verify slot",
+                }
+            )
+        verify_out = _verify(
             _session(),
-            sku_keys=_split(sku_keys),
-            forbid=_split(forbid),
+            sku_keys=keys,
+            forbid=[],
             min_count=mc,
         )
+        if not verify_out.get("ok"):
+            return _dumps(
+                {
+                    "ok": False,
+                    "status": "MISMATCH",
+                    "reason": verify_out.get("reason") or "verify failed",
+                    "verify": verify_out,
+                    "progress": progress,
+                }
+            )
+
+    cart_count = verify_out.get("cart_count")
+    if cart_count is None and mc is not None:
+        cart_count = mc
+    new_prog = _commit(
+        progress,
+        slot,
+        sku_keys=keys or None,
+        cart_count=int(cart_count) if cart_count is not None else None,
+    )
+    return _dumps(
+        {
+            "ok": True,
+            "status": "COMMITTED",
+            "slot_id": sid,
+            "progress": new_prog,
+            "verify": verify_out,
+            "next_hint": "Pass progress as progress_json into next android_run / next_slot",
+        }
     )
 
 

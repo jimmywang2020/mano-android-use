@@ -5,6 +5,7 @@
     {
       "id": "A_enter_store",
       "package": "com.sankuai.meituan",
+      "requires_verify": false,
       "max_steps": 10,
       "hints": ["外卖", "请输入商家或商品名称", "瑞幸咖啡"],
       "goal": "进店固定路径：进美团外卖后只点顶栏「请输入商家或商品名称」搜瑞幸咖啡，再点任意「瑞幸咖啡(…店)」进店。停枪条件见 done_when（请输入商品名或商家背景墙；勿把停枪词放进 hints/引号）。禁止金刚分类、特价饮品、运营大卡、拼单。不要指定某分店名。不要支付。",
@@ -74,6 +75,7 @@
     {
       "id": "A1_open_search",
       "depends_on": ["A_enter_store"],
+      "requires_verify": false,
       "max_steps": 6,
       "hints": ["搜索"],
       "goal": "店头点顶栏「搜索」（放大镜），直到出现店内「请输入商品名」。不要点外送、不要加购、不要支付。若已见「请输入商品名」则本槽 skip。",

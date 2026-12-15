@@ -253,6 +253,33 @@ def main(argv: list[str] | None = None) -> int:
         default=-1,
         help="Require 已添加N件 count >= this (-1=omit)",
     )
+    p_commit = sub.add_parser(
+        "commit-slot",
+        help="Phase AG: verify_cart then write completed_slots for a SlotSpec id",
+    )
+    p_commit.add_argument("slot_id", help="SlotSpec id (e.g. B_add_americano)")
+    p_commit.add_argument(
+        "--slots",
+        default="docs/examples/slots/meituan-luckin-dual-drink.slots.json",
+        help="slots JSON path",
+    )
+    p_commit.add_argument(
+        "--progress-json",
+        default="",
+        help="Host TaskState.progress JSON",
+    )
+    p_commit.add_argument("--sku-keys", default="", help="Override verify sku_keys")
+    p_commit.add_argument(
+        "--min-count",
+        type=int,
+        default=-1,
+        help="Override min cart count (-1=slot default)",
+    )
+    p_commit.add_argument(
+        "--skip-verify",
+        action="store_true",
+        help="Skip device verify (Host already VERIFIED)",
+    )
     p_slot = sub.add_parser(
         "slot-next",
         help="Phase P4/O3: peek next SlotSpec args + suggested find needles (no device)",
@@ -396,6 +423,57 @@ def main(argv: list[str] | None = None) -> int:
         )
         _print(out)
         return 0 if out.get("ok") else 1
+    if args.cmd == "commit-slot":
+        from pathlib import Path
+
+        from .host_slots import commit_slot as _commit
+        from .host_slots import load_slot_graph, slot_requires_verify, slot_verify_spec
+        from .run_loop import parse_progress_json
+        from .verify_cart import verify_cart as _verify
+
+        def _split(raw: str) -> list[str]:
+            return [p.strip() for p in (raw or "").split(",") if p.strip()]
+
+        graph = load_slot_graph(Path(args.slots))
+        slot = graph.by_id().get(str(args.slot_id).strip())
+        if slot is None:
+            _print({"ok": False, "reason": f"unknown slot_id={args.slot_id!r}"})
+            return 1
+        try:
+            progress = parse_progress_json(args.progress_json) or {}
+        except Exception as exc:  # noqa: BLE001
+            _print({"ok": False, "reason": f"progress_json: {exc}"})
+            return 1
+        spec = slot_verify_spec(slot) if slot_requires_verify(slot) else {}
+        keys = _split(args.sku_keys) or list(spec.get("sku_keys") or [])
+        mc = None if int(args.min_count) < 0 else int(args.min_count)
+        if mc is None and spec.get("min_count") is not None:
+            mc = int(spec["min_count"])
+        verify_out: dict = {"ok": True, "status": "SKIPPED", "skipped": True}
+        if slot_requires_verify(slot) and not args.skip_verify:
+            verify_out = _verify(session, sku_keys=keys, forbid=[], min_count=mc)
+            if not verify_out.get("ok"):
+                _print({"ok": False, "status": "MISMATCH", "verify": verify_out})
+                return 1
+        cart_count = verify_out.get("cart_count")
+        if cart_count is None and mc is not None:
+            cart_count = mc
+        new_prog = _commit(
+            progress,
+            slot,
+            sku_keys=keys or None,
+            cart_count=int(cart_count) if cart_count is not None else None,
+        )
+        _print(
+            {
+                "ok": True,
+                "status": "COMMITTED",
+                "slot_id": slot.id,
+                "progress": new_prog,
+                "verify": verify_out,
+            }
+        )
+        return 0
     if args.cmd == "tap":
         from .apply_action import VIA_L0_DIRECT
 

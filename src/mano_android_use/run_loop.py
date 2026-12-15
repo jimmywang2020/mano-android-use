@@ -632,22 +632,57 @@ class RunResult:
             out["continue_hint"] = self.continue_hint
             # Alias for Host TaskState consumers
             out["resume"] = self.continue_hint
-        if self.progress:
-            out["progress"] = self.progress
+        progress = dict(self.progress) if isinstance(self.progress, dict) else self.progress
+        needs_verify = None
+        try:
+            from .host_slots import apply_goal_verify_gate
+
+            progress, needs_verify = apply_goal_verify_gate(
+                progress, status=self.status
+            )
+        except Exception:  # noqa: BLE001 — never break run result
+            needs_verify = None
+        if progress:
+            out["progress"] = progress
+        if needs_verify:
+            out["needs_verify"] = needs_verify
         if self.screen_digest is not None:
             out["screen_digest"] = self.screen_digest
         digest = self.screen_digest if isinstance(self.screen_digest, dict) else {}
+        resume = self.continue_hint
+        if needs_verify:
+            resume = dict(resume) if isinstance(resume, dict) else {}
+            resume["needs_verify"] = needs_verify
+            do = dict(resume.get("do") or {})
+            do["tool"] = "commit_slot"
+            do["slot_id"] = needs_verify.get("slot_id")
+            do["sku_keys"] = list(needs_verify.get("sku_keys") or [])
+            if needs_verify.get("min_count") is not None:
+                do["min_count"] = needs_verify["min_count"]
+            resume["do"] = do
+            resume["suggestion"] = (
+                "Phase AG: GOAL_REACHED ≠ completed_slots. Open cart if needed, "
+                "then commit_slot / verify_cart until VERIFIED before next_slot."
+            )
+            out["continue_hint"] = resume
+            out["resume"] = resume
         out["task_patch"] = build_task_patch(
             status=self.status,
             goal=self.goal,
             run_id=self.run_id,
             run_dir=self.run_dir,
-            progress=self.progress,
+            progress=progress,
             screen_digest=self.screen_digest,
-            resume=self.continue_hint,
+            resume=resume if isinstance(resume, dict) else self.continue_hint,
             package=str(digest.get("package") or self.package or ""),
             summary=str(self.last_summary or ""),
         )
+        if needs_verify:
+            patch = out["task_patch"]
+            patch["needs_verify"] = needs_verify
+            warn = list(patch.get("warnings") or [])
+            warn.append("needs_verify: do not append completed_slots until commit_slot")
+            patch["warnings"] = list(dict.fromkeys(warn))
         if self.stall_warnings:
             out["stall_warnings"] = list(self.stall_warnings)
             patch = out["task_patch"]
