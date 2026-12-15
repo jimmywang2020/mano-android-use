@@ -505,12 +505,14 @@ def journal_tail(n: int = 20) -> str:
 
 @mcp.tool()
 def slot_peek(slots_path: str, progress_json: str = "") -> str:
-    """Phase P4/O3: next SlotSpec + android_run args + suggested find needles.
+    """Phase P4/O3/AG7: next SlotSpec + android_run args + suggested find needles.
 
-    Read-only (no device). After STUCK/TIME_BUDGET: find(suggested_find) →
-    replace tree_hints if page wrong → short android_run from args.mcp_arguments
-    (omit package when warm). Example slots_path:
-    docs/examples/slots/meituan-dual-drink.slots.json
+    Read-only (no device). Sanitizes handwritten unverified completed_slots.
+    Prefer android_run(**args.mcp_arguments) incl. slot_id/slots_path; after
+    needs_verify call commit_slot before peeking the next slot. After
+    STUCK/TIME_BUDGET: find(suggested_find) → replace tree_hints if page wrong
+    → short resume. Example slots_path:
+    docs/examples/slots/meituan-luckin-dual-drink.slots.json
     """
     from .host_slots import load_slot_graph, slot_peek as _peek
 
@@ -530,7 +532,7 @@ def slot_peek(slots_path: str, progress_json: str = "") -> str:
         graph = load_slot_graph(path)
     except (OSError, ValueError, json.JSONDecodeError) as exc:
         return _dumps({"ok": False, "code": "SLOT_LOAD_ERROR", "reason": str(exc)})
-    out = _peek(graph, prog)
+    out = _peek(graph, prog, slots_path=path)
     out["ok"] = True
     out["graph_id"] = graph.id
     return _dumps(out)
@@ -567,7 +569,7 @@ def resume_from_run(
 
 @mcp.tool()
 def android_run(
-    goal: str,
+    goal: str = "",
     max_steps: int = _MCP_DEFAULT_MAX_STEPS,
     model: str = "",
     package: str = "",
@@ -582,13 +584,20 @@ def android_run(
     context_forbid_labels: str = "",
     context_expect_any: str = "",
     force_stage: bool = False,
+    slots_path: str = "",
+    slot_id: str = "",
 ) -> str:
     """PRIMARY: bounded observe→propose→act loop toward a natural-language goal.
 
     Host picks the goal; mau orchestrates the loop; Grounder sees screenshots; L0 acts.
+    Phase AG7: prefer slots_path + slot_id — SlotSpec overrides goal/tree_hints/
+    success_*; seeds active_slot; sanitizes handwritten unverified completed_slots
+    (strip + warnings, does not reject). Empty slots_path with slot_id → default
+    luckin dual-drink JSON. After GOAL with needs_verify → commit_slot before next.
     MCP defaults: max_steps=10, wall soft-budget ~90s → may return TIME_BUDGET +
-    cost_report + continue_hint/resume + **task_patch** (merge into Host TaskState;
-    re-call short android_run; do not switch to L0 loop).
+    cost_report + continue_hint/resume + **task_patch** (OR-merge world/policy/
+    verified seeds only; completed_slots only via commit_slot; replace resume/
+    screen_digest; re-call short android_run; do not switch to L0 loop).
     Unchanged screen (default): skip VLM, recover once (BACK) then STUCK — but not
     for a few steps after type (search IME grace).
     tree_hints: comma-separated labels for tree-first tap before VLM (also uses「quoted」in goal).
@@ -621,6 +630,7 @@ def android_run(
       CONTEXT_MISMATCH, errors.
     See docs/agent-playbook.md and docs/examples/ctrip-beijing-homestay.md.
     """
+    from .host_slots import prepare_slot_android_run
     from .run_loop import android_run as _android_run
     from .run_loop import parse_progress_json
     from .success_check import SuccessCheck
@@ -628,34 +638,84 @@ def android_run(
     def _split(raw: str) -> list[str]:
         return [p.strip() for p in (raw or "").split(",") if p.strip()]
 
+    stuck_arg = None if int(stuck_same_summary) < 0 else int(stuck_same_summary)
+    try:
+        seeded = parse_progress_json(progress_json)
+    except Exception as exc:  # noqa: BLE001 — surface bad Host JSON clearly
+        return _dumps({"status": "ERROR", "reason": f"progress_json: {exc}"})
+
+    sid = str(slot_id or "").strip()
+    spath = str(slots_path or "").strip()
+    sanitize_warnings: list[str] = []
+    run_goal = goal
+    run_hints = _split(tree_hints)
+    run_package = package or None
+    run_cold = bool(cold_start)
     check = SuccessCheck(
         package=success_package.strip() or None,
         labels_any=_split(success_labels_any),
         labels_all=_split(success_labels_all),
         forbid_labels=_split(success_forbid_labels),
     )
-    stuck_arg = None if int(stuck_same_summary) < 0 else int(stuck_same_summary)
-    try:
-        seeded = parse_progress_json(progress_json)
-    except Exception as exc:  # noqa: BLE001 — surface bad Host JSON clearly
-        return _dumps({"status": "ERROR", "reason": f"progress_json: {exc}"})
+    if sid or spath:
+        prepared = prepare_slot_android_run(
+            slots_path=spath,
+            slot_id=sid,
+            progress=seeded or {},
+        )
+        if not prepared.get("ok"):
+            return _dumps(
+                {
+                    "status": "ERROR",
+                    "reason": prepared.get("reason") or "slot prepare failed",
+                }
+            )
+        seeded = prepared.get("progress") or seeded
+        sanitize_warnings = list(prepared.get("warnings") or [])
+        args = prepared.get("args")
+        if args is not None:
+            # SlotSpec overrides Host paraphrase of goal/hints/success.
+            run_goal = args.goal
+            run_hints = list(args.tree_hints)
+            run_package = args.package
+            run_cold = bool(args.cold_start and not args.omit_package)
+            max_steps = int(args.max_steps or max_steps)
+            sc = SuccessCheck.from_mapping(args.success_check)
+            check = sc if sc is not None else SuccessCheck()
+            seeded = args.progress
+
+    if not str(run_goal or "").strip():
+        return _dumps(
+            {
+                "status": "ERROR",
+                "reason": "goal required (or pass slot_id + slots_path)",
+            }
+        )
+
     result = _android_run(
         _session(),
-        goal,
+        run_goal,
         max_steps=int(max_steps),
         model=model or None,
-        package=package or None,
+        package=run_package,
         success_check=None if check.is_empty() else check,
         wall_budget_ms=_MCP_WALL_BUDGET_MS,
-        tree_hints=_split(tree_hints),
+        tree_hints=run_hints,
         stuck_same_summary=stuck_arg,
-        cold_start=bool(cold_start),
+        cold_start=run_cold,
         initial_progress=seeded or None,
         context_forbid_labels=_split(context_forbid_labels) or None,
         context_expect_any=_split(context_expect_any) or None,
         force_stage=bool(force_stage),
     )
-    return _dumps(result.to_dict())
+    out = result.to_dict()
+    if sanitize_warnings:
+        patch = out.get("task_patch")
+        if isinstance(patch, dict):
+            warn = list(patch.get("warnings") or [])
+            patch["warnings"] = list(dict.fromkeys(warn + sanitize_warnings))
+        out["ag7_warnings"] = sanitize_warnings
+    return _dumps(out)
 
 
 @mcp.tool()

@@ -217,17 +217,20 @@ Prefer reusable slot routing over ad-hoc chat staging:
 ```python
 from mano_android_use.host_slots import load_slot_graph, next_slot, on_done, build_android_run_args
 
-graph = load_slot_graph("docs/examples/slots/meituan-dual-drink.slots.json")
+graph = load_slot_graph("docs/examples/slots/meituan-luckin-dual-drink.slots.json")
 progress = {}
 slot = next_slot(graph, progress)
 args = build_android_run_args(slot, progress)   # slot's own tree_hints only
-# MCP: android_run(**args.to_mcp_arguments())
+# MCP (AG7 preferred): android_run(**args.to_mcp_arguments())  # includes slot_id + slots_path
+# or android_run(slot_id=slot.id, slots_path="…/meituan-luckin-dual-drink.slots.json", progress_json=…)
 progress = on_done(progress, slot)              # AG: requires_verify → pending only
 # progress = commit_slot(progress, slot)        # after verify_cart VERIFIED → completed_slots
+# Never handwrite completed_slots — mau strips unverified ones on ingest (AG7).
 ```
 
 - **`next_slot`**: first unfinished slot whose `depends_on` ⊆ `completed_slots`
 - **`on_done`**: OR-merge evidence; next call automatically uses the **next** slot’s hints (replace)
+- **AG7**: prefer `slot_peek` → `android_run(slot_id=)` → `commit_slot` after `needs_verify`; OR-merge only `world`/`policy`/`verified` seeds
 - **Same API** for Meituan / DiDi — examples under [`examples/slots/`](examples/slots/)
 - Plans still work: `load_slot_graph("…/meituan-lemon-tea-cart.json")` maps `stages` → linear slots
 

@@ -434,10 +434,23 @@ See [`docs/plan-next.md`](plan-next.md) Phase AG. **`GOAL_REACHED` ≠ `complete
 - [x] **AG5** tips / rule 硬句
 - [x] **AG6** Live×1 烟（另窗）— **PASS** 2026-12-15
 
+## Phase AG7 — Host 合同强制
+
+See [`docs/plan-next.md`](plan-next.md) Phase AG7. **禁止手写 `completed_slots`；prefer `android_run(slot_id=)`.**
+
+- [x] **AG7.0** plan-next + 本表骨架
+- [x] **AG7.1** rule/tips/playbook + `MCP_REV=ag7-host-contract-20261215`（`examples/mcp.cursor.json`；用户 `~/.cursor/mcp.json` 需自改后 Reload）
+- [x] **AG7.2** `sanitize_progress_for_slots` + unit（手写未 verify → strip）
+- [x] **AG7.3** MCP/CLI `slots_path`+`slot_id` 种 `active_slot` / SlotSpec 覆盖
+- [x] **AG7.4** `slot_peek` tip + warnings
+- [ ] **AG7.5** Live×1 烟（另窗，可选）
+
 | Check | Date | Result | Notes |
 |-------|------|--------|-------|
 | AG0–AG5 code/docs | 2026-12-15 | PASS | unit `test_ag_*` / dual-drink on_done→commit |
 | AG6 live smoke | 2026-12-15 | PASS | A→A1→B→needs_verify→commit→C→commit→D；world `标准 美式`+`生椰拿铁`×2；停支付前 |
+| AG7.0–7.4 code/docs | 2026-12-15 | PASS | unit `test_ag7_*`; sanitize + slot_id + tips/MCP_REV |
+| AG7.5 live smoke | — | optional | 另窗；仅 slot_id+commit 路径 |
 
 | Check | Date | Result | Notes |
 |-------|------|--------|-------|

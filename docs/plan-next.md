@@ -39,6 +39,7 @@
 | **AE Stage↔ui preflight（硬闭环）** | **Done*** — AE0–AE6 PASS；AE7 live PASS*（完成+闸有效；墙~6–7min / ~11 枪，未回 Y）→ **Phase AF** |
 | **AF API 强制 Y-thin（闸保留）** | **Done*** — AF0–AF5 Done；AF6 live×3 **FAIL**（0/3 墙≲220s，2026-12-15）→ **Phase AG** |
 | **AG Slot commit 验真闸** | **Done*** — AG0–AG5 code Done；AG6 live×1 **PASS** 2026-12-15 |
+| **AG7 Host 合同强制** | **Done*** — AG7.0–7.4 code/docs PASS；7.5 live 另窗可选 |
 
 ## Phase AG — Slot commit 验真闸（焊进工具）
 
@@ -72,7 +73,22 @@
 | **AG5** | tips / rule / playbook / 半页合同：GOAL≠completed | Docs **Done** |
 | **AG6** | Live×1 烟：B→needs_verify→commit→C→commit→D | Live **PASS** 2026-12-15 |
 
-**Order:** AG0–AG5 → **停** →（另窗 AG6）。
+**Order:** AG0–AG5 → **停** →（另窗 AG6）→ **AG7**.
+
+### Phase AG7 — Host 合同强制（范围 B）
+
+**Why：** AG0–AG6 有 `needs_verify`/`commit_slot`，但 Host 可不种 `active_slot`、手写 OR-merge `completed_slots`。AG7 焊默认路径。
+
+| ID | Scope | Exit |
+|----|--------|------|
+| **AG7.0** | plan-next + acceptance 骨架 | Docs |
+| **AG7.1** | rule/tips/playbook 默认句；`MCP_REV=ag7-host-contract-20261215` | Docs |
+| **AG7.2** | `sanitize_progress_for_slots` 剥非法 completed + warnings | Code + unit |
+| **AG7.3** | `android_run`/`mau run`：`slots_path`+`slot_id` 种 `active_slot`；SlotSpec 覆盖 goal/hints | Code + unit |
+| **AG7.4** | `slot_peek` tip + sanitize warnings | Code |
+| **AG7.5** | Live×1 烟（另窗，可选）：只走 `slot_id`+`commit_slot` | acceptance 待另窗 |
+
+**一句话：** 默认句禁止手写 completed；ingest 剥非法槽；`android_run(slot_id=)` 服务端种闸。
 
 ### 交换形状（目标）
 

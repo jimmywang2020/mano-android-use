@@ -1,8 +1,10 @@
 """Host-side SlotSpec thin lib (Phase M3 + AF pick_affordance).
 
 Orchestration stays on the Host: pick the next unfinished slot, build
-``android_run`` args, and on DONE merge ``completed_slots`` / ``world`` /
-``policy`` (hints replacement is implicit — each slot carries its own hints).
+``android_run`` args (prefer ``slot_id`` + ``slots_path``), and on DONE
+merge ``world`` / ``policy``; ``completed_slots`` only via ``commit_slot``
+after verify (Phase AG7). Hints replacement is implicit — each slot
+carries its own hints.
 
 Phase AF: ``pick_affordance`` / ``build_stage_from_ui`` force Y-thin default
 (list-first C; type_replace only when SKU2 ABSENT) via chrome predicates —
@@ -175,6 +177,7 @@ class AndroidRunArgs:
     cold_start: bool = False
     omit_package: bool = True
     slot_id: str = ""
+    slots_path: str = ""
 
     def to_mcp_arguments(self) -> dict[str, Any]:
         """Flatten for MCP ``android_run`` tool arguments."""
@@ -204,11 +207,16 @@ class AndroidRunArgs:
             args["success_forbid_labels"] = ",".join(str(x) for x in forbid)
         if self.package and not self.omit_package:
             args["package"] = self.package
+        if self.slot_id:
+            args["slot_id"] = self.slot_id
+        if self.slots_path:
+            args["slots_path"] = self.slots_path
         return args
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "slot_id": self.slot_id,
+            "slots_path": self.slots_path,
             "goal": self.goal,
             "max_steps": self.max_steps,
             "tree_hints": list(self.tree_hints),
@@ -219,6 +227,141 @@ class AndroidRunArgs:
             "omit_package": self.omit_package,
             "mcp_arguments": self.to_mcp_arguments(),
         }
+
+
+def default_luckin_slots_path() -> str:
+    """Default dual-drink SlotSpec path (repo-relative from package)."""
+    return str(
+        Path(__file__).resolve().parents[2]
+        / "docs"
+        / "examples"
+        / "slots"
+        / "meituan-luckin-dual-drink.slots.json"
+    )
+
+
+def resolve_slots_path(slots_path: str = "", *, require: bool = False) -> str:
+    """Resolve slots JSON path; empty + require → default luckin dual-drink."""
+    path = (slots_path or "").strip()
+    if path:
+        return path
+    if require:
+        return default_luckin_slots_path()
+    return ""
+
+
+def sanitize_progress_for_slots(
+    progress: dict[str, Any] | None,
+    graph: SlotGraph | list[SlotSpec],
+) -> tuple[dict[str, Any], list[str]]:
+    """Phase AG7: strip Host-handwritten unverified ``completed_slots``.
+
+    If a slot ``requires_verify`` appears in ``completed_slots`` but not in
+    ``verified_slots``, drop it and emit a warning. Does not reject the run.
+    """
+    prog = normalize_progress(progress)
+    slots = graph.slots if isinstance(graph, SlotGraph) else list(graph)
+    by_id = {s.id: s for s in slots}
+    verified = set(verified_slot_ids(prog))
+    warnings: list[str] = []
+    kept: list[str] = []
+    stripped: list[str] = []
+    for sid in completed_slot_ids(prog):
+        slot = by_id.get(sid)
+        if slot is not None and slot_requires_verify(slot) and sid not in verified:
+            stripped.append(sid)
+            continue
+        kept.append(sid)
+    if not stripped:
+        return prog, warnings
+    out = dict(prog)
+    out[COMPLETED_SLOTS_KEY] = kept
+    warnings.append(
+        "ag7_sanitize: stripped unverified completed_slots="
+        f"{stripped} (use commit_slot after verify_cart)"
+    )
+    return out, warnings
+
+
+def prepare_slot_android_run(
+    *,
+    slots_path: str = "",
+    slot_id: str = "",
+    progress: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Phase AG7: load graph, sanitize progress, optionally build SlotSpec args.
+
+    Returns keys: ``ok``, ``progress``, ``warnings``, optional ``args`` /
+    ``slot`` / ``reason`` / ``slots_path``. When ``slot_id`` is set, SlotSpec
+    overrides Host goal/hints/success_check.
+    """
+    sid = str(slot_id or "").strip()
+    path = resolve_slots_path(slots_path, require=bool(sid))
+    if not path and not sid:
+        return {
+            "ok": True,
+            "progress": normalize_progress(progress),
+            "warnings": [],
+            "args": None,
+            "slot": None,
+            "slots_path": "",
+        }
+    if not path:
+        return {
+            "ok": False,
+            "reason": "slots_path required when slot_id is set",
+            "progress": normalize_progress(progress),
+            "warnings": [],
+            "args": None,
+            "slot": None,
+            "slots_path": "",
+        }
+    try:
+        graph = load_slot_graph(path)
+    except (OSError, ValueError, json.JSONDecodeError) as exc:
+        return {
+            "ok": False,
+            "reason": f"slot_load_error: {exc}",
+            "progress": normalize_progress(progress),
+            "warnings": [],
+            "args": None,
+            "slot": None,
+            "slots_path": path,
+        }
+    prog, warnings = sanitize_progress_for_slots(progress, graph)
+    if not sid:
+        return {
+            "ok": True,
+            "progress": prog,
+            "warnings": warnings,
+            "args": None,
+            "slot": None,
+            "slots_path": path,
+            "graph_id": graph.id,
+        }
+    slot = graph.by_id().get(sid)
+    if slot is None:
+        return {
+            "ok": False,
+            "reason": f"unknown slot_id={sid!r} in {path}",
+            "progress": prog,
+            "warnings": warnings,
+            "args": None,
+            "slot": None,
+            "slots_path": path,
+            "graph_id": graph.id,
+        }
+    args = build_android_run_args(slot, prog)
+    args.slots_path = path
+    return {
+        "ok": True,
+        "progress": args.progress,
+        "warnings": warnings,
+        "args": args,
+        "slot": slot,
+        "slots_path": path,
+        "graph_id": graph.id,
+    }
 
 
 def completed_slot_ids(progress: dict[str, Any] | None) -> list[str]:
@@ -501,6 +644,7 @@ def build_android_run_args(
         cold_start=bool(slot.cold_start and use_package),
         omit_package=not use_package,
         slot_id=slot.id,
+        slots_path="",
     )
 
 
@@ -963,28 +1107,74 @@ def suggested_find_needles(slot: SlotSpec) -> list[str]:
 def slot_peek(
     graph: SlotGraph | list[SlotSpec],
     progress: dict[str, Any] | None = None,
+    *,
+    slots_path: str = "",
 ) -> dict[str, Any]:
     """Phase P4 / O3: next-slot args + suggested ``find`` needles (read-only).
 
     After STUCK / TIME_BUDGET: Host should ``find(suggested_find)``, replace
     ``tree_hints`` if the page is wrong, then short ``android_run`` from ``args``.
+    Phase AG7: sanitizes handwritten unverified ``completed_slots`` first.
     """
-    step = host_step(graph, progress)
+    prog, sanitize_warnings = sanitize_progress_for_slots(progress, graph)
+    pending = str(prog.get("pending_verify") or "").strip()
+    step = host_step(graph, prog)
     if step.get("done"):
+        tip = "All slots complete — verify with find then stop-before-pay."
+        if sanitize_warnings:
+            tip = sanitize_warnings[0] + " | " + tip
         return {
             **step,
+            "progress": prog,
             "suggested_find": [],
-            "tip": "All slots complete — verify with find then stop-before-pay.",
+            "warnings": sanitize_warnings,
+            "tip": tip,
+        }
+    if pending:
+        tip = (
+            f"Phase AG7: pending_verify={pending} — call commit_slot "
+            f"(or verify_cart then commit_slot) before next android_run / next_slot."
+        )
+        if sanitize_warnings:
+            tip = sanitize_warnings[0] + " | " + tip
+        args_raw = step.get("args")
+        if isinstance(args_raw, dict) and slots_path:
+            args_raw = dict(args_raw)
+            args_raw["slots_path"] = slots_path
+            mcp = dict(args_raw.get("mcp_arguments") or {})
+            mcp["slots_path"] = slots_path
+            if args_raw.get("slot_id"):
+                mcp["slot_id"] = args_raw["slot_id"]
+            args_raw["mcp_arguments"] = mcp
+            step = {**step, "args": args_raw}
+        return {
+            **step,
+            "progress": prog,
+            "suggested_find": [],
+            "warnings": sanitize_warnings,
+            "tip": tip,
         }
     slot_raw = step.get("slot") or {}
     # Rebuild SlotSpec for needle helper (slot dict already normalized).
     slot = SlotSpec.from_mapping(slot_raw) if isinstance(slot_raw, dict) else None
     needles = suggested_find_needles(slot) if slot else []
+    tip = (
+        "Phase AG7: prefer android_run(slot_id=…, slots_path=…) or echo "
+        "args.mcp_arguments (incl. slot_id). After GOAL with needs_verify → "
+        "commit_slot before next_slot. After STUCK/TIME_BUDGET: find → "
+        "replace hints → short resume."
+    )
+    if sanitize_warnings:
+        tip = sanitize_warnings[0] + " | " + tip
+    if slot is not None:
+        args_obj = build_android_run_args(slot, prog)
+        if slots_path:
+            args_obj.slots_path = slots_path
+        step = {**step, "args": args_obj.to_dict(), "progress": prog}
     return {
         **step,
+        "progress": prog,
         "suggested_find": needles,
-        "tip": (
-            "After STUCK/TIME_BUDGET: find(suggested_find) → replace tree_hints "
-            "if page wrong → short android_run from args (omit package if warm)."
-        ),
+        "warnings": sanitize_warnings,
+        "tip": tip,
     }

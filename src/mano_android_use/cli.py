@@ -63,7 +63,12 @@ def main(argv: list[str] | None = None) -> int:
         help="DEPRECATED: execute mapped action (requires MAU_ALLOW_PROPOSE_EXECUTE=1)",
     )
     p_run = sub.add_parser("run", help="PRIMARY: bounded android_run(goal) loop")
-    p_run.add_argument("goal", help="Natural-language goal")
+    p_run.add_argument(
+        "goal",
+        nargs="?",
+        default="",
+        help="Natural-language goal (optional when --slot-id supplies SlotSpec goal)",
+    )
     p_run.add_argument("--max-steps", type=int, default=25)
     p_run.add_argument("--model", default=os.getenv("MAU_GROUNDER_MODEL", ""))
     p_run.add_argument(
@@ -150,6 +155,17 @@ def main(argv: list[str] | None = None) -> int:
         "--force-stage",
         action="store_true",
         help="Phase AE: bypass stage↔ui preflight once (journaled)",
+    )
+    p_run.add_argument(
+        "--slots",
+        default="",
+        dest="slots_path",
+        help="Phase AG7: SlotSpec JSON path (sanitize + optional --slot-id)",
+    )
+    p_run.add_argument(
+        "--slot-id",
+        default="",
+        help="Phase AG7: run this SlotSpec (overrides goal/hints/success; seeds active_slot)",
     )
     p_plan = sub.add_parser(
         "run-plan",
@@ -584,7 +600,8 @@ def main(argv: list[str] | None = None) -> int:
         _print(out)
         return 0 if result.ok else 1
     if args.cmd == "run":
-        from .run_loop import TERMINAL_OK, android_run
+        from .host_slots import prepare_slot_android_run
+        from .run_loop import TERMINAL_OK, android_run, parse_progress_json
         from .success_check import SuccessCheck
 
         check = SuccessCheck(
@@ -594,24 +611,64 @@ def main(argv: list[str] | None = None) -> int:
             forbid_labels=list(args.success_forbid_labels or []),
         )
         stuck_arg = None if int(args.stuck_same_summary) < 0 else int(args.stuck_same_summary)
-        from .run_loop import parse_progress_json
-
         try:
             seeded = parse_progress_json(args.progress_json)
         except Exception as exc:  # noqa: BLE001
             _print({"status": "ERROR", "reason": f"progress_json: {exc}"})
             return 1
         npk = None if int(args.no_progress_k) < 0 else int(args.no_progress_k)
+        run_goal = args.goal
+        run_hints = list(args.tree_hints or [])
+        run_package = args.package or None
+        run_cold = bool(args.cold_start)
+        max_steps = args.max_steps
+        sanitize_warnings: list[str] = []
+        sid = str(getattr(args, "slot_id", "") or "").strip()
+        spath = str(getattr(args, "slots_path", "") or "").strip()
+        if sid or spath:
+            prepared = prepare_slot_android_run(
+                slots_path=spath,
+                slot_id=sid,
+                progress=seeded or {},
+            )
+            if not prepared.get("ok"):
+                _print(
+                    {
+                        "status": "ERROR",
+                        "reason": prepared.get("reason") or "slot prepare failed",
+                    }
+                )
+                return 1
+            seeded = prepared.get("progress") or seeded
+            sanitize_warnings = list(prepared.get("warnings") or [])
+            slot_args = prepared.get("args")
+            if slot_args is not None:
+                run_goal = slot_args.goal
+                run_hints = list(slot_args.tree_hints)
+                run_package = slot_args.package
+                run_cold = bool(slot_args.cold_start and not slot_args.omit_package)
+                max_steps = int(slot_args.max_steps or max_steps)
+                sc = SuccessCheck.from_mapping(slot_args.success_check)
+                check = sc if sc is not None else SuccessCheck()
+                seeded = slot_args.progress
+        if not str(run_goal or "").strip():
+            _print(
+                {
+                    "status": "ERROR",
+                    "reason": "goal required (or pass --slot-id with --slots)",
+                }
+            )
+            return 1
         result = android_run(
             session,
-            args.goal,
-            max_steps=args.max_steps,
+            run_goal,
+            max_steps=max_steps,
             model=args.model or None,
-            package=args.package or None,
+            package=run_package,
             success_check=None if check.is_empty() else check,
-            tree_hints=list(args.tree_hints or []),
+            tree_hints=run_hints,
             stuck_same_summary=stuck_arg,
-            cold_start=bool(args.cold_start),
+            cold_start=run_cold,
             wall_budget_ms=int(args.wall_budget_ms or 0),
             initial_progress=seeded or None,
             context_forbid_labels=list(args.context_forbid_labels or []) or None,
@@ -619,7 +676,14 @@ def main(argv: list[str] | None = None) -> int:
             no_progress_k=npk,
             force_stage=bool(getattr(args, "force_stage", False)),
         )
-        _print(result.to_dict())
+        out = result.to_dict()
+        if sanitize_warnings:
+            patch = out.get("task_patch")
+            if isinstance(patch, dict):
+                warn = list(patch.get("warnings") or [])
+                patch["warnings"] = list(dict.fromkeys(warn + sanitize_warnings))
+            out["ag7_warnings"] = sanitize_warnings
+        _print(out)
         return 0 if result.status == TERMINAL_OK else 1
     if args.cmd == "run-plan":
         from .run_loop import TERMINAL_OK

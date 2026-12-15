@@ -6,7 +6,7 @@
       "env": {
         "MAU_GROUNDER_MODEL": "gui-plus-2026-02-26",
         "MAU_RUNS_DIR": "/ABS/PATH/TO/mano-android-use/runs",
-        "MCP_REV": "ag-commit-slot-20261215",
+        "MCP_REV": "ag7-host-contract-20261215",
         "MAU_OBSERVE_BACKEND": "u2"
       }
     }

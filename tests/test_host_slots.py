@@ -22,6 +22,8 @@ from mano_android_use.host_slots import (
     next_slot,
     on_done,
     pick_affordance,
+    prepare_slot_android_run,
+    sanitize_progress_for_slots,
     slot_peek,
     slot_requires_verify,
     slots_from_plan_stages,
@@ -136,6 +138,89 @@ def test_ag_goal_gate_strips_completed_until_commit():
     prog2 = commit_slot(prog, b)
     assert "B_add_americano" in prog2["completed_slots"]
     assert next_slot(graph, prog2).id == "C_add_coconut_latte"
+
+
+def test_ag7_sanitize_strips_unverified_completed():
+    graph = load_slot_graph(SLOTS / "meituan-luckin-dual-drink.slots.json")
+    dirty = {
+        "completed_slots": [
+            "A_enter_store",
+            "A1_open_search",
+            "B_add_americano",
+            "C_add_coconut_latte",
+        ],
+        "verified_slots": [],
+    }
+    clean, warnings = sanitize_progress_for_slots(dirty, graph)
+    assert clean["completed_slots"] == ["A_enter_store", "A1_open_search"]
+    assert any("ag7_sanitize" in w for w in warnings)
+    assert "B_add_americano" not in clean["completed_slots"]
+    # Verified acquire slots are kept.
+    kept, warn2 = sanitize_progress_for_slots(
+        {
+            "completed_slots": ["A_enter_store", "B_add_americano"],
+            "verified_slots": ["B_add_americano"],
+        },
+        graph,
+    )
+    assert kept["completed_slots"] == ["A_enter_store", "B_add_americano"]
+    assert warn2 == []
+
+
+def test_ag7_prepare_slot_id_seeds_active_and_overrides_goal():
+    path = str(SLOTS / "meituan-luckin-dual-drink.slots.json")
+    prepared = prepare_slot_android_run(
+        slots_path=path,
+        slot_id="B_add_americano",
+        progress={
+            "completed_slots": [
+                "A_enter_store",
+                "A1_open_search",
+                "B_add_americano",  # handwritten fake
+            ],
+        },
+    )
+    assert prepared["ok"] is True
+    assert "B_add_americano" not in prepared["progress"]["completed_slots"]
+    assert any("ag7_sanitize" in w for w in prepared["warnings"])
+    args = prepared["args"]
+    assert args is not None
+    assert args.slot_id == "B_add_americano"
+    assert args.slots_path == path
+    assert args.progress["active_slot"]["requires_verify"] is True
+    assert "美式" in args.goal or "美式" in "".join(args.tree_hints)
+    mcp = args.to_mcp_arguments()
+    assert mcp["slot_id"] == "B_add_americano"
+    assert mcp["slots_path"] == path
+
+
+def test_ag7_slot_peek_warns_and_embeds_slot_id():
+    graph = load_slot_graph(SLOTS / "meituan-luckin-dual-drink.slots.json")
+    path = str(SLOTS / "meituan-luckin-dual-drink.slots.json")
+    peek = slot_peek(
+        graph,
+        {
+            "completed_slots": ["A_enter_store", "A1_open_search", "B_add_americano"],
+        },
+        slots_path=path,
+    )
+    assert "B_add_americano" not in peek["progress"]["completed_slots"]
+    assert peek["warnings"]
+    assert "ag7_sanitize" in peek["tip"] or "AG7" in peek["tip"]
+    mcp = (peek.get("args") or {}).get("mcp_arguments") or {}
+    assert mcp.get("slot_id") == "B_add_americano" or peek["slot"]["id"] == "B_add_americano"
+    assert mcp.get("slots_path") == path
+
+    pending_peek = slot_peek(
+        graph,
+        {
+            "completed_slots": ["A_enter_store", "A1_open_search"],
+            "pending_verify": "B_add_americano",
+            "active_slot": {"slot_id": "B_add_americano", "requires_verify": True},
+        },
+        slots_path=path,
+    )
+    assert "commit_slot" in pending_peek["tip"]
 
 
 def test_didi_and_meituan_share_same_next_slot_api():
