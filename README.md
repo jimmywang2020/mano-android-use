@@ -24,16 +24,6 @@ License: [MIT](LICENSE).
 
 ---
 
-## Demo
-
-Host goal: open Meituan Waimai, order an iced Americano and an iced latte at Luckin, stop before payment. mau runs staged slots on a real phone; the voiceover reads the Host thought chain (search → enter store → add drinks → open cart drawer → verify lines).
-
-[Short demo (~1 min, with VO)](docs/demo-meituan-luckin-short.mp4)
-
-Full recording (~7.5 min, with VO): [Release asset `demo-meituan-luckin-full.mp4`](https://github.com/jimmywang2020/mano-android-use/releases/latest/download/demo-meituan-luckin-full.mp4)
-
----
-
 ## Requirements
 
 - Python **3.10+** (3.11 recommended)

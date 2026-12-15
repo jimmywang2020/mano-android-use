@@ -15,6 +15,3 @@ dist/
 .coverage
 htmlcov/
 .cursor/plans/
-docs/demo-build/
-docs/demo-meituan-luckin-full.mp4
-docs/demo-meituan-luckin-full-vo.mp4
