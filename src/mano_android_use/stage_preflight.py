@@ -2,11 +2,13 @@
 
 Classify Host stage intent from goal/hints/success_check, compare to live UI
 chrome predicates, and either OK, early-GOAL, or CONTEXT_MISMATCH + repair.
-No SKU literals — chrome needles only.
+No hard-coded brand/SKU product names — needles come from Host goal/hints or
+shared chrome tokens.
 """
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -30,8 +32,36 @@ CODE_SHEET_VS_OPEN_SEARCH = "P-sheet:open_search_while_sheet"
 CODE_SEARCHBOX_VS_OPEN_SEARCH = "P-searchbox:open_search_while_box"
 CODE_ENTER_VS_LIST = "P-enter:search_while_shop_cards"
 CODE_WRONG_STORE = "P-enter:wrong_store_chrome"
-# Phase AF: type_replace / 改搜 while list already shows 选规格 after cart≥1.
+# Phase AF: type_replace / 改搜 while *target* SKU row already shows 选规格 after cart≥1.
 CODE_TYPE_WHILE_LIST = "P-c:type_while_list_ready"
+
+# Non-product chrome / stage verbs — never treat as "target SKU visible".
+_PC_NON_TARGET: frozenset[str] = frozenset(
+    {
+        "选规格",
+        "加入购物车",
+        "选好了",
+        "请输入商品名",
+        "请输入商家或商品名称",
+        "搜索",
+        "已添加",
+        "已添加1件",
+        "已添加2件",
+        "已添加 1 件",
+        "已添加 2 件",
+        "去结算",
+        "关闭",
+        "外送",
+        "自取",
+        "ABSENT",
+        "改搜",
+        "清空搜索",
+        "type_replace",
+        "list_tap",
+        "confirm_add",
+    }
+)
+_PC_QUOTE_RE = re.compile(r"[「\"']([^」\"']{2,24})[」\"']")
 
 _LIST_SHOP_MARKERS: tuple[str, ...] = (
     "综合排序",
@@ -239,6 +269,38 @@ def _is_type_replace_goal(goal: str, tree_hints: list[str] | None) -> bool:
     return False
 
 
+def _type_target_needles(goal: str, tree_hints: list[str] | None) -> list[str]:
+    """Product needles Host intends to type/find — from quotes + non-chrome hints.
+
+    Used by P-c so「选规格」on an *other* SKU row (e.g. 标准美式 after B) does not
+    block type_replace for an ABSENT second cup.
+    """
+    out: list[str] = []
+    seen: set[str] = set()
+
+    def _add(raw: str) -> None:
+        s = str(raw or "").strip()
+        if len(s) < 2 or s in _PC_NON_TARGET or s in seen:
+            return
+        if any(ch.isdigit() for ch in s) and s.startswith("已添加"):
+            return
+        seen.add(s)
+        out.append(s)
+
+    for m in _PC_QUOTE_RE.findall(str(goal or "")):
+        _add(m)
+    for h in tree_hints or []:
+        _add(str(h))
+    return out
+
+
+def _target_sku_on_list(blob: str, needles: list[str]) -> bool:
+    """True when at least one type-target needle is already visible on the list."""
+    if not needles or not blob:
+        return False
+    return any(n in blob for n in needles)
+
+
 def preflight_stage(
     *,
     goal: str = "",
@@ -314,24 +376,31 @@ def preflight_stage(
             suggestion="Phase AE P-sheet: sheet blocks open_search; follow resume.do.",
         )
 
-    # --- P-c (Phase AF): type_replace while list already ready after ≥1 add ---
+    # --- P-c (Phase AF): type_replace while *target* SKU already on list after ≥1 add ---
+    # Bare「选规格」on the previous cup's rows is not list-ready for cup 2.
+    type_targets = _type_target_needles(goal, tree_hints)
     if (
         intent == INTENT_TYPE_SEARCH
         and not sheet
         and cart_n >= 1
         and "选规格" in blob
         and _is_type_replace_goal(goal, tree_hints)
+        and _target_sku_on_list(blob, type_targets)
     ):
+        repair_hints = [n for n in type_targets[:2]] + ["选规格", "加入购物车"]
         return PreflightVerdict(
             ok=False,
             code=CODE_TYPE_WHILE_LIST,
             intent=intent,
-            reason="list shows 选规格 after cart≥1 — list_tap, not type_replace",
+            reason=(
+                "target SKU already on list with 选规格 after cart≥1 — "
+                "list_tap, not type_replace"
+            ),
             repair_goal=(
-                "店内列表已露出下一杯「选规格」：直接点目标行「选规格」→「加入购物车」。"
+                "店内列表已露出目标杯「选规格」：直接点该行「选规格」→「加入购物车」。"
                 "不要改搜、不要回搜重进。成功须「已添加2件」。不要支付。"
             ),
-            repair_hints=["选规格", "加入购物车"],
+            repair_hints=repair_hints,
             repair_success_check=_cart_success_from_goal(goal, success_check),
             dont=[
                 "type_query_while_sheet",
@@ -340,8 +409,8 @@ def preflight_stage(
                 "type_replace_while_list",
             ],
             suggestion=(
-                "Phase AF P-c: SKU list ready — echo resume.do list_tap; "
-                "do not resend type_replace/改搜."
+                "Phase AF P-c: target SKU visible — echo resume.do list_tap; "
+                "do not resend type_replace/改搜. (Other rows' 选规格 alone ≠ ready.)"
             ),
         )
 

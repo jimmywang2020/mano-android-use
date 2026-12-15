@@ -69,7 +69,7 @@ verify_cart(sku_keys=标准美式,全冰经典拿铁, forbid=生椰拿铁, min_c
 4. **C** `pick_affordance`：**关弹层 → list_tap**；仅 `sku2_absent` 才 `type_replace`（脏框先清再输）→ `已添加2件`；B→C **0×find**；禁 L0；同 done_when ≤2 枪  
 5. **D** 一次 `verify_cart` → 停支付前  
 
-每枪：读 `context.ui` → `host_slots.pick_affordance` → `build_stage_from_ui`；mismatch/`GOAL` 后 **结构 echo `resume.do`**。mau：`P-c:type_while_list_ready` 软拒默认改搜；弹层开时不变屏 **不 BACK**；`dont: L0_main_loop`。Host gap ≪60s。
+每枪：读 `context.ui` → `host_slots.pick_affordance` → `build_stage_from_ui`；mismatch/`GOAL` 后 **结构 echo `resume.do`**。mau：`P-c:type_while_list_ready` 仅当 **目标 SKU 已在列表**（上一杯行的「选规格」不够）才软拒改搜；弹层开时不变屏 **不 BACK**；`dont: L0_main_loop`。验车须开抽屉读两行。Host gap ≪60s；禁止阶段名提纲，须 slot/候选原文。
 
 ## Stages（双杯）
 

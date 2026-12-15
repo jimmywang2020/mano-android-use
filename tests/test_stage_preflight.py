@@ -169,6 +169,22 @@ def test_p_c_type_while_list_ready():
     assert not v.ok
     assert v.code == CODE_TYPE_WHILE_LIST
     assert "不要改搜" in v.repair_goal
+    assert "生椰拿铁" in v.repair_hints
+
+
+def test_p_c_allows_type_when_target_sku_absent():
+    """After B, 美式 rows still show 选规格 — must not block type for ABSENT 生椰."""
+    v = preflight_stage(
+        goal="仅当生椰拿铁 ABSENT：清搜框后输入生椰拿铁并搜索 →「选规格」→「加入购物车」。成功须「已添加2件」。",
+        tree_hints=["请输入商品名", "生椰拿铁", "选规格", "加入购物车"],
+        success_check={"labels_any": ["已添加2件"]},
+        summary="labels=[请输入商品名, 标准美式, 标准 美式, 选规格, 加浓 美式]",
+        labels=["请输入商品名", "标准美式", "标准 美式", "选规格", "选规格", "加浓 美式"],
+        progress={"world": {"cart_count": 1, "sku_keys": ["标准 美式"]}},
+    )
+    assert v.intent == INTENT_TYPE_SEARCH
+    assert v.ok
+    assert v.code != CODE_TYPE_WHILE_LIST
 
 
 def test_p_enter_shop_list_tap_card():
