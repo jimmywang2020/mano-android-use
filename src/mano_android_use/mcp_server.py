@@ -229,18 +229,25 @@ def commit_slot(
     min_count: int = -1,
     skip_verify: bool = False,
 ) -> str:
-    """Phase AG: after GOAL_REACHED, verify then write completed_slots.
+    """Phase AG/AG8: after GOAL_REACHED, verify then write completed_slots.
 
-    Loads SlotSpec from slots_path (default luckin dual-drink). Runs verify_cart
-    unless skip_verify=true (Host already VERIFIED). On success merges
-    completed_slots + verified_slots + forbid_when_done into progress.
+    Loads SlotSpec from slots_path (default luckin dual-drink). Cart slots run
+    verify_cart; surface slots (enter/open-search) re-check done_when on live UI.
+    skip_verify=true if Host already VERIFIED. On success merges completed_slots
+    + verified_slots + forbid_when_done into progress.
     """
     from pathlib import Path
 
     from .host_slots import commit_slot as _commit
-    from .host_slots import load_slot_graph, slot_requires_verify, slot_verify_spec
+    from .host_slots import (
+        load_slot_graph,
+        slot_requires_verify,
+        slot_verify_mode,
+        slot_verify_spec,
+    )
     from .run_loop import parse_progress_json
-    from .verify_cart import verify_cart as _verify
+    from .verify_cart import verify_cart as _verify_cart
+    from .verify_surface import verify_surface as _verify_surface
 
     def _split(raw: str) -> list[str]:
         return [p.strip() for p in (raw or "").split(",") if p.strip()]
@@ -277,28 +284,39 @@ def commit_slot(
         "slot_id": sid,
         "sku_keys": [],
         "requires_verify": False,
+        "verify_mode": "none",
     }
+    mode = slot_verify_mode(slot) if slot_requires_verify(slot) else "none"
     keys = _split(sku_keys) or list(spec.get("sku_keys") or [])
     mc = None if int(min_count) < 0 else int(min_count)
     if mc is None and spec.get("min_count") is not None:
         mc = int(spec["min_count"])
 
-    verify_out: dict = {"ok": True, "status": "SKIPPED", "skipped": True}
+    verify_out: dict = {"ok": True, "status": "SKIPPED", "skipped": True, "mode": mode}
     if slot_requires_verify(slot) and not skip_verify:
-        if not keys and mc is None:
-            return _dumps(
-                {
-                    "ok": False,
-                    "status": "ERROR",
-                    "reason": "commit_slot requires sku_keys or min_count for verify slot",
-                }
+        if mode == "surface":
+            verify_out = _verify_surface(
+                _session(),
+                success_check=slot.done_when,
             )
-        verify_out = _verify(
-            _session(),
-            sku_keys=keys,
-            forbid=[],
-            min_count=mc,
-        )
+        else:
+            if not keys and mc is None:
+                return _dumps(
+                    {
+                        "ok": False,
+                        "status": "ERROR",
+                        "reason": (
+                            "commit_slot cart verify requires sku_keys or "
+                            "min_count (or host_notes.verify_mode=surface)"
+                        ),
+                    }
+                )
+            verify_out = _verify_cart(
+                _session(),
+                sku_keys=keys,
+                forbid=[],
+                min_count=mc,
+            )
         if not verify_out.get("ok"):
             return _dumps(
                 {
@@ -316,7 +334,7 @@ def commit_slot(
     new_prog = _commit(
         progress,
         slot,
-        sku_keys=keys or None,
+        sku_keys=keys or None if mode == "cart" else None,
         cart_count=int(cart_count) if cart_count is not None else None,
     )
     return _dumps(

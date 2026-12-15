@@ -443,9 +443,15 @@ def main(argv: list[str] | None = None) -> int:
         from pathlib import Path
 
         from .host_slots import commit_slot as _commit
-        from .host_slots import load_slot_graph, slot_requires_verify, slot_verify_spec
+        from .host_slots import (
+            load_slot_graph,
+            slot_requires_verify,
+            slot_verify_mode,
+            slot_verify_spec,
+        )
         from .run_loop import parse_progress_json
-        from .verify_cart import verify_cart as _verify
+        from .verify_cart import verify_cart as _verify_cart
+        from .verify_surface import verify_surface as _verify_surface
 
         def _split(raw: str) -> list[str]:
             return [p.strip() for p in (raw or "").split(",") if p.strip()]
@@ -461,13 +467,19 @@ def main(argv: list[str] | None = None) -> int:
             _print({"ok": False, "reason": f"progress_json: {exc}"})
             return 1
         spec = slot_verify_spec(slot) if slot_requires_verify(slot) else {}
+        mode = slot_verify_mode(slot) if slot_requires_verify(slot) else "none"
         keys = _split(args.sku_keys) or list(spec.get("sku_keys") or [])
         mc = None if int(args.min_count) < 0 else int(args.min_count)
         if mc is None and spec.get("min_count") is not None:
             mc = int(spec["min_count"])
-        verify_out: dict = {"ok": True, "status": "SKIPPED", "skipped": True}
+        verify_out: dict = {"ok": True, "status": "SKIPPED", "skipped": True, "mode": mode}
         if slot_requires_verify(slot) and not args.skip_verify:
-            verify_out = _verify(session, sku_keys=keys, forbid=[], min_count=mc)
+            if mode == "surface":
+                verify_out = _verify_surface(session, success_check=slot.done_when)
+            else:
+                verify_out = _verify_cart(
+                    session, sku_keys=keys, forbid=[], min_count=mc
+                )
             if not verify_out.get("ok"):
                 _print({"ok": False, "status": "MISMATCH", "verify": verify_out})
                 return 1
@@ -477,7 +489,7 @@ def main(argv: list[str] | None = None) -> int:
         new_prog = _commit(
             progress,
             slot,
-            sku_keys=keys or None,
+            sku_keys=keys or None if mode == "cart" else None,
             cart_count=int(cart_count) if cart_count is not None else None,
         )
         _print(

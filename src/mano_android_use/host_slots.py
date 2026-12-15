@@ -377,7 +377,7 @@ def verified_slot_ids(progress: dict[str, Any] | None) -> list[str]:
 
 
 def slot_requires_verify(slot: SlotSpec) -> bool:
-    """Phase AG: acquire/verify slots need verify_cart before completed_slots."""
+    """Phase AG: slots need verify (cart or surface) before completed_slots."""
     if slot.requires_verify is not None:
         return bool(slot.requires_verify)
     fw = dict(slot.forbid_when_done or {})
@@ -387,15 +387,39 @@ def slot_requires_verify(slot: SlotSpec) -> bool:
     if isinstance(skus, str) and skus.strip():
         return True
     notes = dict(slot.host_notes or {})
-    if notes.get("verify_key") or notes.get("phase_v"):
+    if notes.get("verify_key") or notes.get("phase_v") or notes.get("verify_mode"):
         return True
     return False
 
 
+def slot_verify_mode(slot: SlotSpec) -> str:
+    """``cart`` | ``surface`` | ``none`` — how commit_slot proves the slot."""
+    notes = dict(slot.host_notes or {})
+    raw = str(notes.get("verify_mode") or "").strip().lower()
+    if raw in ("cart", "surface", "none"):
+        return raw
+    fw = dict(slot.forbid_when_done or {})
+    skus = fw.get("sku_keys") or []
+    has_sku = False
+    if isinstance(skus, str) and skus.strip():
+        has_sku = True
+    elif isinstance(skus, (list, tuple)) and any(str(x).strip() for x in skus):
+        has_sku = True
+    if has_sku or fw.get("cart_count") is not None or notes.get("phase_v"):
+        return "cart"
+    if notes.get("verify_key"):
+        # Historic acquire path: verify_key meant cart SKU.
+        return "cart"
+    if slot_requires_verify(slot):
+        return "surface"
+    return "none"
+
+
 def slot_verify_spec(slot: SlotSpec) -> dict[str, Any]:
-    """sku_keys / min_count for needs_verify + commit_slot."""
+    """needs_verify + commit_slot payload (cart sku_keys or surface done_when)."""
     fw = dict(slot.forbid_when_done or {})
     notes = dict(slot.host_notes or {})
+    mode = slot_verify_mode(slot)
     skus: list[str] = []
     raw_skus = fw.get("sku_keys") or []
     if isinstance(raw_skus, str):
@@ -403,7 +427,12 @@ def slot_verify_spec(slot: SlotSpec) -> dict[str, Any]:
     elif isinstance(raw_skus, (list, tuple)):
         skus = [str(x).strip() for x in raw_skus if str(x).strip()]
     vk = notes.get("verify_key")
-    if vk and str(vk).strip() and str(vk).strip() not in skus:
+    if (
+        mode == "cart"
+        and vk
+        and str(vk).strip()
+        and str(vk).strip() not in skus
+    ):
         skus.append(str(vk).strip())
     min_count = fw.get("cart_count")
     try:
@@ -413,10 +442,18 @@ def slot_verify_spec(slot: SlotSpec) -> dict[str, Any]:
     out: dict[str, Any] = {
         "slot_id": slot.id,
         "requires_verify": True,
-        "sku_keys": skus,
+        "verify_mode": mode,
+        "sku_keys": skus if mode == "cart" else [],
     }
-    if min_count_i is not None:
+    if mode == "cart" and min_count_i is not None:
         out["min_count"] = min_count_i
+    if mode == "surface":
+        out["done_when"] = dict(slot.done_when or {})
+        out["tool"] = "commit_slot"
+        out["hint"] = (
+            "Surface verify: commit_slot re-checks done_when on live UI "
+            "(no cart drawer)."
+        )
     return out
 
 
@@ -470,7 +507,12 @@ def _commit_patch(
         if str(x).strip()
     ]
     notes_key = (slot.host_notes or {}).get("verify_key")
-    if notes_key and str(notes_key).strip() and str(notes_key).strip() not in skus:
+    if (
+        slot_verify_mode(slot) == "cart"
+        and notes_key
+        and str(notes_key).strip()
+        and str(notes_key).strip() not in skus
+    ):
         skus.append(str(notes_key).strip())
     if skus:
         world["sku_keys"] = skus

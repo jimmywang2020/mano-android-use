@@ -445,12 +445,22 @@ See [`docs/plan-next.md`](plan-next.md) Phase AG7. **禁止手写 `completed_slo
 - [x] **AG7.4** `slot_peek` tip + warnings
 - [ ] **AG7.5** Live×1 烟（另窗，可选）
 
+## Phase AG8 — 每槽 verify + 进店品牌/外送闸
+
+另窗 17:00 实测：A 仅「商家背景墙」→ **UF coffee + 自取** 假 GOAL。
+
+- [x] **AG8.1** luckin A `labels_all:瑞幸咖啡`；进店后点「外送」；A/A1 `requires_verify` + `verify_mode=surface`
+- [x] **AG8.2** `verify_surface` + `commit_slot` 分 cart/surface；unit 拒 UF coffee
+- [ ] **AG8.3** Live×1 烟（另窗）
+
 | Check | Date | Result | Notes |
 |-------|------|--------|-------|
 | AG0–AG5 code/docs | 2026-12-15 | PASS | unit `test_ag_*` / dual-drink on_done→commit |
 | AG6 live smoke | 2026-12-15 | PASS | A→A1→B→needs_verify→commit→C→commit→D；world `标准 美式`+`生椰拿铁`×2；停支付前 |
 | AG7.0–7.4 code/docs | 2026-12-15 | PASS | unit `test_ag7_*`; sanitize + slot_id + tips/MCP_REV |
 | AG7.5 live smoke | — | optional | 另窗；仅 slot_id+commit 路径 |
+| AG8.1–8.2 code | 2026-12-15 | PASS | brand gate + surface verify；`test_ag8_*` |
+| AG8.3 live smoke | — | pending | 拒 UF；进店切外送；A/A1 commit surface |
 
 | Check | Date | Result | Notes |
 |-------|------|--------|-------|

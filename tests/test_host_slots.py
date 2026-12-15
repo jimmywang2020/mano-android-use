@@ -26,6 +26,7 @@ from mano_android_use.host_slots import (
     sanitize_progress_for_slots,
     slot_peek,
     slot_requires_verify,
+    slot_verify_mode,
     slots_from_plan_stages,
 )
 from mano_android_use.success_check import SuccessCheck, evaluate_success
@@ -140,6 +141,50 @@ def test_ag_goal_gate_strips_completed_until_commit():
     assert next_slot(graph, prog2).id == "C_add_coconut_latte"
 
 
+def test_ag8_luckin_enter_requires_brand_and_surface_verify():
+    """UF coffee + 商家背景墙 must not GOAL; A/A1 surface-verify."""
+    graph = load_slot_graph(SLOTS / "meituan-luckin-dual-drink.slots.json")
+    a = graph.by_id()["A_enter_store"]
+    a1 = graph.by_id()["A1_open_search"]
+    assert slot_requires_verify(a) is True
+    assert slot_verify_mode(a) == "surface"
+    assert slot_requires_verify(a1) is True
+    assert slot_verify_mode(a1) == "surface"
+    assert slot_verify_mode(graph.by_id()["B_add_americano"]) == "cart"
+
+    check = SuccessCheck.from_mapping(a.done_when)
+    assert check is not None
+    uf = evaluate_success(
+        check,
+        package="com.sankuai.meituan",
+        summary=(
+            "labels=[商家背景墙, 堂食店, UF coffee（南山西丽店）, "
+            "到店自取, 外送, 自取]"
+        ),
+        xml="",
+    )
+    assert not uf.ok
+    assert any("瑞幸咖啡" in r for r in uf.reasons)
+
+    luckin = evaluate_success(
+        check,
+        package="com.sankuai.meituan",
+        summary=(
+            "labels=[商家背景墙, 堂食店, 瑞幸咖啡(凯达尔集团中心大厦店), "
+            "到店自取, 外送, 自取]"
+        ),
+        xml="",
+    )
+    assert luckin.ok
+
+    pending = on_done({}, a)
+    assert pending.get("pending_verify") == "A_enter_store"
+    assert "A_enter_store" not in pending.get("completed_slots", [])
+    committed = commit_slot(pending, a)
+    assert "A_enter_store" in committed["completed_slots"]
+    assert "A_enter_store" in committed["verified_slots"]
+
+
 def test_ag7_sanitize_strips_unverified_completed():
     graph = load_slot_graph(SLOTS / "meituan-luckin-dual-drink.slots.json")
     dirty = {
@@ -152,14 +197,14 @@ def test_ag7_sanitize_strips_unverified_completed():
         "verified_slots": [],
     }
     clean, warnings = sanitize_progress_for_slots(dirty, graph)
-    assert clean["completed_slots"] == ["A_enter_store", "A1_open_search"]
+    # AG8: A/A1 also require verify — all handwritten unverified ids stripped.
+    assert clean["completed_slots"] == []
     assert any("ag7_sanitize" in w for w in warnings)
-    assert "B_add_americano" not in clean["completed_slots"]
-    # Verified acquire slots are kept.
+    # Verified slots are kept (including surface A).
     kept, warn2 = sanitize_progress_for_slots(
         {
             "completed_slots": ["A_enter_store", "B_add_americano"],
-            "verified_slots": ["B_add_americano"],
+            "verified_slots": ["A_enter_store", "B_add_americano"],
         },
         graph,
     )
@@ -178,6 +223,7 @@ def test_ag7_prepare_slot_id_seeds_active_and_overrides_goal():
                 "A1_open_search",
                 "B_add_americano",  # handwritten fake
             ],
+            "verified_slots": ["A_enter_store", "A1_open_search"],
         },
     )
     assert prepared["ok"] is True
@@ -201,6 +247,7 @@ def test_ag7_slot_peek_warns_and_embeds_slot_id():
         graph,
         {
             "completed_slots": ["A_enter_store", "A1_open_search", "B_add_americano"],
+            "verified_slots": ["A_enter_store", "A1_open_search"],
         },
         slots_path=path,
     )
@@ -215,6 +262,7 @@ def test_ag7_slot_peek_warns_and_embeds_slot_id():
         graph,
         {
             "completed_slots": ["A_enter_store", "A1_open_search"],
+            "verified_slots": ["A_enter_store", "A1_open_search"],
             "pending_verify": "B_add_americano",
             "active_slot": {"slot_id": "B_add_americano", "requires_verify": True},
         },

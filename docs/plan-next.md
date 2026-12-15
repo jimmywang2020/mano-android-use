@@ -40,6 +40,7 @@
 | **AF API 强制 Y-thin（闸保留）** | **Done*** — AF0–AF5 Done；AF6 live×3 **FAIL**（0/3 墙≲220s，2026-12-15）→ **Phase AG** |
 | **AG Slot commit 验真闸** | **Done*** — AG0–AG5 code Done；AG6 live×1 **PASS** 2026-12-15 |
 | **AG7 Host 合同强制** | **Done*** — AG7.0–7.4 code/docs PASS；7.5 live 另窗可选 |
+| **AG8 每槽 verify + 进店品牌/外送** | **Done*** — AG8.1–8.2 code；8.3 live 另窗待 |
 
 ## Phase AG — Slot commit 验真闸（焊进工具）
 

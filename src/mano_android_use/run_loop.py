@@ -660,10 +660,21 @@ class RunResult:
             if needs_verify.get("min_count") is not None:
                 do["min_count"] = needs_verify["min_count"]
             resume["do"] = do
-            resume["suggestion"] = (
-                "Phase AG: GOAL_REACHED ≠ completed_slots. Open cart if needed, "
-                "then commit_slot / verify_cart until VERIFIED before next_slot."
-            )
+            mode = str(needs_verify.get("verify_mode") or "")
+            if mode == "surface":
+                resume["suggestion"] = (
+                    "Phase AG8: GOAL_REACHED ≠ completed_slots. "
+                    "commit_slot re-checks done_when on live UI (surface); "
+                    "then next_slot."
+                )
+                do.pop("sku_keys", None)
+            else:
+                resume["suggestion"] = (
+                    "Phase AG: GOAL_REACHED ≠ completed_slots. Open cart if needed, "
+                    "then commit_slot / verify_cart until VERIFIED before next_slot."
+                )
+            if needs_verify.get("verify_mode"):
+                do["verify_mode"] = needs_verify.get("verify_mode")
             out["continue_hint"] = resume
             out["resume"] = resume
         out["task_patch"] = build_task_patch(

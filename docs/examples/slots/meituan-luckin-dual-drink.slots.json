@@ -5,12 +5,13 @@
     {
       "id": "A_enter_store",
       "package": "com.sankuai.meituan",
-      "requires_verify": false,
-      "max_steps": 10,
-      "hints": ["外卖", "请输入商家或商品名称", "瑞幸咖啡"],
-      "goal": "进店固定路径：进美团外卖后只点顶栏「请输入商家或商品名称」搜瑞幸咖啡，再点任意「瑞幸咖啡(…店)」进店。停枪条件见 done_when（请输入商品名或商家背景墙；勿把停枪词放进 hints/引号）。禁止金刚分类、特价饮品、运营大卡、拼单。不要指定某分店名。不要支付。",
+      "requires_verify": true,
+      "max_steps": 12,
+      "hints": ["外卖", "请输入商家或商品名称", "瑞幸咖啡", "外送"],
+      "goal": "进店固定路径：进美团外卖后只点顶栏「请输入商家或商品名称」搜瑞幸咖啡，再点任意「瑞幸咖啡(…店)」进店。进店后若落在「自取」须先点「外送」再停枪。停枪须同时见店名含「瑞幸咖啡」+（请输入商品名或商家背景墙）。禁止点 UF/非瑞幸店、金刚、特价饮品、运营大卡、拼单。不要指定某分店名。不要支付。",
       "done_when": {
         "package": "com.sankuai.meituan",
+        "labels_all": ["瑞幸咖啡"],
         "labels_any": ["请输入商品名", "商家背景墙"],
         "forbid_labels": ["立即支付", "确认支付", "特价饮品", "请输入商家或商品名称"]
       },
@@ -49,10 +50,11 @@
         },
         {
           "id": "enter_store",
-          "goal": "在顶栏搜出的瑞幸店列中点任意「瑞幸咖啡(…店)」进店。停枪条件见 done_when（请输入商品名或商家背景墙；勿把停枪词放进 hints/引号）。不要点更多好价/单品促销卡、金刚/特价饮品/拼单。不要支付。",
-          "hints": ["瑞幸咖啡("],
+          "goal": "在顶栏搜出的瑞幸店列中点任意「瑞幸咖啡(…店)」进店（店名须含瑞幸，勿点 UF/其它咖啡促销卡）。进店后若「自取」高亮则点「外送」。停枪须「瑞幸咖啡」+（请输入商品名或商家背景墙）。不要点更多好价/单品促销卡、金刚/特价饮品/拼单。不要支付。",
+          "hints": ["瑞幸咖啡(", "外送"],
           "done_when": {
             "package": "com.sankuai.meituan",
+            "labels_all": ["瑞幸咖啡"],
             "labels_any": ["请输入商品名", "商家背景墙"],
             "forbid_labels": [
               "立即支付",
@@ -68,17 +70,18 @@
         }
       ],
       "host_notes": {
-        "dont": ["kingkong_category", "promo_tile", "拼单", "特价饮品", "指定兴东"],
-        "phase_ad": "A fixed=外卖顶栏搜瑞幸; any Luckin OK"
+        "verify_mode": "surface",
+        "dont": ["kingkong_category", "promo_tile", "拼单", "特价饮品", "指定兴东", "non_luckin_store", "stay_on_自取"],
+        "phase_ad": "A fixed=外卖顶栏搜瑞幸; brand gate+外送; surface verify"
       }
     },
     {
       "id": "A1_open_search",
       "depends_on": ["A_enter_store"],
-      "requires_verify": false,
-      "max_steps": 6,
-      "hints": ["搜索"],
-      "goal": "店头点顶栏「搜索」（放大镜），直到出现店内「请输入商品名」。不要点外送、不要加购、不要支付。若已见「请输入商品名」则本槽 skip。",
+      "requires_verify": true,
+      "max_steps": 8,
+      "hints": ["外送", "搜索"],
+      "goal": "确认已切「外送」（若仍在自取先点外送）；再点顶栏「搜索」（放大镜），直到店内「请输入商品名」。不要加购、不要支付。若已见「请输入商品名」则本槽 skip。",
       "done_when": {
         "package": "com.sankuai.meituan",
         "labels_any": ["请输入商品名"],
@@ -86,9 +89,10 @@
       },
       "affordances": ["tap_other", "wait"],
       "host_notes": {
-        "tree_hints": ["搜索"],
+        "verify_mode": "surface",
+        "tree_hints": ["外送", "搜索"],
         "never_hints": ["选规格", "标准美式", "生椰拿铁", "堂食店"],
-        "dont": ["tap_外送_before_search", "explore_sku_on_header"]
+        "dont": ["explore_sku_on_header", "stay_on_自取"]
       }
     },
     {
