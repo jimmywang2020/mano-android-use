@@ -21,6 +21,16 @@
 
 ---
 
+## Demo
+
+任务：打开美团外卖，在瑞幸点一杯美式和一杯拿铁（都要冰），支付前停下。mau 在真机上按 slots 分段跑；旁白读的是任务处理时的思维链（搜店 → 进店 → 加购 → 开购物车抽屉 → 核对两行）。
+
+[短演示（约 1 分钟，含旁白）](docs/demo-meituan-luckin-short.mp4)
+
+完整录像（约 7.5 分钟，含旁白）：[Release 附件 `demo-meituan-luckin-full.mp4`](https://github.com/jimmywang2020/mano-android-use/releases/latest/download/demo-meituan-luckin-full.mp4)
+
+---
+
 ## 环境要求
 
 - Python **3.10+**（推荐 3.11）
