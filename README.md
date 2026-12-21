@@ -29,51 +29,22 @@ active 2.0 og delivery.
 
 License: [MIT](LICENSE).
 
-## Agent skill
+## Agent shortest path
 
-Usage skill (Host workflow): [`skills/mano-android-use/SKILL.md`](skills/mano-android-use/SKILL.md).
+If you are an agent installing or driving mau:
 
-```bash
-npx skills add jimmywang2020/mano-android-use --skill mano-android-use
-```
-
-The skill does **not** ship the MCP server. Keep the GitHub clone below for
-open-source install (`uv sync`, `.env`, device, MCP). skills.sh has no upload
-form; a listing appears after people install this skill with the CLI.
-
-## Glama
-
-[![mano-android-use MCP server](https://glama.ai/mcp/servers/jimmywang2020/mano-android-use/badges/score.svg)](https://glama.ai/mcp/servers/jimmywang2020/mano-android-use)
-
-Listing: [glama.ai/mcp/servers/jimmywang2020/mano-android-use](https://glama.ai/mcp/servers/jimmywang2020/mano-android-use).
-Browse the server tools and quality score there. MCP Inspector can try a
-runnable server online; mau still needs a local clone, device, and keys to
-actually drive Android.
-
-## Demo
-
-A Host asks for two iced Luckin drinks on Meituan. mau operates the phone, reads the cart back, and stops before payment. About 7.5 minutes.
-
-https://github.com/user-attachments/assets/81c022c4-4ee3-46f9-94c9-a5aa84c038f2
-
-## What it can do
-
-Drive installed Android apps from an MCP host on a local phone or emulator:
-short staged runs, evidence-based stop checks, and stop-before-pay. Live
-examples include Meituan Luckin dual-drink add-to-cart, Meituan guotiao under a
-price cap, and DiDi airport plan stages that stop when a human must confirm.
-Payment and submit actions stay blocked.
-
-On Meituan dual-drink live runs, end-to-end wall time was often about
-**5–12 minutes**; a stronger complete run was about **3.3 minutes**. Part of
-that is mau execution; the rest is host gaps and recovery. A Meituan guotiao
-live run finished in about **4.1 minutes**.
-
-Generalization comes from host-owned goals and slots plus evidence gates — not
-hardcoded SKU scripts inside mau. The same short-run / resume / safety loop can
-move to another app; that app still needs its own slots or hints.
-
----
+1. Clone and sync in [Setup](#setup). Fill `.env` from [`.env.example`](.env.example)
+   (`DASHSCOPE_API_KEY` and/or `ZHIPU_API_KEY`). Never commit `.env`.
+2. Wake the device. Resolve the serial with `scripts/resolve-adb-serial.sh`, or
+   start MCP with `scripts/mau-mcp-with-mumu.sh`. Do **not** pin a wireless port.
+3. Call MCP `ready` (or `doctor` then `ready`). Honor `tips[]`.
+4. Drive multi-step goals with several short `android_run` calls. Merge
+   `task_patch`; resume with `resume.do` and `progress_json`.
+5. On `STUCK` / `TIME_BUDGET`, resume in place. Do **not** make `propose_action`
+   or L0 tap chains the main loop.
+6. Stop before pay. Payment / submit UI returns `NEED_HUMAN` or `BLOCKED_BY_POLICY`.
+7. Host details: [`skills/mano-android-use/SKILL.md`](skills/mano-android-use/SKILL.md)
+   and [`docs/agent-playbook.md`](docs/agent-playbook.md).
 
 ## Requirements
 
@@ -128,6 +99,51 @@ eval "$(bash scripts/resolve-adb-serial.sh)"   # preferred — or export MANO_DE
 Wireless debug **ports change**. For CLI, re-run `resolve-adb-serial.sh` after
 reconnect. For MCP, use `scripts/mau-mcp-with-mumu.sh` (**do not** pin
 `MANO_DEVICE_SERIAL` in MCP `env`) and **Reload MCP** so it re-resolves.
+
+## Agent skill
+
+Usage skill (Host workflow): [`skills/mano-android-use/SKILL.md`](skills/mano-android-use/SKILL.md).
+
+```bash
+npx skills add jimmywang2020/mano-android-use --skill mano-android-use
+```
+
+The skill does **not** ship the MCP server. Keep the GitHub clone in
+[Setup](#setup) for open-source install (`uv sync`, `.env`, device, MCP).
+skills.sh has no upload form; a listing appears after people install this skill
+with the CLI.
+
+## Demo
+
+A Host asks for two iced Luckin drinks on Meituan. mau operates the phone, reads the cart back, and stops before payment. About 7.5 minutes.
+
+https://github.com/user-attachments/assets/81c022c4-4ee3-46f9-94c9-a5aa84c038f2
+
+## What it can do
+
+Drive installed Android apps from an MCP host on a local phone or emulator:
+short staged runs, evidence-based stop checks, and stop-before-pay. Live
+examples include Meituan Luckin dual-drink add-to-cart, Meituan guotiao under a
+price cap, and DiDi airport plan stages that stop when a human must confirm.
+Payment and submit actions stay blocked.
+
+On Meituan dual-drink live runs, end-to-end wall time was often about
+**5–12 minutes**; a stronger complete run was about **3.3 minutes**. Part of
+that is mau execution; the rest is host gaps and recovery. A Meituan guotiao
+live run finished in about **4.1 minutes**.
+
+Generalization comes from host-owned goals and slots plus evidence gates — not
+hardcoded SKU scripts inside mau. The same short-run / resume / safety loop can
+move to another app; that app still needs its own slots or hints.
+
+## Glama
+
+[![mano-android-use MCP server](https://glama.ai/mcp/servers/jimmywang2020/mano-android-use/badges/score.svg)](https://glama.ai/mcp/servers/jimmywang2020/mano-android-use)
+
+Listing: [glama.ai/mcp/servers/jimmywang2020/mano-android-use](https://glama.ai/mcp/servers/jimmywang2020/mano-android-use).
+Browse the server tools and quality score there. MCP Inspector can try a
+runnable server online; mau still needs a local clone, device, and keys to
+actually drive Android.
 
 ---
 

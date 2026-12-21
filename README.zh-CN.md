@@ -22,39 +22,22 @@
 
 许可证：[MIT](LICENSE)。
 
-## Agent 用法 skill
+## Agent 最短路径
 
-用法 skill（Host 工作流）：[`skills/mano-android-use/SKILL.md`](skills/mano-android-use/SKILL.md)。
+如果你是来安装或驱动 mau 的 agent：
 
-```bash
-npx skills add jimmywang2020/mano-android-use --skill mano-android-use
-```
-
-这个 skill **不会**打包 MCP 服务。开源安装仍走下面的 GitHub clone（`uv sync`、`.env`、设备、MCP）。
-skills.sh 没有上架表单；有人用 CLI 安装该 skill 后，目录才会出现条目。
-
-## Glama
-
-[![mano-android-use MCP server](https://glama.ai/mcp/servers/jimmywang2020/mano-android-use/badges/score.svg)](https://glama.ai/mcp/servers/jimmywang2020/mano-android-use)
-
-条目：[glama.ai/mcp/servers/jimmywang2020/mano-android-use](https://glama.ai/mcp/servers/jimmywang2020/mano-android-use)。
-可在该页浏览工具列表和质量分。MCP Inspector 可在线试跑可部署的服务；mau 真正控机仍需要本机 clone、设备和密钥。
-
-## Demo
-
-Host 在美团点两杯瑞幸冰饮。mau 操作手机，读回购物车，并在支付前停下。大约 7.5 分钟。
-
-https://github.com/user-attachments/assets/81c022c4-4ee3-46f9-94c9-a5aa84c038f2
-
-## 能做什么
-
-在本机真机 / 模拟器上，让 MCP Host 驱动已安装的 App：短任务分阶段跑、用界面证据判断停下、支付前停止。已 live 跑过的例子包括：美团瑞幸双杯加购、美团粿条（到手价约束）、滴滴机场计划（到需人确认就停）。支付 / 提交类动作会被拦住。
-
-美团双杯 live 端到端墙钟常见约 **5–12 分钟**；较好的一次完成约 **3.3 分钟**。其中一部分是 mau 执行，其余是 Host 间隙与纠偏。美团粿条 live 约 **4.1 分钟**。
-
-能泛化，是因为目标与 slots 由 Host 持有，完成靠证据门禁，而不是把 SKU 写死进 mau。同一套短跑 / 续跑 / Safety 可搬到别的 App；该 App 仍需要自己的 slots 或 hints。
-
----
+1. 按 [安装](#安装) clone 并 sync。按 [`.env.example`](.env.example) 填 `.env`
+   （`DASHSCOPE_API_KEY` 和/或 `ZHIPU_API_KEY`）。勿提交 `.env`。
+2. 唤醒设备。用 `scripts/resolve-adb-serial.sh` 解析串号，或用
+   `scripts/mau-mcp-with-mumu.sh` 启动 MCP。**不要**写死无线端口。
+3. 调用 MCP `ready`（或先 `doctor` 再 `ready`）。遵守 `tips[]`。
+4. 多步目标用多次短 `android_run`。合并 `task_patch`；用 `resume.do` 和
+   `progress_json` 续跑。
+5. 遇到 `STUCK` / `TIME_BUDGET`，就地续跑。**不要**把 `propose_action` 或 L0
+   连点当作主循环。
+6. 支付前停下。支付 / 提交页返回 `NEED_HUMAN` 或 `BLOCKED_BY_POLICY`。
+7. Host 细节：[`skills/mano-android-use/SKILL.md`](skills/mano-android-use/SKILL.md)
+   与 [`docs/agent-playbook.md`](docs/agent-playbook.md)。
 
 ## 环境要求
 
@@ -109,6 +92,38 @@ eval "$(bash scripts/resolve-adb-serial.sh)"   # 推荐 — 或仅在本 shell e
 无线调试**端口会变**。CLI：重连后重新 `resolve-adb-serial.sh`。MCP：用
 `scripts/mau-mcp-with-mumu.sh`（**不要**在 MCP `env` 写死 `MANO_DEVICE_SERIAL`），
 端口变更后 **Reload MCP** 以重新解析。
+
+## Agent 用法 skill
+
+用法 skill（Host 工作流）：[`skills/mano-android-use/SKILL.md`](skills/mano-android-use/SKILL.md)。
+
+```bash
+npx skills add jimmywang2020/mano-android-use --skill mano-android-use
+```
+
+这个 skill **不会**打包 MCP 服务。开源安装仍走 [安装](#安装) 里的 GitHub clone
+（`uv sync`、`.env`、设备、MCP）。skills.sh 没有上架表单；有人用 CLI 安装该 skill 后，目录才会出现条目。
+
+## Demo
+
+Host 在美团点两杯瑞幸冰饮。mau 操作手机，读回购物车，并在支付前停下。大约 7.5 分钟。
+
+https://github.com/user-attachments/assets/81c022c4-4ee3-46f9-94c9-a5aa84c038f2
+
+## 能做什么
+
+在本机真机 / 模拟器上，让 MCP Host 驱动已安装的 App：短任务分阶段跑、用界面证据判断停下、支付前停止。已 live 跑过的例子包括：美团瑞幸双杯加购、美团粿条（到手价约束）、滴滴机场计划（到需人确认就停）。支付 / 提交类动作会被拦住。
+
+美团双杯 live 端到端墙钟常见约 **5–12 分钟**；较好的一次完成约 **3.3 分钟**。其中一部分是 mau 执行，其余是 Host 间隙与纠偏。美团粿条 live 约 **4.1 分钟**。
+
+能泛化，是因为目标与 slots 由 Host 持有，完成靠证据门禁，而不是把 SKU 写死进 mau。同一套短跑 / 续跑 / Safety 可搬到别的 App；该 App 仍需要自己的 slots 或 hints。
+
+## Glama
+
+[![mano-android-use MCP server](https://glama.ai/mcp/servers/jimmywang2020/mano-android-use/badges/score.svg)](https://glama.ai/mcp/servers/jimmywang2020/mano-android-use)
+
+条目：[glama.ai/mcp/servers/jimmywang2020/mano-android-use](https://glama.ai/mcp/servers/jimmywang2020/mano-android-use)。
+可在该页浏览工具列表和质量分。MCP Inspector 可在线试跑可部署的服务；mau 真正控机仍需要本机 clone、设备和密钥。
 
 ---
 
