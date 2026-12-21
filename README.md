@@ -35,6 +35,23 @@ A Host asks for two iced Luckin drinks on Meituan. mau operates the phone, reads
 
 https://github.com/user-attachments/assets/81c022c4-4ee3-46f9-94c9-a5aa84c038f2
 
+## What it can do
+
+Drive installed Android apps from an MCP host on a local phone or emulator:
+short staged runs, evidence-based stop checks, and stop-before-pay. Live
+examples include Meituan Luckin dual-drink add-to-cart, Meituan guotiao under a
+price cap, and DiDi airport plan stages that stop when a human must confirm.
+Payment and submit actions stay blocked.
+
+On Meituan dual-drink live runs, end-to-end wall time was often about
+**5–12 minutes**; a stronger complete run was about **3.3 minutes**. Part of
+that is mau execution; the rest is host gaps and recovery. A Meituan guotiao
+live run finished in about **4.1 minutes**.
+
+Generalization comes from host-owned goals and slots plus evidence gates — not
+hardcoded SKU scripts inside mau. The same short-run / resume / safety loop can
+move to another app; that app still needs its own slots or hints.
+
 ---
 
 ## Requirements
