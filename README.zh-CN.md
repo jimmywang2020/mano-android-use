@@ -33,6 +33,13 @@ npx skills add jimmywang2020/mano-android-use --skill mano-android-use
 这个 skill **不会**打包 MCP 服务。开源安装仍走下面的 GitHub clone（`uv sync`、`.env`、设备、MCP）。
 skills.sh 没有上架表单；有人用 CLI 安装该 skill 后，目录才会出现条目。
 
+## Glama
+
+[![mano-android-use MCP server](https://glama.ai/mcp/servers/jimmywang2020/mano-android-use/badges/score.svg)](https://glama.ai/mcp/servers/jimmywang2020/mano-android-use)
+
+条目：[glama.ai/mcp/servers/jimmywang2020/mano-android-use](https://glama.ai/mcp/servers/jimmywang2020/mano-android-use)。
+可在该页浏览工具列表和质量分。MCP Inspector 可在线试跑可部署的服务；mau 真正控机仍需要本机 clone、设备和密钥。
+
 ## Demo
 
 Host 在美团点两杯瑞幸冰饮。mau 操作手机，读回购物车，并在支付前停下。大约 7.5 分钟。

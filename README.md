@@ -41,6 +41,15 @@ The skill does **not** ship the MCP server. Keep the GitHub clone below for
 open-source install (`uv sync`, `.env`, device, MCP). skills.sh has no upload
 form; a listing appears after people install this skill with the CLI.
 
+## Glama
+
+[![mano-android-use MCP server](https://glama.ai/mcp/servers/jimmywang2020/mano-android-use/badges/score.svg)](https://glama.ai/mcp/servers/jimmywang2020/mano-android-use)
+
+Listing: [glama.ai/mcp/servers/jimmywang2020/mano-android-use](https://glama.ai/mcp/servers/jimmywang2020/mano-android-use).
+Browse the server tools and quality score there. MCP Inspector can try a
+runnable server online; mau still needs a local clone, device, and keys to
+actually drive Android.
+
 ## Demo
 
 A Host asks for two iced Luckin drinks on Meituan. mau operates the phone, reads the cart back, and stops before payment. About 7.5 minutes.
