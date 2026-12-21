@@ -23,6 +23,12 @@ blocked by Safety.
 This skill does **not** ship the MCP server. It teaches the agent when and how
 to install and call mau. The server stays free and open source on GitHub.
 
+Install this skill:
+
+```bash
+npx skills add jimmywang2020/mano-android-use --skill mano-android-use
+```
+
 ## When to use
 
 - Operate apps on a **local** USB / wireless phone or emulator (e.g. MuMu).

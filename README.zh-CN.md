@@ -22,6 +22,17 @@
 
 许可证：[MIT](LICENSE)。
 
+## Agent 用法 skill
+
+用法 skill（Host 工作流）：[`skills/mano-android-use/SKILL.md`](skills/mano-android-use/SKILL.md)。
+
+```bash
+npx skills add jimmywang2020/mano-android-use --skill mano-android-use
+```
+
+这个 skill **不会**打包 MCP 服务。开源安装仍走下面的 GitHub clone（`uv sync`、`.env`、设备、MCP）。
+skills.sh 没有上架表单；有人用 CLI 安装该 skill 后，目录才会出现条目。
+
 ## Demo
 
 Host 在美团点两杯瑞幸冰饮。mau 操作手机，读回购物车，并在支付前停下。大约 7.5 分钟。

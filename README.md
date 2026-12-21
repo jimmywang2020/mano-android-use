@@ -29,6 +29,18 @@ active 2.0 og delivery.
 
 License: [MIT](LICENSE).
 
+## Agent skill
+
+Usage skill (Host workflow): [`skills/mano-android-use/SKILL.md`](skills/mano-android-use/SKILL.md).
+
+```bash
+npx skills add jimmywang2020/mano-android-use --skill mano-android-use
+```
+
+The skill does **not** ship the MCP server. Keep the GitHub clone below for
+open-source install (`uv sync`, `.env`, device, MCP). skills.sh has no upload
+form; a listing appears after people install this skill with the CLI.
+
 ## Demo
 
 A Host asks for two iced Luckin drinks on Meituan. mau operates the phone, reads the cart back, and stops before payment. About 7.5 minutes.
