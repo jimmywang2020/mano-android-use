@@ -1,0 +1,12 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.jimmywang2020/mano-android-use",
+  "title": "mano-android-use",
+  "description": "Local Android MCP: short android_run stages, slots/resume, stop-before-pay Safety.",
+  "version": "0.1.0",
+  "websiteUrl": "https://github.com/jimmywang2020/mano-android-use",
+  "repository": {
+    "url": "https://github.com/jimmywang2020/mano-android-use",
+    "source": "github"
+  }
+}
