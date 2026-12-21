@@ -29,6 +29,12 @@ active 2.0 og delivery.
 
 License: [MIT](LICENSE).
 
+## Demo
+
+A Host asks for two iced Luckin drinks on Meituan. mau operates the phone, reads the cart back, and stops before payment. About 7.5 minutes.
+
+https://github.com/user-attachments/assets/81c022c4-4ee3-46f9-94c9-a5aa84c038f2
+
 ---
 
 ## Requirements
