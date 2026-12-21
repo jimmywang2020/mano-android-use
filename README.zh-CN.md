@@ -227,6 +227,14 @@ uv run mau run-plan docs/examples/plans/didi-airport-carpool-vs-special.json
 `.cursor/mcp.json`）。密钥放在项目 `.env`。拉取含新参数（`progress_json`、
 `success_forbid_labels`）的版本后请**重载 MCP**（工具 schema 缓存可能滞后，但调用仍可通）。
 
+**Cursor 插件（Marketplace / directory）：** 仓库根目录已带 Grok Build 插件清单
+[`.cursor-plugin/plugin.json`](.cursor-plugin/plugin.json)、技能
+[`skills/mano-android-use`](skills/mano-android-use/)、规则
+[`rules/mau-android-agent.mdc`](rules/mau-android-agent.mdc)、以及
+[`mcp.json`](mcp.json)。mau 是**本地 stdio**（需要 clone + 设备 + 密钥）。安装后把插件变量
+**`MAU_REPO`** 设成 clone 的绝对路径，以便启动 `scripts/mau-mcp-with-mumu.sh`。
+可粘贴的绝对路径模板见 [`.mcp.json`](.mcp.json)（替换 `/ABS/PATH/TO/...`）。
+
 **工具分组：**
 
 | 组 | 工具 |

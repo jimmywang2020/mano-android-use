@@ -1,0 +1,35 @@
+{
+  "name": "mano-android-use",
+  "version": "0.1.0",
+  "description": "Local Android MCP agent tools: short android_run stages, slots/resume, stop-before-pay Safety.",
+  "author": {
+    "name": "jimmywang2020"
+  },
+  "homepage": "https://github.com/jimmywang2020/mano-android-use",
+  "repository": "https://github.com/jimmywang2020/mano-android-use",
+  "license": "MIT",
+  "keywords": [
+    "android",
+    "mcp",
+    "adb",
+    "mobile",
+    "automation",
+    "agent",
+    "emulator"
+  ],
+  "logo": "assets/logo.svg",
+  "skills": ["skills/mano-android-use"],
+  "rules": ["rules"],
+  "mcpServers": "mcp.json",
+  "variables": {
+    "type": "object",
+    "properties": {
+      "MAU_REPO": {
+        "type": "string",
+        "title": "mau clone path",
+        "description": "Absolute path to your local mano-android-use clone after `uv sync --extra dev` and `.env` keys. Example: /Users/you/mano-android-use"
+      }
+    },
+    "required": ["MAU_REPO"]
+  }
+}

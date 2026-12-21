@@ -247,6 +247,15 @@ Templates: [`examples/mcp.cursor.json`](examples/mcp.cursor.json),
 (`progress_json`, `success_forbid_labels`), **reload the MCP** so the live server
 picks them up (Cursor’s tool-schema cache may lag; calls can still work).
 
+**Cursor plugin (Marketplace / directory):** this repo ships a Grok Build plugin
+manifest at [`.cursor-plugin/plugin.json`](.cursor-plugin/plugin.json) with skill
+[`skills/mano-android-use`](skills/mano-android-use/), rule
+[`rules/mau-android-agent.mdc`](rules/mau-android-agent.mdc), and
+[`mcp.json`](mcp.json). mau is **local stdio** (needs a clone + device + keys).
+After install, set plugin variable **`MAU_REPO`** to the absolute clone path so
+`scripts/mau-mcp-with-mumu.sh` can start. For a paste-ready absolute-path block,
+see [`.mcp.json`](.mcp.json) (replace `/ABS/PATH/TO/...`).
+
 **Tool groups:**
 
 | Group | Tools |
