@@ -106,9 +106,9 @@ npx skills add jimmywang2020/mano-android-use --skill mano-android-use
 
 ## Demo
 
-Host 在美团点两杯瑞幸冰饮。mau 操作手机，读回购物车，并在支付前停下。大约 7.5 分钟。
+Host 在美团点两杯瑞幸冰饮。mau 操作手机，读回购物车，并在支付前停下。剪辑演示大约 72 秒。
 
-https://github.com/user-attachments/assets/81c022c4-4ee3-46f9-94c9-a5aa84c038f2
+https://github.com/user-attachments/assets/66cf9bb2-a2ea-4b70-ae63-5491c6629c1e
 
 ## 能做什么
 
