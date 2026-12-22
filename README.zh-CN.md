@@ -110,6 +110,8 @@ Host 在美团点两杯瑞幸冰饮。mau 操作手机，读回购物车，并�
 
 https://github.com/user-attachments/assets/66cf9bb2-a2ea-4b70-ae63-5491c6629c1e
 
+要看完整过程，点[原始视频](https://github.com/user-attachments/assets/81c022c4-4ee3-46f9-94c9-a5aa84c038f2)（大约 7.5 分钟）。
+
 ## 能做什么
 
 在本机真机 / 模拟器上，让 MCP Host 驱动已安装的 App：短任务分阶段跑、用界面证据判断停下、支付前停止。已 live 跑过的例子包括：美团瑞幸双杯加购、美团粿条（到手价约束）、滴滴机场计划（到需人确认就停）。支付 / 提交类动作会被拦住。

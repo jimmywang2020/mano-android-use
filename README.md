@@ -119,6 +119,8 @@ A Host asks for two iced Luckin drinks on Meituan. mau operates the phone, reads
 
 https://github.com/user-attachments/assets/66cf9bb2-a2ea-4b70-ae63-5491c6629c1e
 
+To watch the full recording, about 7.5 minutes, open the [original video](https://github.com/user-attachments/assets/81c022c4-4ee3-46f9-94c9-a5aa84c038f2).
+
 ## What it can do
 
 Drive installed Android apps from an MCP host on a local phone or emulator:
