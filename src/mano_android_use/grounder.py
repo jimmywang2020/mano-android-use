@@ -20,6 +20,8 @@ from mano.action_codec import parse_tool_call
 from mano.errors import ManoError, ManoNetworkError
 from mano.gui_plus_client import GuiVLM, endpoint_from_base
 from mano.media import image_data_url
+
+from .trace_grounder import current_grounder_trace, trace_grounder
 # Production-supported model ids (configurable).
 
 SUPPORTED_MODELS = (
@@ -156,6 +158,36 @@ class Grounder:
 
     def propose(self, image: Path, instruction: str) -> GrounderResult:
         image = Path(image)
+        provider = "zhipu" if self.model.startswith("glm-") else "dashscope"
+        secret = str(getattr(self._client, "api_key", "") or "")
+        with trace_grounder(self.model, provider, image, secret) as gt:
+            result = self._propose(image, instruction)
+            if gt is not None:
+                try:
+                    gt.finish(result)
+                except Exception:  # noqa: BLE001
+                    pass
+            return result
+
+    def _call_model(
+        self,
+        messages: list[dict[str, Any]],
+        params: dict[str, Any],
+        send: Any,
+        content: Any,
+    ) -> str:
+        gt = current_grounder_trace()
+        if gt is None:
+            return content(send())
+        return gt.call(messages, params, self._client, send, content)
+
+    def _parse(self, text: str) -> dict[str, Any]:
+        gt = current_grounder_trace()
+        if gt is None:
+            return normalize_action(text)
+        return gt.parse(text, normalize_action)
+
+    def _propose(self, image: Path, instruction: str) -> GrounderResult:
         t0 = time.perf_counter()
         pt0, ct0, cc0 = self._client_usage_snapshot()
 
@@ -186,6 +218,7 @@ class Grounder:
         screenshots are downscaled to reduce truncated completions.
         """
         prepared = _prepare_image_for_vlm(image)
+        _note_image_prep(image, prepared)
         messages: list[dict[str, Any]] = [
             {"role": "system", "content": SYSTEM_GUI_PLUS},
             {
@@ -200,7 +233,13 @@ class Grounder:
         text = ""
         for attempt in range(3):
             try:
-                response = self._client.complete(messages, max_tokens=900)
+                text = self._call_model(
+                    messages,
+                    {"temperature": 0.01, "max_tokens": 900, "enable_thinking": False,
+                     "vl_high_resolution_images": True},
+                    lambda: self._client.complete(messages, max_tokens=900),
+                    self._client.content,
+                )
             except ManoError as exc:
                 last_err = exc
                 if attempt < 2 and isinstance(exc, ManoNetworkError):
@@ -208,9 +247,8 @@ class Grounder:
                     time.sleep(2**attempt)
                     continue
                 raise
-            text = self._client.content(response)
             try:
-                return text, normalize_action(text)
+                return text, self._parse(text)
             except ManoError as exc:
                 last_err = exc
                 if attempt == 2:
@@ -235,6 +273,7 @@ class Grounder:
         # Zhipu free VL often rejects Aliyun-only fields / very large PNG payloads
         # (Broken pipe). Downscale + lean OpenAI-compatible body.
         prepared = _prepare_image_for_vlm(image)
+        _note_image_prep(image, prepared)
         data_url = image_data_url(prepared) if prepared.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp"} else (
             "data:image/png;base64," + base64.b64encode(prepared.read_bytes()).decode("ascii")
         )
@@ -251,10 +290,14 @@ class Grounder:
         last_err: Exception | None = None
         text = ""
         for _ in range(3):
-            response = self._zhipu_complete(messages, max_tokens=700)
-            text = GuiVLM.content(response)
+            text = self._call_model(
+                messages,
+                {"temperature": 0.01, "max_tokens": 700, "thinking": {"type": "disabled"}},
+                lambda: self._zhipu_complete(messages, max_tokens=700),
+                GuiVLM.content,
+            )
             try:
-                return text, normalize_action(text)
+                return text, self._parse(text)
             except ManoError as exc:
                 last_err = exc
                 messages.extend(
@@ -325,6 +368,12 @@ class Grounder:
         self._client.prompt_tokens += int(usage.get("prompt_tokens") or 0)
         self._client.completion_tokens += int(usage.get("completion_tokens") or 0)
         return result
+
+
+def _note_image_prep(image: Path, prepared: Path) -> None:
+    gt = current_grounder_trace()
+    if gt is not None:
+        gt.image_prep = {"resized": Path(prepared) != Path(image), "max_edge": 1280}
 
 
 def _prepare_image_for_vlm(image: Path, *, max_edge: int = 1280) -> Path:
