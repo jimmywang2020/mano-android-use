@@ -90,7 +90,15 @@ def steps_from_records(records: list[dict[str, Any]], parent_id: str | None = No
     runs = _runs(records)
     kids = _children(runs)
     scope = runs if parent_id is None else _descendants(parent_id, kids)
-    rows = [_step_row(r, kids, "android_run_step") for r in scope if r.get("name") == "step"]
+    rows = []
+    misses = {rec.get("run_id") for rec in records
+              if rec.get("kind") == "event" and rec.get("event") == "tree_shortcut_miss"}
+    for r in scope:
+        if r.get("name") == "step":
+            row = _step_row(r, kids, "android_run_step")
+            if r.get("run_id") in misses:
+                row["tree_shortcut_miss"] = True
+            rows.append(row)
     if rows or parent_id is not None:
         return rows
     root = next((r for r in runs if r.get("parent_run_id") is None), None)
@@ -218,4 +226,7 @@ def format_thread_summary(summary: dict[str, Any]) -> str:
         f"wall={tot.get('wall_ms', 0)}ms  tokens={tot.get('input_tokens', 0)}+{tot.get('output_tokens', 0)}  "
         f"llm_calls={tot.get('llm_calls', 0)}"
     )
+    for fb in summary.get("feedback") or []:
+        lines.append(f"feedback {fb.get('target_trace_id')}  {fb.get('key')}={fb.get('value')}"
+                     + (f"  {fb['comment']}" if fb.get("comment") else ""))
     return "\n".join(lines)

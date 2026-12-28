@@ -45,6 +45,7 @@ from .tracing import (
     new_thread_id,
     new_trace_id,
     normalize_legacy_row,
+    read_trace_records,
     resolve_traces_root,
     trace_dir_for,
     validate_thread_id,
@@ -96,6 +97,7 @@ class DeviceSession:
     thread_id: str = ""
     _trace_open: bool = field(default=False, repr=False)
     _trace_claimed: bool = field(default=False, repr=False)
+    _legacy_journal: bool = field(default=False, repr=False)
 
     def __post_init__(self) -> None:
         self.trace_dir = Path(self.trace_dir)
@@ -152,7 +154,7 @@ class DeviceSession:
             if traces_root is not None:
                 self.traces_root = Path(traces_root)
             trace_id, trace_dir = self._rotate_trace_dir()
-        # journal.jsonl keeps its legacy field names until AP8.
+        # Legacy event name; only og still writes journal.jsonl.
         self.disarm_orchestration_gate(reason="begin_run")
         self.log_event({"event": "begin_run", "run_id": trace_id, "run_dir": str(trace_dir)})
         self._refresh_fingerprint()
@@ -192,6 +194,7 @@ class DeviceSession:
             self._rotate_trace_dir()
         self._trace_claimed = True
         self._trace_open = True
+        self._legacy_journal = False
         return self.trace_dir
 
     def close_trace(self) -> None:
@@ -206,7 +209,12 @@ class DeviceSession:
     def run_dir(self) -> Path:
         return self.trace_dir
 
+    def use_legacy_journal(self) -> None:
+        """og keeps writing journal.jsonl."""
+        self._legacy_journal = True
+
     def begin_run(self, *, runs_root: Path | str | None = None) -> dict[str, Any]:
+        self.use_legacy_journal()
         out = self.begin_trace(traces_root=runs_root)
         return {"run_id": out["trace_id"], "run_dir": out["trace_dir"]}
 
@@ -999,12 +1007,20 @@ class DeviceSession:
     def _log(self, row: dict[str, Any]) -> None:
         row = {"ts_ms": _now_ms(), "run_id": self.trace_id, **row}
         self._journal.append(row)
-        path = self.trace_dir / LEGACY_JOURNAL
-        with path.open("a", encoding="utf-8") as fh:
-            fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+        if self._legacy_journal:
+            path = self.trace_dir / LEGACY_JOURNAL
+            with path.open("a", encoding="utf-8") as fh:
+                fh.write(json.dumps(row, ensure_ascii=False) + "\n")
         forward_event(self, row)
 
     def journal_tail(self, n: int = 20) -> list[dict[str, Any]]:
+        """Last N records of the current trace; in-memory events when none were written."""
+        if n <= 0:
+            return []
+        if not self._legacy_journal:
+            records = read_trace_records(self.trace_dir)
+            if records:
+                return records[-n:]
         return [normalize_legacy_row(row) for row in self._journal[-n:]]
 
     def log_event(self, row: dict[str, Any]) -> None:

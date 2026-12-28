@@ -18,8 +18,38 @@ from typing import Any
 from .run_loop import continue_hint_for_run
 from .trace_report import resolve_trace_target
 from .trace_entry import attach_trace_ids
-from .tracing import DEFAULT_TRACES_DIR, read_legacy_journal, thread_id_of
+from .tracing import DEFAULT_TRACES_DIR, read_legacy_journal, read_trace_records, thread_id_of
 from .world_evidence import extract_cart_count, suggest_world_progress
+
+
+def _rows_from_trace(records: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], str]:
+    """Flatten trace.jsonl into chronological observe/stop rows plus the traced goal."""
+    runs = [r for r in records if r.get("kind") == "run"]  # written in close order
+    rows: list[dict[str, Any]] = []
+    goal = ""
+    for r in runs:
+        name = r.get("name")
+        out = r.get("outputs") or {}
+        if name == "observe":
+            rows.append({"event": "observe", "summary": out.get("summary") or "",
+                         "package": out.get("package") or ""})
+        elif name in {"android_run", "stage"}:
+            goal = str((r.get("inputs") or {}).get("goal") or goal)
+            if out.get("status"):
+                rows.append({"event": "android_run_stop", "status": out["status"],
+                             "reason": out.get("reason") or ""})
+        elif name == "step" and out.get("stop"):
+            rows.append({"event": "_step_stop", "status": out["stop"]})
+    stops = [r for r in rows if r["event"] == "android_run_stop"]
+    if stops:
+        rows = [r for r in rows if r["event"] != "_step_stop"]
+    else:
+        for r in rows:
+            if r["event"] == "_step_stop":
+                r["event"] = "android_run_stop"
+    if not rows and records:
+        rows.append({"event": "trace"})
+    return rows, goal
 
 
 def _blob_from_row(row: dict[str, Any]) -> str:
@@ -101,7 +131,7 @@ def resume_from_trace(
     slots_path: str | Path | None = None,
     goal: str = "",
 ) -> dict[str, Any]:
-    """Build a draft resume blob from ``traces/<thread_id>/<trace_id>/journal.jsonl``.
+    """Build a draft resume blob from ``traces/<thread_id>/<trace_id>/trace.jsonl``.
 
     Does not talk to the device. Host must confirm ``needs_confirm`` fields before
     treating draft_progress as TaskState truth.
@@ -119,12 +149,14 @@ def resume_from_trace(
             "needs_confirm": needs_confirm,
         }
 
-    rows = read_legacy_journal(trace_dir)
+    rows, traced_goal = _rows_from_trace(read_trace_records(trace_dir))
+    if not rows:
+        rows = read_legacy_journal(trace_dir)
     if not rows:
         return {
             "ok": False,
             "code": "EMPTY_JOURNAL",
-            "reason": f"no journal events in {trace_dir}",
+            "reason": f"no trace records in {trace_dir}",
             "trace_dir": str(trace_dir),
             "warnings": ["empty journal"],
             "needs_confirm": needs_confirm,
@@ -179,7 +211,7 @@ def resume_from_trace(
     draft: dict[str, Any] = dict(world_frag) if world_frag else {}
     if cart_count is None:
         warnings.append(
-            "cart_count unknown — no「已添加N件」in journal summaries; "
+            "cart_count unknown — no「已添加N件」in trace summaries; "
             "Host must find/observe before advancing dual-drink slots."
         )
         needs_confirm.append("world.cart_count")
@@ -196,7 +228,7 @@ def resume_from_trace(
 
     resume_goal = (goal or "").strip()
     hint = continue_hint_for_run(
-        goal=resume_goal or "(set next slot goal — journal has no goal field)",
+        goal=resume_goal or ("(set next slot goal)" if traced_goal else "(set next slot goal — journal has no goal field)"),
         package=package,
         last_summary=summary[:300],
         status=last_status or "TIME_BUDGET",
@@ -239,6 +271,8 @@ def resume_from_trace(
         "needs_confirm": sorted(set(needs_confirm)),
         "dont": list(hint.get("dont") or []),
     }
+    if traced_goal:
+        out["last_goal"] = traced_goal
     thread_id = thread_id_of(trace_dir, traces_root)
     if thread_id:
         attach_trace_ids(out, thread_id, trace_dir.name)

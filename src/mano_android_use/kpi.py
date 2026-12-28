@@ -138,7 +138,7 @@ def kpis_from_history(history: list[dict[str, Any]] | None) -> dict[str, Any]:
 
 
 def kpis_from_spans(spans: list[dict[str, Any]] | None) -> dict[str, Any]:
-    """KPI subset from journal timing spans (trace.json / mau kpi)."""
+    """KPI subset from step timing rows (trace.jsonl / mau kpi)."""
     rows = [r for r in (spans or []) if isinstance(r, dict)]
     by_event: Counter[str] = Counter()
     by_via: Counter[str] = Counter()

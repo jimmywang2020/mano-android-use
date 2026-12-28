@@ -68,8 +68,7 @@ def test_begin_trace_nests_under_thread(tmp_path: Path, monkeypatch: pytest.Monk
     assert first_dir.parent == tmp_path / s.thread_id
     assert s.trace_dir.parent == first_dir.parent
 
-    raw = json.loads((s.trace_dir / "journal.jsonl").read_text().splitlines()[0])
-    assert raw["run_id"] == s.trace_id
+    assert not (s.trace_dir / "journal.jsonl").exists()
     assert s.journal_tail(1)[0]["trace_id"] == s.trace_id
 
 
@@ -78,6 +77,8 @@ def test_og_legacy_aliases(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     out = s.begin_run()
     assert s.run_id == s.trace_id == out["run_id"]
     assert s.run_dir == s.trace_dir
+    raw = json.loads((s.trace_dir / "journal.jsonl").read_text().splitlines()[0])
+    assert raw["run_id"] == s.trace_id
 
 
 def test_legacy_rows_read_as_trace(tmp_path: Path):

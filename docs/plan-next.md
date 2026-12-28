@@ -43,7 +43,7 @@
 | **AG8 每槽 verify + 进店品牌/外送** | **Done*** — AG8.1–8.2 code；8.3 live 另窗待 |
 | **AH terminate/type 落地** | **Done*** — code：`terminate:success` 不当 DONE；type 须落入输入框（见 `act_verify`） |
 | **AI–AO 缺口×保留（Skydive 对照）** | **Docs confirmed 2026-12-22** — 代码未开工；见下节。第一波 AI/AJ/AK |
-| **AP 日志规范化（thread → trace → run）** | **AP7 完成 2026-12-28** — 下一步 AP8；见 [`tracing.md`](tracing.md) |
+| **AP 日志规范化（thread → trace → run）** | **Done 2026-12-28** — AP0–AP8；见 [`tracing.md`](tracing.md) |
 
 ## Phase AI–AO — 缺口 × 保留（只做两边都硬的）
 
@@ -162,7 +162,7 @@
 
 - 只覆盖 1.0。og 长期挂起，不接入，`og/`、`og_model.py` 和 og 脚本保持不动。
 - 每个子相单独提交，`pytest` 保持通过。
-- 过渡期 `journal.jsonl` 按旧格式并行写入。
+- AP1–AP7 过渡期 `journal.jsonl` 按旧格式并行写入，AP8 起 1.0 停写。
 - 不改变编排行为、预算和安全闸。
 
 | ID | Scope | Exit |
@@ -175,9 +175,9 @@
 | **AP5** | `grounder` / `grounder_call` / `normalize_action` | 解析失败重试时，每次尝试的原始回复和 token 都可见。**Done** |
 | **AP6** | `thread_id`、`stage`、`new_thread`；写入 `task_patch` 和 `resume` | 同一 thread 的调用落在同一目录，可汇总耗时、token 和调用间隔。**Done** |
 | **AP7** | `cost_report` 改从 `trace.jsonl` 计算，输出字段不变；`mau trace` 增加树形展示和 thread 汇总 | 新旧算法 token 总数一致；总耗时接近实际经过时间。**Done** |
-| **AP8** | `resume_from_trace`、`trace_report`、`kpi`、`journal_tail` 迁到 `trace.jsonl` 后停写 `journal.jsonl`；feedback；跨任务汇总；清理命令。LangSmith 导出器按需再做 | 新 trace 只靠 `trace.jsonl` 即可恢复和统计 |
+| **AP8** | `resume_from_trace`、`trace_report`、`kpi`、`journal_tail` 迁到 `trace.jsonl` 后停写 `journal.jsonl`；feedback；跨任务汇总；清理命令。LangSmith 导出器按需再做 | 新 trace 只靠 `trace.jsonl` 即可恢复和统计。**Done** |
 
-**Order:** AP0–AP7（Done）→ AP8。
+**Order:** AP0–AP8（Done）。
 
 ### 文件落点
 
@@ -192,7 +192,8 @@
 | `grounder.py` / `trace_grounder.py`（新） | 每次模型请求和解析 |
 | `mcp_server.py` / `cli.py` | 入口包装、`thread_id` 参数、`resume_from_trace` |
 | `trace_cost.py`（新） | 从 `trace.jsonl` 计算步骤成本、树形展示 |
-| `trace_report.py` / `kpi.py` / `resume_from_run.py` | 迁移读取 |
+| `trace_admin.py`（新） | feedback、`trace-stats`、`trace-clean` |
+| `trace_report.py` / `kpi.py` / `resume_from_trace.py` | 迁移读取 |
 | `.gitignore` / `.env.example` / `mcp.json` / `examples/mcp.*` / `scripts/mau-mcp-with-mumu.sh` | `traces/`、`MAU_TRACES_DIR`、`MAU_TRACE` |
 | `tips.py` / playbook / `rules/` / `.cursor/rules/mau-android-agent.mdc` / `skills/mano-android-use/SKILL.md` / README | 新名称和 `thread_id` 回传 |
 
@@ -201,7 +202,7 @@
 | 风险 | 缓解 |
 |------|------|
 | `run_id` 同名不同义 | AP1 先腾出旧名；`journal.jsonl` 与 `trace.jsonl` 按文件名区分 |
-| og 静默失效 | `DeviceSession` 保留 `run_id`、`run_dir`、`begin_run` 别名；og 不开 trace |
+| og 静默失效 | `DeviceSession` 保留 `run_id`、`run_dir`、`begin_run` 别名；og 不开 trace，仍写 `journal.jsonl` |
 | 开 trace 时解除 STUCK 后的 L0 闸 | 切换日志目录与解除闸分开 |
 | 每次调用都重读设备指纹 | 会话内缓存 |
 | mano Core 写死 `step-NN.png` | 采集后由 mau 移到唯一文件名 |

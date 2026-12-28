@@ -447,10 +447,13 @@ def summarize_thread(thread_dir: str | Path) -> dict[str, Any]:
     for t in traces:
         t["gap_ms"] = 0 if prev_end is None else max(0, t["start_ms"] - prev_end)
         prev_end = t["end_ms"]
+    from .trace_admin import read_feedback
+
     return {
         "thread_id": base.name,
         "thread_dir": str(base),
         "traces": traces,
+        "feedback": read_feedback(base),
         "totals": {
             "traces": len(traces),
             "duration_ms": sum(t["duration_ms"] for t in traces),

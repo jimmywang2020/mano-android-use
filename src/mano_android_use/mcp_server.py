@@ -65,6 +65,13 @@ def _session() -> DeviceSession:
     return _SESSION
 
 
+def _og_session() -> DeviceSession:
+    session = _session()
+    if hasattr(session, "use_legacy_journal"):
+        session.use_legacy_journal()
+    return session
+
+
 def _trace_session(name: str, args: dict[str, Any]) -> DeviceSession | None:
     """Session for tracing; never open one for a call that would not need it."""
     if _SESSION is not None:
@@ -479,7 +486,7 @@ def propose_action(instruction: str, model: str = "", execute: bool = False) -> 
     Default path for goals: android_run or android_run_plan.
     execute=true is DEPRECATED — ignored unless MAU_ALLOW_PROPOSE_EXECUTE=1.
     Prefer android_run (orchestration) or L0 tap/swipe/type/press (correction).
-    Returns timing + cost_fragment (propose_step journal span).
+    Returns timing + cost_fragment (from the propose_action trace).
     """
     session = _session()
     t0 = time.perf_counter()
@@ -553,7 +560,7 @@ def propose_action(instruction: str, model: str = "", execute: bool = False) -> 
 
 @mcp.tool()
 def journal_tail(n: int = 20) -> str:
-    """Return the last N journal events for this session."""
+    """Return the last N trace.jsonl records (runs and events) of the latest call."""
     return _dumps(_session().journal_tail(int(n)))
 
 
@@ -598,7 +605,7 @@ def resume_from_trace(
     slots_path: str = "",
     goal: str = "",
 ) -> str:
-    """Phase O-B: after Cursor -32001 / empty timeout, draft TaskState from journal.
+    """Phase O-B: after Cursor -32001 / empty timeout, draft TaskState from trace.jsonl.
 
     Does not touch the device. Prefer this before guessing goals. cart_count comes
     only from「已添加N件」a11y text — never from GOAL_REACHED event counts.
@@ -854,7 +861,7 @@ def og_inspect(taskspec_json: str = "", taskspec_path: str = "") -> str:
 
     return _dumps(
         _og_inspect(
-            _session(),
+            _og_session(),
             taskspec_json=taskspec_json,
             taskspec_path=taskspec_path,
         )
@@ -890,7 +897,7 @@ def og_run(
 
     if policy not in POLICY_NAMES:
         return _dumps({"ok": False, "status": "ERROR", "reason": f"policy:{policy!r} not in {list(POLICY_NAMES)}"})
-    sess = _session()
+    sess = _og_session()
 
     def _factory(session):
         return build_policy(
@@ -929,7 +936,7 @@ def debug_act(
 
     return _dumps(
         _debug_act(
-            _session(),
+            _og_session(),
             kind=kind,
             x=int(x),
             y=int(y),

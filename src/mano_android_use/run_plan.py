@@ -25,7 +25,7 @@ from .run_loop import (
 )
 from .session import DeviceSession
 from .success_check import SuccessCheck
-from .trace_entry import attach_trace_ids, record_outcome, trace_stage
+from .trace_entry import attach_trace_ids, ensure_trace, record_outcome, trace_stage
 from .trace_ops import stamp_thread
 from .trace_report import plan_cost_report
 
@@ -204,6 +204,7 @@ def _stamped(fn):
     return wrapper
 
 
+@ensure_trace("android_run_plan")
 @_stamped
 def android_run_plan(
     session: DeviceSession,

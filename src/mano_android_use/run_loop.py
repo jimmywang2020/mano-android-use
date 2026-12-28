@@ -22,7 +22,7 @@ from .explore_list import (
     should_embed_explore,
 )
 from .context_contract import guess_surface
-from .trace_entry import attach_trace_ids, note_android_run_inputs, note_android_run_model
+from .trace_entry import attach_trace_ids, ensure_trace, note_android_run_inputs, note_android_run_model
 from .trace_grounder import traced_propose
 from .trace_ops import step_begin, step_bind, step_end, target_label, with_steps
 from .context_gate import (
@@ -980,6 +980,7 @@ def _instruction(
     return "\n".join(parts)
 
 
+@ensure_trace("android_run")
 @with_steps
 def android_run(
     session: DeviceSession,

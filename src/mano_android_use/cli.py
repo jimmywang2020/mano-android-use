@@ -189,13 +189,13 @@ def main(argv: list[str] | None = None) -> int:
     p_plan.add_argument("--model", default=os.getenv("MAU_GROUNDER_MODEL", ""))
     p_trace = sub.add_parser(
         "trace",
-        help="Summarize android_run step timings/tokens from a trace dir (trace.json / journal)",
+        help="Summarize android_run step timings/tokens and run tree from a trace dir (trace.jsonl)",
     )
     p_trace.add_argument(
         "target",
         nargs="?",
         default="",
-        help="trace_id, trace dir, trace.json, or journal.jsonl (default: newest trace)",
+        help="trace_id, trace dir, or trace.jsonl (default: newest trace)",
     )
     p_trace.add_argument(
         "--json",
@@ -208,6 +208,16 @@ def main(argv: list[str] | None = None) -> int:
         default="",
         help="Summarize every trace of this thread_id (timing, tokens, gaps)",
     )
+    p_stats = sub.add_parser("trace-stats", help="Success rate, latency, and tokens across recent threads")
+    p_stats.add_argument("--days", type=float, default=7, help="Look-back window (0 = all)")
+    p_clean = sub.add_parser("trace-clean", help="List thread dirs older than --days; --apply deletes them")
+    p_clean.add_argument("--days", type=float, required=True, help="Keep threads active within this many days")
+    p_clean.add_argument("--apply", action="store_true", help="Actually delete (default: dry run)")
+    p_fb = sub.add_parser("trace-feedback", help="Attach a human verdict to a trace")
+    p_fb.add_argument("target", help="trace_id or trace dir")
+    p_fb.add_argument("value", help="Verdict, e.g. PASS or FAIL")
+    p_fb.add_argument("--key", default="human")
+    p_fb.add_argument("--comment", default="")
     p_kpi = sub.add_parser(
         "kpi",
         help="Anti-redo KPIs (guard_noop / redo_same_act_class / l0_share) from a trace dir",
@@ -216,7 +226,7 @@ def main(argv: list[str] | None = None) -> int:
         "target",
         nargs="?",
         default="",
-        help="trace_id, trace dir, trace.json, or journal.jsonl (default: newest trace)",
+        help="trace_id, trace dir, or trace.jsonl (default: newest trace)",
     )
     p_kpi.add_argument(
         "--json",
@@ -227,13 +237,13 @@ def main(argv: list[str] | None = None) -> int:
     p_resume = sub.add_parser(
         "resume-from-trace",
         aliases=["resume-from-run"],
-        help="Phase O4: draft TaskState/ResumeSpec from journal after lost MCP (-32001)",
+        help="Phase O4: draft TaskState/ResumeSpec from trace.jsonl after lost MCP (-32001)",
     )
     p_resume.add_argument(
         "target",
         nargs="?",
         default="",
-        help="trace_id, trace dir, or journal.jsonl (default: newest trace)",
+        help="trace_id, trace dir, or trace.jsonl (default: newest trace)",
     )
     p_resume.add_argument(
         "--slots",
@@ -347,6 +357,36 @@ def main(argv: list[str] | None = None) -> int:
     legacy_root = args.runs if args.runs else resolve_legacy_root(traces_root)
 
     # Read-only: no device session required.
+    if args.cmd == "trace-stats":
+        from .trace_admin import trace_stats
+
+        _print(trace_stats(traces_root, days=args.days))
+        return 0
+    if args.cmd == "trace-clean":
+        from .trace_admin import clean_traces
+
+        try:
+            _print(clean_traces(traces_root, days=args.days, apply=args.apply))
+        except ValueError as exc:
+            _print({"ok": False, "code": "BAD_DAYS", "reason": str(exc)})
+            return 1
+        return 0
+    if args.cmd == "trace-feedback":
+        from .trace_admin import write_feedback
+        from .trace_report import resolve_trace_target
+        from .tracing import thread_id_of
+
+        try:
+            trace_dir = resolve_trace_target(args.target, traces_root=traces_root)
+        except FileNotFoundError as exc:
+            _print({"ok": False, "code": "TRACE_NOT_FOUND", "reason": str(exc)})
+            return 1
+        if not thread_id_of(trace_dir, traces_root):
+            _print({"ok": False, "code": "NO_THREAD", "reason": str(trace_dir)})
+            return 1
+        _print(write_feedback(trace_dir.parent, target_trace_id=trace_dir.name, key=args.key,
+                              value=args.value, comment=args.comment))
+        return 0
     if args.cmd == "trace" and args.thread:
         from .tracing import summarize_thread, validate_thread_id
 

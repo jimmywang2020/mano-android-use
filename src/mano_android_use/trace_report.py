@@ -1,4 +1,4 @@
-"""Local android_run step traces: journal spans → trace.json + CLI summary."""
+"""Local android_run step traces: trace.jsonl (or legacy journal) → cost and CLI summary."""
 
 from __future__ import annotations
 
@@ -8,7 +8,9 @@ from typing import Any
 
 from .tracing import (
     DEFAULT_TRACES_DIR,
+    TRACE_FILE,
     TRACE_FILES,
+    current_tracer,
     is_trace_dir,
     list_trace_dirs,
     normalize_legacy_row,
@@ -86,7 +88,10 @@ def build_step_span(
 
 
 def load_step_spans(trace_dir: Path | str) -> list[dict[str, Any]]:
-    """Load timing spans from journal.jsonl (android_run + propose + L0)."""
+    """Load timing rows from trace.jsonl, else a legacy journal.jsonl."""
+    traced = load_trace_steps(trace_dir)
+    if traced:
+        return traced
     return [row for row in read_legacy_journal(trace_dir) if row.get("event") in SPAN_EVENTS]
 
 
@@ -205,10 +210,10 @@ def write_trace(
     model: str,
     history: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """Rebuild trace.json from trace.jsonl, else journal, else history timings."""
+    """Build the trace doc; persist trace.json only when no trace.jsonl is being written."""
     trace_dir = Path(trace_dir)
     trace_dir.mkdir(parents=True, exist_ok=True)
-    steps = load_trace_steps(trace_dir) or load_step_spans(trace_dir)
+    steps = load_step_spans(trace_dir)
     if not steps:
         steps = spans_from_history(history)
     doc = build_trace_doc(
@@ -219,6 +224,10 @@ def write_trace(
         steps=steps,
         trace_dir=str(trace_dir),
     )
+    tracer = current_tracer()
+    live = tracer is not None and tracer.enabled and tracer.trace_dir == trace_dir
+    if live or (trace_dir / TRACE_FILE).is_file():
+        return doc
     path = trace_dir / "trace.json"
     path.write_text(json.dumps(doc, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return doc
@@ -230,6 +239,23 @@ _ORCHESTRATION_EVENTS = frozenset({"begin_run", "android_run_step", "android_run
 def _is_orchestration_trace(path: Path) -> bool:
     if (path / "trace.json").is_file():
         return True
+    trace = path / TRACE_FILE
+    if trace.is_file():
+        try:
+            with trace.open(encoding="utf-8", errors="replace") as fh:
+                for line in fh:
+                    if '"step"' not in line and '"stage"' not in line and "android_run" not in line:
+                        continue
+                    try:
+                        row = json.loads(line)
+                    except json.JSONDecodeError:
+                        continue
+                    if isinstance(row, dict) and row.get("kind") == "run" and row.get("name") in {
+                        "step", "stage", "android_run", "android_run_plan"
+                    }:
+                        return True
+        except OSError:
+            pass
     journal = path / "journal.jsonl"
     if not journal.is_file():
         return False
@@ -309,15 +335,20 @@ def load_trace(trace_dir: Path | str) -> dict[str, Any]:
     trace_dir = Path(trace_dir)
     path = trace_dir / "trace.json"
     traced = load_trace_steps(trace_dir)
-    if traced:
-        root = next((r for r in read_trace_records(trace_dir)
-                     if r.get("kind") == "run" and r.get("parent_run_id") is None), {})
+    if traced or ((trace_dir / TRACE_FILE).is_file() and not path.is_file()
+                  and not (trace_dir / "journal.jsonl").is_file()):
+        runs = [r for r in read_trace_records(trace_dir) if r.get("kind") == "run"]
+        root = next((r for r in runs if r.get("parent_run_id") is None), {})
         prior = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
         inputs, outputs, meta = (root.get(k) or {} for k in ("inputs", "outputs", "metadata"))
+        stage_goal = next((str((r.get("inputs") or {}).get("goal") or "") for r in reversed(runs)
+                           if r.get("name") == "stage"), "")
+        step_stop = next((str((r.get("outputs") or {})["stop"]) for r in reversed(runs)
+                          if r.get("name") == "step" and (r.get("outputs") or {}).get("stop")), "")
         return build_trace_doc(
             trace_id=str(root.get("trace_id") or trace_dir.name),
-            goal=str(inputs.get("goal") or inputs.get("instruction") or prior.get("goal") or ""),
-            status=str(outputs.get("status") or prior.get("status") or ""),
+            goal=str(inputs.get("goal") or inputs.get("instruction") or prior.get("goal") or stage_goal),
+            status=str(outputs.get("status") or prior.get("status") or ("" if root else step_stop)),
             model=str(meta.get("model") or prior.get("model") or ""),
             steps=traced,
             trace_dir=str(trace_dir),

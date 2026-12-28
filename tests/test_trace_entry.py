@@ -151,7 +151,7 @@ def test_off_mode_writes_no_trace(session: DeviceSession, monkeypatch: pytest.Mo
     out = json.loads(mcp_server.android_run(goal="x"))
     assert out["trace_id"] == session.trace_id
     assert not (session.trace_dir / "trace.jsonl").exists()
-    assert (session.trace_dir / "journal.jsonl").exists()
+    assert not (session.trace_dir / "journal.jsonl").exists()
 
 
 def test_nested_call_reuses_open_trace(session: DeviceSession):

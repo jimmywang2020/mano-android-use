@@ -115,6 +115,11 @@ run 在结束时写入，所以子 run 排在父 run 前面。读取方按 `pare
 
 feedback 写入 `traces/<thread_id>/feedback.jsonl`。
 
+- `verify_cart` 和 `commit_slot` 结束后自动写入，`value` 是这次调用的 `status`。`ERROR` 不写。
+- 被评价的是同一 thread 里最近一条已结束的 `android_run` 或 `android_run_plan`；有相同 `stage` 的优先。thread 里还没有这样的 trace 时不写。
+- 人工评价用 `mau trace-feedback <trace_id> <value> [--key human] [--comment ...]`。
+- `mau trace --thread` 会列出 feedback。
+
 ### 3.4 取值
 
 **`run_type`**
@@ -164,8 +169,7 @@ traces/
       ├─ trace.jsonl
       ├─ step-01-r-0003.png
       ├─ step-01-r-0003.xml
-      ├─ step-01-r-0003-som.png
-      └─ journal.jsonl          # 过渡期并行写入
+      └─ step-01-r-0003-som.png
 ```
 
 - 根目录由 `MAU_TRACES_DIR` 指定，默认 `traces/`。`traces/` 加入 `.gitignore`。
@@ -198,7 +202,7 @@ traces/
 | `type_text` | `tool` | `mau type` |
 | `press_button` | `tool` | `mau press` |
 
-`doctor`、`ready`、`journal_tail`、`slot_peek`、`resume_from_trace`，以及 CLI `trace`、`kpi`、`slot-next` 不开 trace。
+`doctor`、`ready`、`journal_tail`、`slot_peek`、`resume_from_trace`，以及 CLI `trace`、`trace-stats`、`trace-clean`、`trace-feedback`、`kpi`、`slot-next` 不开 trace。
 
 没有打开的 trace 时，设备操作和事件不写入 `trace.jsonl`，避免混进上一条 trace。
 
@@ -213,7 +217,7 @@ traces/
 | 键 | 说明 |
 |----|------|
 | `stage` | Host 传入的阶段名；未传时用 `slot_id` |
-| `entry` | `mcp` / `cli` |
+| `entry` | `mcp` / `cli` / `library`（直接调用 `android_run` 或 `android_run_plan` 函数） |
 | `mau_version` | 包版本 |
 | `git_commit` | 能读到时记录 |
 | `mcp_rev` | `MCP_REV` |
@@ -281,7 +285,7 @@ traces/
 
 ## 7. 旧事件归类
 
-过渡期 `journal.jsonl` 照旧写入。下表说明每个旧事件在 `trace.jsonl` 里的去向。
+1.0 不再写 `journal.jsonl`。下表说明每个旧事件在 `trace.jsonl` 里的去向。
 
 ### 7.1 并入 run
 
@@ -322,7 +326,7 @@ traces/
 - 开 trace 只切换日志目录。STUCK 后的 L0 闸仍只由 `android_run` 和计划阶段解除，单独的 `tap` 开新 trace 时不能解除它。
 - 设备指纹在会话内缓存，只在 `android_run` 和 `android_run_plan` 开始时刷新。还没有缓存时，`metadata.device` 只记 `serial`。
 - 未指定目标时，`resume_from_trace`、`mau trace`、`mau kpi` 取最近一条 `android_run` 或 `android_run_plan` 的 trace；没有时才取最近的任意 trace。
-- `MAU_TRACE=off` 时仍按调用切换目录，只是不写 `trace.jsonl`。
+- `MAU_TRACE=off` 时仍按调用切换目录，只是不写 `trace.jsonl`；`android_run` 结束时仍写一份 `trace.json` 汇总。
 - 各根调用接受可选的 `thread_id`、`stage`、`new_thread`。
 - 传了 `thread_id` 就用它；`new_thread=true` 新建；都没有时沿用会话当前值，会话里也没有就新建。
 - CLI 对应参数是 `--thread-id`、`--stage`、`--new-thread`。非法 `thread_id` 返回 `BAD_THREAD_ID`，不执行调用。
@@ -336,6 +340,21 @@ traces/
 - token 取自各 `grounder_call` 的 `usage`。
 - 没有打开的 trace 或 `MAU_TRACE=off` 时，退回按 history 计算。
 - `mau trace` 在耗时表后附上 run 树；`--json` 额外带 `runs`。
+
+### 读取方
+
+| 读取方 | 来源 |
+|--------|------|
+| `resume_from_trace` | `observe` run 的 `summary`、`package`，以及 `android_run` / `stage` 的 `outputs.status`。根 run 还没写完时用 `step` 的 `outputs.stop`。上次目标放在 `last_goal`，不会自动当作下一次的目标 |
+| `mau trace` / `mau kpi` | 由 `step` run 算出的步骤行；`tree_shortcut_miss` 取自 event |
+| `journal_tail` | 当前 trace 最后 N 条 `trace.jsonl` 记录；没有记录时返回内存里的事件 |
+
+有 `trace.jsonl` 的 trace 不再另写 `trace.json`。
+
+### 跨任务汇总与清理
+
+- `mau trace-stats [--days 7]`：统计时间窗内的 thread 数、trace 数、`android_run` 成功率（`GOAL_REACHED` 占比）、耗时 p50/p95/max、每次有模型调用的 trace 的平均 token，以及 feedback 计数。计划里的每个 `stage` 算一次。`--days 0` 统计全部。
+- `mau trace-clean --days N`：列出超过 N 天没有活动的 thread 目录；加 `--apply` 才删除。只处理含 `trace.jsonl` 的 thread 目录，旧 `runs/` 不动。
 
 ## 9. 开关与隐私
 
@@ -352,8 +371,8 @@ traces/
 ## 10. 兼容
 
 - 旧 `runs/<id>/journal.jsonl` 没有 `schema_version`，其中的 `run_id` 按 `trace_id` 读取。
-- 过渡期并行写入的 `journal.jsonl` 保持旧格式，字段名仍是 `run_id`。读取方以文件名区分：`journal.jsonl` 是旧格式，`trace.jsonl` 是 v2。
+- 1.0 已停写 `journal.jsonl`。此前写入的 `journal.jsonl` 是旧格式，字段名仍是 `run_id`。读取方优先读 `trace.jsonl`，没有时再读 `journal.jsonl` 或 `trace.json`。
 - `MAU_RUNS_DIR` 在过渡期继续识别：未设置 `MAU_TRACES_DIR` 时，新日志写到它旁边的 `traces/`，旧目录只读。
 - `resume_from_run`、CLI `resume-from-run` 和 `--runs` 在过渡期保留为别名。
 - `resume_from_trace`、`mau trace`、`mau kpi` 可以接收裸 `trace_id` 或目录路径，并会回退查找旧 `runs/`。
-- og 兼容：`DeviceSession` 保留 `run_id`、`run_dir`、`begin_run` 三个别名，仅供 og 使用。og 调用不开 trace，也不写 `trace.jsonl`。
+- og 兼容：`DeviceSession` 保留 `run_id`、`run_dir`、`begin_run` 三个别名，仅供 og 使用。og 调用不开 trace，也不写 `trace.jsonl`，仍写 `journal.jsonl`。

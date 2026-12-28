@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 import pytest
@@ -104,7 +103,7 @@ def test_begin_trace_journals_fingerprint(tmp_path: Path):
     s = DeviceSession(serial="ABC", trace_dir=tmp_path / "seed", adb=adb)
     s.begin_trace(traces_root=tmp_path)
     assert s.fingerprint is not None and s.fingerprint.density == 480
-    rows = [json.loads(line) for line in (Path(s.trace_dir) / "journal.jsonl").read_text().splitlines()]
+    rows = s.journal_tail(20)
     fp_rows = [r for r in rows if r.get("event") == "device_fingerprint"]
     assert len(fp_rows) == 1
     assert fp_rows[0]["size"] == [1080, 2412]
@@ -117,7 +116,7 @@ def test_begin_trace_fails_closed_without_fingerprint(tmp_path: Path):
     with pytest.raises(FingerprintError):
         s.begin_trace(traces_root=tmp_path)
     assert s.fingerprint is None
-    rows = [json.loads(line) for line in (Path(s.trace_dir) / "journal.jsonl").read_text().splitlines()]
+    rows = s.journal_tail(20)
     assert any(r.get("event") == "device_fingerprint_error" for r in rows)
     assert not any(r.get("event") == "device_fingerprint" for r in rows)
 

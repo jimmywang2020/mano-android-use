@@ -267,8 +267,37 @@ def trace_call(
                     _attach_device(session, root.metadata)
                 except Exception:  # noqa: BLE001
                     pass
+        if tracer.enabled:
+            from .trace_admin import record_call_feedback
+
+            record_call_feedback(Path(trace_dir), name, root.outputs, str(root.metadata.get("stage") or ""))
     finally:
         session.close_trace()
+
+
+def ensure_trace(name: str) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
+    """Open a trace for direct library calls that did not come through MCP or CLI."""
+
+    def decorate(fn: Callable[..., Any]) -> Callable[..., Any]:
+        @functools.wraps(fn)
+        def wrapper(session: Any, *args: Any, **kwargs: Any) -> Any:
+            if current_tracer() is not None or not isinstance(getattr(session, "thread_id", None), str) \
+                    or not hasattr(session, "open_trace"):
+                return fn(session, *args, **kwargs)
+            call_args = {k: v for k, v in kwargs.items() if k in {"model", "plan_id", "wall_budget_ms"}}
+            with trace_call(session, name, call_args, entry="library") as root:
+                result = fn(session, *args, **kwargs)
+                if root is not None:
+                    try:
+                        record_outcome(root, {"status": result.status, "reason": result.reason,
+                                              "steps": getattr(result, "steps", None)})
+                    except Exception:  # noqa: BLE001
+                        pass
+                return result
+
+        return wrapper
+
+    return decorate
 
 
 def traced_mcp_tool(get_session: Callable[[str, dict[str, Any]], Any]) -> Callable[[Callable[..., str]], Callable[..., str]]:

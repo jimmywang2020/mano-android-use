@@ -229,9 +229,12 @@ uv run mau run-plan docs/examples/plans/didi-airport-carpool-vs-special.json
 | `mau run "goal"` | **Primary:** bounded loop; tree-first + unchanged-screen VLM skip |
 | `mau run-plan <plan.json>` | **Long tasks:** staged A/B/C plan (cross-stage `plan_progress` OR-merge) |
 | `mau doctor` / `ready` | Device health + tips (`screen`, `text_backend`, `observe_backend`) |
-| `mau trace [trace_id]` | Step timing/token table (`via` + `by_via`) + KPI block from `trace.json` / journal (`--json`) |
+| `mau trace [trace_id]` | Step timing/token table (`via` + `by_via`) + KPI block from `trace.jsonl`, plus run tree (`--json`; `--thread` for a whole task) |
 | `mau kpi [trace_id]` | Anti-redo KPIs only (`guard_noop`, `redo_same_act_class`, `l0_share`, …) |
-| `mau resume-from-trace [trace_id]` | After lost MCP: draft TaskState from journal (`--slots` optional) |
+| `mau resume-from-trace [trace_id]` | After lost MCP: draft TaskState from `trace.jsonl` (`--slots` optional) |
+| `mau trace-stats [--days 7]` | Success rate, latency percentiles, and tokens across recent tasks |
+| `mau trace-feedback <trace_id> <value>` | Attach a human verdict to a trace |
+| `mau trace-clean --days N [--apply]` | List old task traces; `--apply` deletes them |
 | `mau slot-next` | Peek next SlotSpec args + find needles (no device) |
 | `mau explore-list` | Swipe list until target FOUND or ABSENT |
 | `mau verify-cart` | Verify cart `sku_keys` / forbid / min_count |

@@ -28,7 +28,7 @@ ready → (launch_app | android_run package=…) → short android_run × N
 | One-shot UI goal | **`android_run`** (+ optional `success_check`) |
 | Long / multi-stage **in Cursor** | **N× short `android_run`** via SlotSpec (`host_slots` / `docs/examples/slots/`) |
 | Long job **CLI** or already-short plan | `mau run-plan` / MCP `android_run_plan` (each stage still ~90s soft budget) |
-| Debug journal / lost MCP | `journal_tail` (+ Phase O `resume_from_trace` when available) |
+| Debug trace / lost MCP | `journal_tail` (+ Phase O `resume_from_trace` when available) |
 
 Do **not** chain `propose_action` → `tap` (or `propose_action(execute=true)`) as the main loop.
 That duplicates mau’s B-path and causes long Host round-trips / empty spinning.
@@ -37,14 +37,14 @@ That duplicates mau’s B-path and causes long Host round-trips / empty spinning
 
 ### A vs B — Host continuity (Phase O)
 
-| | **A — short runs** | **B — journal → ResumeSpec** |
+| | **A — short runs** | **B — trace → ResumeSpec** |
 |--|--------------------|------------------------------|
 | Job | **Prevent** Cursor `-32001` on multi-stage | **Recover** when `task_patch` never arrived |
 | Default? | **Yes** for Cursor Meituan/DiDi multi-slot | Only after timeout / empty tool result |
-| Memory | Merge each `task_patch` into TaskState | Rebuild progress from journal + `find` (件数), then short resume |
+| Memory | Merge each `task_patch` into TaskState | Rebuild progress from `trace.jsonl` + `find` (件数), then short resume |
 
 Do **not** treat A and B as the same fix: splitting stages does not replace lost-MCP
-rebuild; journal rebuild does not make fat `android_run_plan` safe under Cursor.
+rebuild; trace rebuild does not make fat `android_run_plan` safe under Cursor.
 
 ### Spin budget (Phase P)
 
@@ -131,14 +131,14 @@ Host times out empty.
 ### Lost MCP response (`-32001` / empty timeout) — rebuild then ResumeSpec
 
 When Cursor kills the tool call, mau on-device may **still finish** the current loop and write
-`traces/<thread_id>/<trace_id>/journal.jsonl`. There is **no** `task_patch` in the Host chat — you must rebuild.
+`traces/<thread_id>/<trace_id>/trace.jsonl`. There is **no** `task_patch` in the Host chat — you must rebuild.
 
 **Do this in order (Meituan dual-drink example):**
 
 1. **Locate checkpoint**  
    - Prefer MCP/CLI **`resume_from_trace`** (optional `slots_path` for dual-drink slots) →
-     `draft_progress` + `mcp_hint` + `warnings` / `needs_confirm` + `thread_id`.  
-   - Fallback: `journal_tail(n=30)` or newest `traces/<thread_id>/<trace_id>/journal.jsonl` + last
+     `draft_progress` + `mcp_hint` + `warnings` / `needs_confirm` + `thread_id` + `last_goal`.  
+   - Fallback: `journal_tail(n=30)` or newest `traces/<thread_id>/<trace_id>/trace.jsonl` + last
      `step-*.png` / grep XML for `已添加` / `去结算`.
 2. **Semantic status (not “GOAL count”)**  
    - Trust `draft_progress.world.cart_count` only when warnings say it came from a11y;
@@ -168,7 +168,7 @@ When Cursor kills the tool call, mau on-device may **still finish** the current 
    `android_run_plan` from stage A, or switch the main loop to L0/`propose_action`.
 
 Normal (non-lost) path still prefers reading **`task_patch` / `resume.do`** from the tool
-return — journal rebuild is the **fallback** when that blob never arrives.
+return — trace rebuild is the **fallback** when that blob never arrives.
 
 ### Host anti-redo (cross-app)
 
@@ -353,7 +353,7 @@ manual/debug; `android_run` always uses `full`.
 
 - Install: `uv sync --extra u2` (does **not** change default MCP deps).
 - Enable: `MAU_OBSERVE_BACKEND=u2` (unset / `adb` = stock ADB `screencap`+`dump`).
-- On U2 failure: same step falls back to ADB; journal `observe_backend=u2_fallback_adb`.
+- On U2 failure: same step falls back to ADB; trace records `observe_backend=u2_fallback_adb`.
 - Tap/type/swipe stay on ADB. See [`docs/eval-latency.md`](eval-latency.md) microbench gate.
 
 Acceptance checklist: [`docs/eval-vision-gating.md`](eval-vision-gating.md).
@@ -416,14 +416,14 @@ port change, **Reload MCP** (optional: bump `MCP_REV` if Cursor’s tool cache l
 | `by_via` | Rollup by path: `android_run` / `propose` / `l0_direct` / `propose_execute` |
 | `per_step` / `stages` | Per loop step or per plan stage |
 
-Journal span events: `android_run_step` (main KPI), plus bypass `propose_step` / `l0_step`.
-`mau trace` shows the whole trace_dir journal (including later L0/propose) with a `via` column.
+Step rows come from `trace.jsonl`: `android_run_step` (main KPI), plus bypass `propose_step` / `l0_step`.
+`mau trace` shows one call's steps with a `via` column and its run tree; `mau trace --thread` covers a whole task.
 `android_run` internal taps do **not** emit duplicate `l0_step`.
 
 Host must report totals + which phase dominated after each run (no separate UI needed).
 
 Each MCP `android_run` / `android_run_plan` starts a **fresh `trace_id`/`trace_dir`**
-(`begin_trace`); `cost_report` is computed from **that call’s history**, so prior tasks
+(`begin_trace`); `cost_report` is computed from **that call’s `trace.jsonl`**, so prior tasks
 on the same long-lived session do not inflate totals. Plan stages share one trace_dir
 but each stage’s `cost_report` stays stage-scoped; plan rollup sums stages.
 
