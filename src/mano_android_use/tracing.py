@@ -392,3 +392,72 @@ def read_trace_records(trace_dir: str | Path) -> list[dict[str, Any]]:
         if isinstance(row, dict):
             out.append(row)
     return out
+
+
+def thread_id_of(trace_dir: str | Path, traces_root: str | Path | None = None) -> str:
+    """thread_id owning ``trace_dir``; empty for legacy flat run dirs."""
+    path = Path(trace_dir)
+    trace_file = path / TRACE_FILE
+    if trace_file.is_file():
+        try:
+            with trace_file.open(encoding="utf-8") as fh:
+                row = json.loads(fh.readline() or "{}")
+            if isinstance(row, dict) and row.get("thread_id"):
+                return str(row["thread_id"])
+        except (OSError, json.JSONDecodeError):
+            pass
+    parent = path.parent
+    nested = parent.name.startswith("t-")
+    if traces_root is not None:
+        nested = parent.parent.resolve() == Path(traces_root).resolve()
+    if not nested:
+        return ""
+    try:
+        return validate_thread_id(parent.name)
+    except ValueError:
+        return ""
+
+
+def summarize_thread(thread_dir: str | Path) -> dict[str, Any]:
+    """Per-trace timing, tokens, and the idle gaps between calls of one thread."""
+    base = Path(thread_dir)
+    traces: list[dict[str, Any]] = []
+    for child in base.iterdir() if base.is_dir() else ():
+        if not child.is_dir():
+            continue
+        runs = [r for r in read_trace_records(child) if r.get("kind") == "run"]
+        root = next((r for r in runs if r.get("parent_run_id") is None), None)
+        if root is None:
+            continue
+        usage = [r.get("usage") or {} for r in runs if r.get("run_type") == "llm"]
+        traces.append({
+            "trace_id": root.get("trace_id") or child.name,
+            "name": root.get("name"),
+            "stage": (root.get("metadata") or {}).get("stage", ""),
+            "status": (root.get("outputs") or {}).get("status") or root.get("status"),
+            "start_ms": int(root.get("start_ms") or 0),
+            "end_ms": int(root.get("end_ms") or 0),
+            "duration_ms": int(root.get("duration_ms") or 0),
+            "input_tokens": sum(int(u.get("input_tokens") or 0) for u in usage),
+            "output_tokens": sum(int(u.get("output_tokens") or 0) for u in usage),
+            "llm_calls": len(usage),
+        })
+    traces.sort(key=lambda t: (t["start_ms"], t["trace_id"]))
+    prev_end: int | None = None
+    for t in traces:
+        t["gap_ms"] = 0 if prev_end is None else max(0, t["start_ms"] - prev_end)
+        prev_end = t["end_ms"]
+    return {
+        "thread_id": base.name,
+        "thread_dir": str(base),
+        "traces": traces,
+        "totals": {
+            "traces": len(traces),
+            "duration_ms": sum(t["duration_ms"] for t in traces),
+            "gap_ms": sum(t["gap_ms"] for t in traces),
+            "wall_ms": (traces[-1]["end_ms"] - traces[0]["start_ms"]) if traces else 0,
+            "input_tokens": sum(t["input_tokens"] for t in traces),
+            "output_tokens": sum(t["output_tokens"] for t in traces),
+            "llm_calls": sum(t["llm_calls"] for t in traces),
+        },
+    }

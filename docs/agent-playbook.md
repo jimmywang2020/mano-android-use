@@ -137,7 +137,7 @@ When Cursor kills the tool call, mau on-device may **still finish** the current 
 
 1. **Locate checkpoint**  
    - Prefer MCP/CLI **`resume_from_trace`** (optional `slots_path` for dual-drink slots) →
-     `draft_progress` + `mcp_hint` + `warnings` / `needs_confirm`.  
+     `draft_progress` + `mcp_hint` + `warnings` / `needs_confirm` + `thread_id`.  
    - Fallback: `journal_tail(n=30)` or newest `traces/<thread_id>/<trace_id>/journal.jsonl` + last
      `step-*.png` / grep XML for `已添加` / `去结算`.
 2. **Semantic status (not “GOAL count”)**  
@@ -242,7 +242,12 @@ After runs, check anti-redo health (also embedded in `cost_report.kpis` / narrat
 uv run mau kpi traces/<thread_id>/<trace_id>          # table
 uv run mau kpi traces/<thread_id>/<trace_id> --json
 uv run mau trace traces/<thread_id>/<trace_id>        # timings + KPI block
+uv run mau trace --thread <thread_id>                 # per-call timing, tokens, gaps
 ```
+
+**Threads:** start a task with `new_thread=true`, then pass `task_patch.thread_id` back as
+`thread_id` on every later call. Optional `stage` labels the call (defaults to `slot_id`).
+See [`tracing.md`](tracing.md).
 
 | KPI | Meaning (lower/higher) |
 |-----|------------------------|

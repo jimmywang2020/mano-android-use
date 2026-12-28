@@ -43,7 +43,7 @@
 | **AG8 每槽 verify + 进店品牌/外送** | **Done*** — AG8.1–8.2 code；8.3 live 另窗待 |
 | **AH terminate/type 落地** | **Done*** — code：`terminate:success` 不当 DONE；type 须落入输入框（见 `act_verify`） |
 | **AI–AO 缺口×保留（Skydive 对照）** | **Docs confirmed 2026-12-22** — 代码未开工；见下节。第一波 AI/AJ/AK |
-| **AP 日志规范化（thread → trace → run）** | **AP5 完成 2026-12-28** — 最小可用版本已齐，下一步 AP6；见 [`tracing.md`](tracing.md) |
+| **AP 日志规范化（thread → trace → run）** | **AP6 完成 2026-12-28** — 下一步 AP7；见 [`tracing.md`](tracing.md) |
 
 ## Phase AI–AO — 缺口 × 保留（只做两边都硬的）
 
@@ -173,11 +173,11 @@
 | **AP3** | MCP 和 CLI 入口包装；每次调用一条 trace；根 run 记录参数和版本信息 | 连续 `android_run` 和 `verify_cart` 得到两个 `trace_id`；STUCK 后的 L0 闸不受影响。**Done** |
 | **AP4** | `step` run；设备动作 run；旧事件转发；唯一附件文件名 | 假设备跑 `android_run`，树结构正确，每个 run 都有结束时间。**Done** |
 | **AP5** | `grounder` / `grounder_call` / `normalize_action` | 解析失败重试时，每次尝试的原始回复和 token 都可见。**Done** |
-| **AP6** | `thread_id`、`stage`、`new_thread`；写入 `task_patch` 和 `resume` | 同一 thread 的调用落在同一目录，可汇总耗时、token 和调用间隔 |
+| **AP6** | `thread_id`、`stage`、`new_thread`；写入 `task_patch` 和 `resume` | 同一 thread 的调用落在同一目录，可汇总耗时、token 和调用间隔。**Done** |
 | **AP7** | `cost_report` 改从 `trace.jsonl` 计算，输出字段不变；`mau trace` 增加树形展示和 thread 汇总 | 新旧算法 token 总数一致；总耗时接近实际经过时间 |
 | **AP8** | `resume_from_trace`、`trace_report`、`kpi`、`journal_tail` 迁到 `trace.jsonl` 后停写 `journal.jsonl`；feedback；跨任务汇总；清理命令。LangSmith 导出器按需再做 | 新 trace 只靠 `trace.jsonl` 即可恢复和统计 |
 
-**Order:** AP0–AP5（Done，最小可用版本）→ AP6–AP8。
+**Order:** AP0–AP6（Done）→ AP7–AP8。
 
 ### 文件落点
 

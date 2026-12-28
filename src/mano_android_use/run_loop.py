@@ -22,7 +22,7 @@ from .explore_list import (
     should_embed_explore,
 )
 from .context_contract import guess_surface
-from .trace_entry import note_android_run_inputs, note_android_run_model
+from .trace_entry import attach_trace_ids, note_android_run_inputs, note_android_run_model
 from .trace_ops import step_begin, step_bind, step_end, target_label, with_steps
 from .context_gate import (
     REASON_NO_PROGRESS,
@@ -254,7 +254,7 @@ def merge_task_state(
     out["progress"] = prog
     if "plan_progress" in patch and isinstance(patch.get("plan_progress"), dict):
         out["plan_progress"] = normalize_progress(patch["plan_progress"])
-    for key in ("status", "goal", "trace_id", "trace_dir", "plan_id", "resume", "screen_digest", "evidence_refs"):
+    for key in ("status", "goal", "thread_id", "trace_id", "trace_dir", "plan_id", "resume", "screen_digest", "evidence_refs"):
         if key in patch and patch[key] is not None:
             out[key] = patch[key]
     # Phase W context buckets
@@ -604,6 +604,7 @@ class RunResult:
     screen_digest: dict[str, Any] | None = None
     # Non-terminal stall signals (no_progress / unchanged_screen): Host warnings, not STUCK.
     stall_warnings: list[str] = field(default_factory=list)
+    thread_id: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         out = {
@@ -702,7 +703,7 @@ class RunResult:
             patch["warnings"] = list(
                 dict.fromkeys(list(patch.get("warnings") or []) + self.stall_warnings)
             )
-        return out
+        return attach_trace_ids(out, self.thread_id, self.trace_id)
 
 
 def _action_name(action: dict[str, Any] | None, proposed: GrounderResult | None = None) -> str:

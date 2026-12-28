@@ -14,7 +14,17 @@ from pathlib import Path
 from typing import Any
 
 from .grounder import DEFAULT_MODEL
-from .tracing import Run, Tracer, current_run, current_tracer, resolve_trace_mode
+from .tracing import (
+    Run,
+    Tracer,
+    current_run,
+    current_tracer,
+    new_thread_id,
+    resolve_trace_mode,
+    validate_thread_id,
+)
+
+TRACE_PARAMS = ("thread_id", "stage", "new_thread")
 
 ROOT_RUN_TYPES = {
     "android_run": "chain",
@@ -183,18 +193,65 @@ def record_outcome(run: Run, payload: Any) -> None:
             run.fail(code or "ERROR", payload.get("reason") or code or "failed", "device")
 
 
+def check_thread_id(thread_id: str) -> str:
+    text = str(thread_id or "").strip()
+    return validate_thread_id(text) if text else ""
+
+
+def select_thread(session: Any, thread_id: str = "", new_thread: bool = False) -> str:
+    """Explicit id wins, then a fresh one, then the session's current thread."""
+    chosen = check_thread_id(thread_id)
+    if not chosen:
+        current = getattr(session, "thread_id", "") or ""
+        chosen = new_thread_id() if new_thread or not current else current
+    session.thread_id = chosen
+    return chosen
+
+
+def attach_trace_ids(out: dict[str, Any], thread_id: str, trace_id: str) -> dict[str, Any]:
+    """Stamp thread_id and trace_id onto a result, its task_patch, and its resume."""
+    if not thread_id:
+        return out
+    ids = {"thread_id": thread_id, "trace_id": trace_id}
+    out["thread_id"] = thread_id
+    resume = out.get("resume") if isinstance(out.get("resume"), dict) else out.get("continue_hint")
+    if isinstance(resume, dict):
+        resume = {**resume, **ids}
+        out["resume"] = resume
+        if "continue_hint" in out:
+            out["continue_hint"] = resume
+    patch = out.get("task_patch")
+    if isinstance(patch, dict):
+        patch.update(ids)
+        if isinstance(resume, dict):
+            patch["resume"] = resume
+    return out
+
+
 @contextmanager
-def trace_call(session: Any, name: str, args: dict[str, Any], *, entry: str) -> Iterator[Run | None]:
+def trace_call(
+    session: Any,
+    name: str,
+    args: dict[str, Any],
+    *,
+    entry: str,
+    thread_id: str = "",
+    stage: str = "",
+    new_thread: bool = False,
+) -> Iterator[Run | None]:
     """Open a fresh trace for one call and yield its root run."""
     if name not in ROOT_RUN_TYPES or current_tracer() is not None or not hasattr(session, "open_trace"):
         yield None
         return
+    select_thread(session, thread_id, new_thread)
     try:
         trace_dir = session.open_trace()
         mode = resolve_trace_mode()
         tracer = Tracer(trace_dir, thread_id=session.thread_id, trace_id=session.trace_id, mode=mode)
         inputs = _call_inputs(args)
         meta = _root_metadata(session, inputs, entry, mode) if tracer.enabled else {}
+        if tracer.enabled and str(stage or "").strip():
+            meta["stage"] = str(stage).strip()
     except Exception:  # noqa: BLE001 — never block the call on tracing setup
         session.close_trace()
         yield None
@@ -220,9 +277,20 @@ def traced_mcp_tool(get_session: Callable[[str, dict[str, Any]], Any]) -> Callab
     def decorate(fn: Callable[..., str]) -> Callable[..., str]:
         sig = inspect.signature(fn)
         name = fn.__name__
+        extra = [
+            inspect.Parameter("thread_id", inspect.Parameter.KEYWORD_ONLY, default="", annotation=str),
+            inspect.Parameter("stage", inspect.Parameter.KEYWORD_ONLY, default="", annotation=str),
+            inspect.Parameter("new_thread", inspect.Parameter.KEYWORD_ONLY, default=False, annotation=bool),
+        ]
 
         @functools.wraps(fn)
-        def wrapper(*args: Any, **kwargs: Any) -> str:
+        def wrapper(*args: Any, thread_id: str = "", stage: str = "", new_thread: bool = False,
+                    **kwargs: Any) -> str:
+            try:
+                thread_id = check_thread_id(thread_id)
+            except ValueError as exc:
+                return json.dumps({"ok": False, "status": "ERROR", "code": "BAD_THREAD_ID",
+                                   "reason": str(exc)}, ensure_ascii=False, indent=2)
             try:
                 bound = sig.bind(*args, **kwargs)
                 bound.apply_defaults()
@@ -232,7 +300,8 @@ def traced_mcp_tool(get_session: Callable[[str, dict[str, Any]], Any]) -> Callab
                 return fn(*args, **kwargs)
             if session is None:
                 return fn(*args, **kwargs)
-            with trace_call(session, name, call_args, entry="mcp") as root:
+            with trace_call(session, name, call_args, entry="mcp", thread_id=thread_id,
+                            stage=stage, new_thread=bool(new_thread)) as root:
                 result = fn(*args, **kwargs)
                 if root is not None:
                     try:
@@ -241,6 +310,13 @@ def traced_mcp_tool(get_session: Callable[[str, dict[str, Any]], Any]) -> Callab
                         pass
                 return result
 
+        wrapper.__signature__ = sig.replace(parameters=[*sig.parameters.values(), *extra])  # type: ignore[attr-defined]
+        wrapper.__annotations__ = {
+            **getattr(fn, "__annotations__", {}),
+            "thread_id": str,
+            "stage": str,
+            "new_thread": bool,
+        }
         return wrapper
 
     return decorate

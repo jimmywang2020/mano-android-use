@@ -361,6 +361,13 @@ class StepTrace:
             cm.__exit__(type(exc), exc, exc.__traceback__)
 
 
+def stamp_thread(session: Any, result: Any) -> Any:
+    thread_id = getattr(session, "thread_id", "")
+    if isinstance(thread_id, str) and thread_id and hasattr(result, "thread_id"):
+        result.thread_id = thread_id
+    return result
+
+
 def with_steps(fn: Callable[..., Any]) -> Callable[..., Any]:
     """Guarantee the last step run closes even if android_run raises."""
 
@@ -368,11 +375,11 @@ def with_steps(fn: Callable[..., Any]) -> Callable[..., Any]:
     def wrapper(session: Any, *args: Any, **kwargs: Any) -> Any:
         tracer = active_tracer(session)
         if tracer is None:
-            return fn(session, *args, **kwargs)
+            return stamp_thread(session, fn(session, *args, **kwargs))
         steps = StepTrace(tracer)
         token = _STEPS.set(steps)
         try:
-            return fn(session, *args, **kwargs)
+            return stamp_thread(session, fn(session, *args, **kwargs))
         except BaseException as exc:
             steps.end(exc)
             raise

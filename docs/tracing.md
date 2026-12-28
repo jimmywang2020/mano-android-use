@@ -325,7 +325,9 @@ traces/
 - `MAU_TRACE=off` 时仍按调用切换目录，只是不写 `trace.jsonl`。
 - 各根调用接受可选的 `thread_id`、`stage`、`new_thread`。
 - 传了 `thread_id` 就用它；`new_thread=true` 新建；都没有时沿用会话当前值，会话里也没有就新建。
-- `task_patch` 和 `resume` 带上 `thread_id` 和 `trace_id`，`resume_from_trace` 能恢复 `thread_id`。
+- CLI 对应参数是 `--thread-id`、`--stage`、`--new-thread`。非法 `thread_id` 返回 `BAD_THREAD_ID`，不执行调用。
+- `task_patch` 和 `resume` 带上 `thread_id` 和 `trace_id`，`resume_from_trace` 能恢复 `thread_id`，并写进 `mcp_hint`。MCP `resume_from_trace` 会把会话切回这个 thread。
+- `mau trace --thread <thread_id>` 汇总该 thread 每条 trace 的耗时、token 和调用间隔 `gap_ms`。
 
 ## 9. 开关与隐私
 

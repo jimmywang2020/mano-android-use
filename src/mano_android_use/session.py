@@ -174,14 +174,21 @@ class DeviceSession:
         Leaves the STUCK→L0 gate and the cached device fingerprint untouched;
         only ``begin_trace`` resets those.
         """
-        unused = (
+        seed = (
             not self._trace_claimed
-            and self.trace_dir.parent == self.traces_root / self.thread_id
+            and self.trace_dir.parent.parent == self.traces_root
             and not self._journal
             and self.trace_dir.is_dir()
             and not any(self.trace_dir.iterdir())
         )
-        if not unused:
+        if not (seed and self.trace_dir.parent.name == self.thread_id):
+            if seed:
+                old = self.trace_dir
+                try:
+                    old.rmdir()
+                    old.parent.rmdir()
+                except OSError:
+                    pass
             self._rotate_trace_dir()
         self._trace_claimed = True
         self._trace_open = True

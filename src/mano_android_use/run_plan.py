@@ -9,6 +9,7 @@ progress instead of re-opening the app / redoing completed work.
 
 from __future__ import annotations
 
+import functools
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -24,7 +25,8 @@ from .run_loop import (
 )
 from .session import DeviceSession
 from .success_check import SuccessCheck
-from .trace_entry import record_outcome, trace_stage
+from .trace_entry import attach_trace_ids, record_outcome, trace_stage
+from .trace_ops import stamp_thread
 from .trace_report import plan_cost_report
 
 
@@ -142,6 +144,7 @@ class PlanResult:
     plan_progress: dict[str, Any] | None = None
     cost_report: dict[str, Any] | None = None
     continue_hint: dict[str, Any] | None = None
+    thread_id: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         out = {
@@ -181,7 +184,7 @@ class PlanResult:
             resume=self.continue_hint,
             plan_id=self.plan_id,
         )
-        return out
+        return attach_trace_ids(out, self.thread_id, self.trace_id)
 
 
 def load_plan(path: Path | str) -> tuple[str, list[RunStage]]:
@@ -193,6 +196,15 @@ def load_plan(path: Path | str) -> tuple[str, list[RunStage]]:
     return plan_id, [RunStage.from_mapping(s) for s in stages_raw]
 
 
+def _stamped(fn):
+    @functools.wraps(fn)
+    def wrapper(session, *args, **kwargs):
+        return stamp_thread(session, fn(session, *args, **kwargs))
+
+    return wrapper
+
+
+@_stamped
 def android_run_plan(
     session: DeviceSession,
     stages: list[RunStage],

@@ -90,6 +90,9 @@ Templates: `examples/mcp.cursor.json`, `examples/mcp.codex.toml.example`.
 args: `package`, `cold_start`, `success_*`, `tree_hints`, `progress_json`,
 `slot_id`, `slots_path`.
 
+Tracing: pass `new_thread=true` on the first call of a task, then echo
+`task_patch.thread_id` on later calls. Optional `stage` labels the call.
+
 ## Docs
 
 - Playbook: https://github.com/jimmywang2020/mano-android-use/blob/main/docs/agent-playbook.md

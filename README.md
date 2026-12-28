@@ -310,6 +310,11 @@ args beyond `goal`: `package`, `cold_start`, `success_package`,
 `success_labels_any` / `success_labels_all`, **`success_forbid_labels`**,
 `tree_hints`, **`progress_json`**, `stuck_same_summary`, **`slot_id` / `slots_path`**.
 
+**Tracing:** each 1.0 device call writes `traces/<thread_id>/<trace_id>/trace.jsonl`
+([docs/tracing.md](docs/tracing.md)). Pass `new_thread=true` on a task's first call,
+then echo `task_patch.thread_id`; `stage` labels a call. `mau trace --thread <id>`
+summarizes timing, tokens, and gaps.
+
 On `TIME_BUDGET` / `BUDGET_EXCEEDED` / `STUCK`: read **`task_patch`** / `resume`,
 re-call short `android_run` (omit package, `cold_start=false`, pass
 `progress_json`) — do **not** switch the main loop to L0. Long jobs: CLI

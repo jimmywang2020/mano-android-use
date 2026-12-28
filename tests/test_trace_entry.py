@@ -13,7 +13,7 @@ import pytest
 from mano_android_use import cli, mcp_server, run_plan, verify_cart
 from mano_android_use.run_loop import TERMINAL_OK
 from mano_android_use.session import DeviceSession
-from mano_android_use.trace_entry import ROOT_RUN_TYPES, trace_call
+from mano_android_use.trace_entry import ROOT_RUN_TYPES, TRACE_PARAMS, trace_call
 from mano_android_use.trace_report import resolve_trace_target
 from mano_android_use.tracing import current_tracer, list_trace_dirs, read_trace_records, trace_dir_for
 
@@ -168,7 +168,7 @@ def test_mcp_signatures_preserved(session: DeviceSession, monkeypatch: pytest.Mo
         fn = getattr(mcp_server, name)
         original = inspect.signature(fn.__wrapped__)
         schema = getattr(tools[name], "input_schema", None) or getattr(tools[name], "inputSchema")
-        assert list(schema.get("properties", {})) == list(original.parameters)
+        assert list(schema.get("properties", {})) == [*original.parameters, *TRACE_PARAMS]
         required = [p.name for p in original.parameters.values() if p.default is p.empty]
         assert schema.get("required", []) == required
         assert tools[name].description.strip() == fn.__wrapped__.__doc__.strip()

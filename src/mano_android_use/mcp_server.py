@@ -603,6 +603,7 @@ def resume_from_trace(
     (omit package, cold_start=false, progress_json). Optional slots_path
     (e.g. docs/examples/slots/meituan-dual-drink.slots.json) suggests
     completed_slots heuristically. Empty trace_id → newest android_run/plan trace; a bare id or a dir path both work.
+    Returns and adopts the trace's thread_id.
     """
     from .resume_from_trace import resume_from_trace as _resume
 
@@ -616,6 +617,8 @@ def resume_from_trace(
         slots_path=slots_path.strip() or None,
         goal=goal or "",
     )
+    if out.get("ok") and out.get("thread_id"):
+        session.thread_id = str(out["thread_id"])
     return _dumps(out)
 
 
@@ -653,6 +656,8 @@ def android_run(
     """PRIMARY: bounded observe→propose→act loop toward a natural-language goal.
 
     Host picks the goal; mau orchestrates the loop; Grounder sees screenshots; L0 acts.
+    Tracing: new_thread=true on the first call of a task, then echo task_patch.thread_id;
+    optional stage labels this call.
     Phase AG7: prefer slots_path + slot_id — SlotSpec overrides goal/tree_hints/
     success_*; seeds active_slot; sanitizes handwritten unverified completed_slots
     (strip + warnings, does not reject). Empty slots_path with slot_id → default

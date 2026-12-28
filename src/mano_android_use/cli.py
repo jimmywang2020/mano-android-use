@@ -203,6 +203,11 @@ def main(argv: list[str] | None = None) -> int:
         dest="as_json",
         help="Print full trace JSON instead of a table",
     )
+    p_trace.add_argument(
+        "--thread",
+        default="",
+        help="Summarize every trace of this thread_id (timing, tokens, gaps)",
+    )
     p_kpi = sub.add_parser(
         "kpi",
         help="Anti-redo KPIs (guard_noop / redo_same_act_class / l0_share) from a trace dir",
@@ -322,6 +327,14 @@ def main(argv: list[str] | None = None) -> int:
         help="Host TaskState.progress JSON (completed_slots / world / policy)",
     )
 
+    from .trace_entry import CLI_ROOTS, TRACE_PARAMS, check_thread_id, trace_call
+
+    for cmd in CLI_ROOTS:
+        sp = sub.choices[cmd]
+        sp.add_argument("--thread-id", default="", help="Thread to log this call under")
+        sp.add_argument("--stage", default="", help="Stage label for this trace")
+        sp.add_argument("--new-thread", action="store_true", help="Start a new thread")
+
     args = parser.parse_args(argv)
     from .tracing import resolve_legacy_root, resolve_traces_root, traces_root_beside
 
@@ -334,6 +347,19 @@ def main(argv: list[str] | None = None) -> int:
     legacy_root = args.runs if args.runs else resolve_legacy_root(traces_root)
 
     # Read-only: no device session required.
+    if args.cmd == "trace" and args.thread:
+        from .tracing import summarize_thread, validate_thread_id
+
+        try:
+            thread_dir = Path(traces_root) / validate_thread_id(args.thread)
+        except ValueError as exc:
+            _print({"ok": False, "code": "BAD_THREAD_ID", "reason": str(exc)})
+            return 1
+        if not thread_dir.is_dir():
+            _print({"ok": False, "code": "THREAD_NOT_FOUND", "reason": str(thread_dir)})
+            return 1
+        _print(summarize_thread(thread_dir))
+        return 0
     if args.cmd == "trace":
         from .kpi import format_kpi_table, kpis_from_spans
         from .trace_report import format_trace_table, load_trace, resolve_trace_target
@@ -406,6 +432,13 @@ def main(argv: list[str] | None = None) -> int:
         _print(out)
         return 0
 
+    if args.cmd in CLI_ROOTS:
+        try:
+            args.thread_id = check_thread_id(args.thread_id)
+        except ValueError as exc:
+            _print({"ok": False, "code": "BAD_THREAD_ID", "reason": str(exc)})
+            return 1
+
     from mano.errors import ManoError
 
     from .session import DeviceSession
@@ -416,19 +449,17 @@ def main(argv: list[str] | None = None) -> int:
         _print({"ok": False, "code": "SESSION_ERROR", "reason": str(exc)})
         return 1
 
-    from .trace_entry import CLI_ROOTS, trace_call
-
     root_name = CLI_ROOTS.get(args.cmd)
     if root_name is None:
         return _dispatch(args, session)
-    call_args = {
-        k: v for k, v in vars(args).items() if k not in {"cmd", "serial", "traces", "runs"}
-    }
+    skip = {"cmd", "serial", "traces", "runs", *TRACE_PARAMS}
+    call_args = {k: v for k, v in vars(args).items() if k not in skip}
     if "slots" in call_args:
         call_args["slots_path"] = call_args.pop("slots")
     if "plan" in call_args:
         call_args["plan_path"] = call_args.pop("plan")
-    with trace_call(session, root_name, call_args, entry="cli"):
+    with trace_call(session, root_name, call_args, entry="cli", thread_id=args.thread_id,
+                    stage=args.stage, new_thread=args.new_thread):
         return _dispatch(args, session)
 
 

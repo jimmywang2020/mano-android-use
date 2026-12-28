@@ -17,7 +17,8 @@ from typing import Any
 
 from .run_loop import continue_hint_for_run
 from .trace_report import resolve_trace_target
-from .tracing import DEFAULT_TRACES_DIR, read_legacy_journal
+from .trace_entry import attach_trace_ids
+from .tracing import DEFAULT_TRACES_DIR, read_legacy_journal, thread_id_of
 from .world_evidence import extract_cart_count, suggest_world_progress
 
 
@@ -215,7 +216,7 @@ def resume_from_trace(
     }
 
     progress_json = json.dumps(draft, ensure_ascii=False)
-    return {
+    out = {
         "ok": True,
         "schema": "mau.resume_from_trace.v1",
         "trace_dir": str(trace_dir),
@@ -238,3 +239,8 @@ def resume_from_trace(
         "needs_confirm": sorted(set(needs_confirm)),
         "dont": list(hint.get("dont") or []),
     }
+    thread_id = thread_id_of(trace_dir, traces_root)
+    if thread_id:
+        attach_trace_ids(out, thread_id, trace_dir.name)
+        out["mcp_hint"]["thread_id"] = thread_id
+    return out
