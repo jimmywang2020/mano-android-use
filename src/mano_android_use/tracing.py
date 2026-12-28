@@ -1,12 +1,16 @@
-"""Trace layout and legacy-journal compatibility (docs/tracing.md)."""
+"""Tracing core, trace layout, and legacy-journal compatibility (docs/tracing.md)."""
 
 from __future__ import annotations
 
+import contextvars
 import json
 import os
 import re
+import threading
 import time
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -127,3 +131,264 @@ def read_legacy_journal(trace_dir: str | Path) -> list[dict[str, Any]]:
         if isinstance(row, dict):
             rows.append(normalize_legacy_row(row))
     return rows
+
+
+SCHEMA_VERSION = 2
+ENV_TRACE = "MAU_TRACE"
+TRACE_MODES = ("off", "basic", "full")
+DEFAULT_TRACE_MODE = "full"
+
+RUN_TYPES = frozenset({"chain", "llm", "tool", "parser"})
+STATUSES = frozenset({"ok", "error", "skipped"})
+ERROR_SOURCES = frozenset({"device", "model", "policy", "host"})
+ERROR_MESSAGE_MAX = 800
+
+
+def resolve_trace_mode(mode: str | None = None) -> str:
+    value = (mode if mode is not None else os.getenv(ENV_TRACE) or "").strip().lower()
+    return value if value in TRACE_MODES else DEFAULT_TRACE_MODE
+
+
+def _now_ms() -> int:
+    return int(time.time() * 1000)
+
+
+def make_error(code: str, message: Any, source: str = "policy") -> dict[str, str]:
+    return {
+        "code": str(code or "ERROR"),
+        "message": str(message)[:ERROR_MESSAGE_MAX],
+        "source": source if source in ERROR_SOURCES else "policy",
+    }
+
+
+def _error_from_exception(exc: BaseException, source: str) -> dict[str, str]:
+    code = getattr(exc, "code", None) or type(exc).__name__
+    return make_error(str(code), str(exc) or type(exc).__name__, source)
+
+
+class Run:
+    """Handle for one open run. Fill ``outputs`` / ``metadata`` before it closes."""
+
+    def __init__(
+        self,
+        *,
+        run_id: str,
+        parent_run_id: str | None,
+        name: str,
+        run_type: str,
+        inputs: dict[str, Any] | None,
+        metadata: dict[str, Any] | None,
+        tags: list[str] | None,
+    ) -> None:
+        self.run_id = run_id
+        self.parent_run_id = parent_run_id
+        self.name = name
+        self.run_type = run_type
+        self.inputs: dict[str, Any] = dict(inputs or {})
+        self.outputs: dict[str, Any] = {}
+        self.metadata: dict[str, Any] = dict(metadata or {})
+        self.tags: list[str] = list(tags or [])
+        self.status = "ok"
+        self.error: dict[str, str] | None = None
+        self.usage: dict[str, int] | None = None
+        self.start_ms = _now_ms()
+        self._t0 = time.perf_counter()
+
+    def fail(self, code: str, message: Any, source: str = "policy") -> None:
+        self.status = "error"
+        self.error = make_error(code, message, source)
+
+    def skip(self, code: str = "") -> None:
+        self.status = "skipped"
+        if code:
+            self.outputs["code"] = code
+
+    def set_usage(self, input_tokens: int = 0, output_tokens: int = 0) -> None:
+        self.usage = {
+            "input_tokens": max(0, int(input_tokens or 0)),
+            "output_tokens": max(0, int(output_tokens or 0)),
+        }
+
+
+_STACK: contextvars.ContextVar[tuple[tuple["Tracer", Run], ...]] = contextvars.ContextVar(
+    "mau_trace_stack", default=()
+)
+
+
+def current_tracer() -> "Tracer | None":
+    """Tracer owning the innermost open run in this context."""
+    stack = _STACK.get()
+    return stack[-1][0] if stack else None
+
+
+def current_run() -> Run | None:
+    stack = _STACK.get()
+    return stack[-1][1] if stack else None
+
+
+def _redact_basic(inputs: dict[str, Any], outputs: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
+    if "messages" in inputs:
+        inputs = dict(inputs)
+        messages = inputs.pop("messages")
+        inputs["messages_chars"] = len(json.dumps(messages, ensure_ascii=False, default=str))
+    if "raw" in outputs:
+        outputs = dict(outputs)
+        raw = outputs.pop("raw")
+        outputs["raw_chars"] = len(str(raw or ""))
+    return inputs, outputs
+
+
+class Tracer:
+    """Writes the runs and events of one trace to ``<trace_dir>/trace.jsonl``."""
+
+    def __init__(
+        self,
+        trace_dir: str | Path,
+        *,
+        thread_id: str,
+        trace_id: str | None = None,
+        mode: str | None = None,
+    ) -> None:
+        self.trace_dir = Path(trace_dir)
+        self.thread_id = validate_thread_id(thread_id)
+        self.trace_id = trace_id or self.trace_dir.name
+        self.mode = resolve_trace_mode(mode)
+        self.path = self.trace_dir / TRACE_FILE
+        self.write_errors = 0
+        self._seq = 0
+        self._lock = threading.Lock()
+
+    @property
+    def enabled(self) -> bool:
+        return self.mode != "off"
+
+    def current(self) -> Run | None:
+        for owner, run in reversed(_STACK.get()):
+            if owner is self:
+                return run
+        return None
+
+    def _next_id(self) -> str:
+        with self._lock:
+            self._seq += 1
+            return f"r-{self._seq:04d}"
+
+    def _write(self, record: dict[str, Any]) -> None:
+        if not self.enabled:
+            return
+        try:
+            line = json.dumps(record, ensure_ascii=False, default=str)
+            with self._lock:
+                self.trace_dir.mkdir(parents=True, exist_ok=True)
+                with self.path.open("a", encoding="utf-8") as fh:
+                    fh.write(line + "\n")
+        except Exception:  # noqa: BLE001 — tracing must never break the caller
+            self.write_errors += 1
+
+    def _header(self, kind: str) -> dict[str, Any]:
+        return {
+            "schema_version": SCHEMA_VERSION,
+            "kind": kind,
+            "thread_id": self.thread_id,
+            "trace_id": self.trace_id,
+        }
+
+    @contextmanager
+    def run(
+        self,
+        name: str,
+        run_type: str = "chain",
+        *,
+        inputs: dict[str, Any] | None = None,
+        metadata: dict[str, Any] | None = None,
+        tags: list[str] | None = None,
+        error_source: str = "policy",
+    ) -> Iterator[Run]:
+        parent = self.current()
+        run = Run(
+            run_id=self._next_id(),
+            parent_run_id=parent.run_id if parent else None,
+            name=name,
+            run_type=run_type if run_type in RUN_TYPES else "chain",
+            inputs=inputs,
+            metadata=metadata,
+            tags=tags,
+        )
+        token = _STACK.set((*_STACK.get(), (self, run)))
+        try:
+            yield run
+        except BaseException as exc:
+            if run.error is None:
+                run.status = "error"
+                run.error = _error_from_exception(exc, error_source)
+            raise
+        finally:
+            try:
+                _STACK.reset(token)
+            except ValueError:
+                _STACK.set(tuple(item for item in _STACK.get() if item[1] is not run))
+            self._close(run)
+
+    def _close(self, run: Run) -> None:
+        if not self.enabled:
+            return
+        try:
+            duration_ms = max(0, int(round((time.perf_counter() - run._t0) * 1000)))
+            status = run.status if run.status in STATUSES else "error"
+            error = run.error
+            if status == "error" and error is None:
+                error = make_error("ERROR", "unspecified error")
+            inputs, outputs = run.inputs, run.outputs
+            if self.mode == "basic":
+                inputs, outputs = _redact_basic(inputs, outputs)
+            record = {
+                **self._header("run"),
+                "run_id": run.run_id,
+                "parent_run_id": run.parent_run_id,
+                "name": run.name,
+                "run_type": run.run_type,
+                "start_ms": run.start_ms,
+                "end_ms": _now_ms(),
+                "duration_ms": duration_ms,
+                "status": status,
+                "inputs": inputs,
+                "outputs": outputs,
+                "error": error,
+                "usage": run.usage if run.run_type == "llm" else None,
+                "metadata": run.metadata,
+                "tags": run.tags,
+            }
+        except Exception:  # noqa: BLE001
+            self.write_errors += 1
+            return
+        self._write(record)
+
+    def event(self, event: str, /, **data: Any) -> None:
+        """Attach an event to the current run; dropped when no run is open."""
+        run = self.current()
+        if run is None or not self.enabled:
+            return
+        self._write(
+            {
+                **self._header("event"),
+                "run_id": run.run_id,
+                "ts_ms": _now_ms(),
+                "event": event,
+                "data": data,
+            }
+        )
+
+
+def read_trace_records(trace_dir: str | Path) -> list[dict[str, Any]]:
+    path = Path(trace_dir) / TRACE_FILE
+    if not path.is_file():
+        return []
+    out: list[dict[str, Any]] = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        try:
+            row = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(row, dict):
+            out.append(row)
+    return out

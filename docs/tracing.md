@@ -268,6 +268,8 @@ traces/
 
 **`grounder_call.outputs`**：`raw` 为模型原始回复。
 
+`MAU_TRACE=basic` 时，`inputs.messages` 和 `outputs.raw` 分别替换为 `messages_chars` 和 `raw_chars`。
+
 **`grounder_call.usage`**：这一次请求的 token 增量。
 
 **`grounder_call.metadata`**：`ls_provider`（`dashscope` / `zhipu`）、`ls_model_name`、`attempt`（从 1 开始）、`http_retries`。
