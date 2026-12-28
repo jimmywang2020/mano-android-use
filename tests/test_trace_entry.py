@@ -139,7 +139,7 @@ def test_plan_stages_share_one_trace(session: DeviceSession, monkeypatch: pytest
     assert out["trace_id"] == session.trace_id
     records = read_trace_records(session.trace_dir)
     root = _root(session.trace_dir)
-    stages = [r for r in records if r["name"] == "stage"]
+    stages = [r for r in records if r.get("name") == "stage"]
     assert [s["metadata"]["stage"] for s in stages] == ["A", "B"]
     assert all(s["parent_run_id"] == root["run_id"] for s in stages)
     assert stages[1]["inputs"]["goal"] == "two" and stages[1]["outputs"]["status"] == TERMINAL_OK

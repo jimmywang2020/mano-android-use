@@ -7,6 +7,7 @@ from typing import Any
 from .explore_list import normalize_needles
 from .tree import label_index
 from .world_evidence import extract_cart_count
+from .trace_ops import traced_check
 
 STATUS_VERIFIED = "VERIFIED"
 STATUS_MISMATCH = "MISMATCH"
@@ -40,6 +41,7 @@ def _evidence(obs: dict[str, Any]) -> dict[str, str]:
     return refs
 
 
+@traced_check("verify_cart", "sku_keys", "forbid", "min_count")
 def verify_cart(
     session: Any,
     *,

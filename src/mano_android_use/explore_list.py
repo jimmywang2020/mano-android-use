@@ -9,6 +9,7 @@ from typing import Any
 
 from .apply_action import VIA_ANDROID_RUN
 from .tree import label_index
+from .trace_ops import traced_check
 
 STATUS_FOUND = "FOUND"
 STATUS_ABSENT = "ABSENT_AFTER_EXPLORE"
@@ -290,6 +291,7 @@ def _find_valid_hit(
     return None
 
 
+@traced_check("explore_list", "targets", "forbid", "max_swipes", "dismiss_ime")
 def explore_list(
     session: Any,
     *,

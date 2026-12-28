@@ -24,6 +24,7 @@ from .observe_backend import (
     U2ObserveBackend,
     probe_u2,
     resolve_backend,
+    unique_attachment,
 )
 from .orchestration_gate import (
     DEFAULT_L0_AFTER_STUCK_QUOTA,
@@ -36,9 +37,11 @@ from .orchestration_gate import (
 )
 from .safety import SafetyDecision, SafetyGateway
 from .tips import build_tips
+from .trace_ops import active_tracer, forward_event, trace_ui_refresh, traced_device
 from .trace_report import EVENT_L0_STEP, build_step_span
 from .tracing import (
     LEGACY_JOURNAL,
+    current_run,
     new_thread_id,
     new_trace_id,
     normalize_legacy_row,
@@ -381,6 +384,7 @@ class DeviceSession:
             return "shot"
         return "full"  # both / unknown → full
 
+    @traced_device("observe")
     def observe(
         self,
         *,
@@ -532,8 +536,13 @@ class DeviceSession:
                 str(n.get("text") or n.get("desc") or "") for n in nodes
             )
         )
-        shot_path = str(self.trace_dir / obs.screenshot) if obs.screenshot else ""
-        xml_path = str(self.trace_dir / obs.xml_path) if obs.xml_path else ""
+        shot_name, xml_name = obs.screenshot, obs.xml_path
+        run = current_run() if active_tracer(self) is not None else None
+        if run is not None and run.name == "observe":
+            shot_name = unique_attachment(self.trace_dir, shot_name, self.step, run.run_id)
+            xml_name = unique_attachment(self.trace_dir, xml_name, self.step, run.run_id)
+        shot_path = str(self.trace_dir / shot_name) if shot_name else ""
+        xml_path = str(self.trace_dir / xml_name) if xml_name else ""
         breakdown = {
             "capture_mode": obs.capture_mode,
             "screenshot_ms": int(obs.screenshot_ms),
@@ -619,6 +628,7 @@ class DeviceSession:
         )
         return {"query": query, "count": len(hits), "hits": hits, "fresh": fresh}
 
+    @traced_device("launch")
     def launch(self, package: str, *, cold: bool = False) -> dict[str, Any]:
         """Bring ``package`` to foreground.
 
@@ -681,6 +691,7 @@ class DeviceSession:
         )
         self._log(span)
 
+    @traced_device("press")
     def press(
         self, button: str, *, via: str | None = None, force_l0: bool = False
     ) -> dict[str, Any]:
@@ -696,6 +707,7 @@ class DeviceSession:
             skip_orch_gate=True,
         )
 
+    @traced_device("tap")
     def tap(
         self,
         x: int,
@@ -720,6 +732,7 @@ class DeviceSession:
             skip_orch_gate=True,
         )
 
+    @traced_device("swipe")
     def swipe(
         self,
         x1: int,
@@ -771,6 +784,7 @@ class DeviceSession:
             out["via"] = via
         return out
 
+    @traced_device("type_text")
     def type_text(
         self,
         text: str,
@@ -828,19 +842,25 @@ class DeviceSession:
                 }
             )
         else:
-            try:
-                self.last_xml = self.adb.ui_dump().decode("utf-8", errors="replace")
-                self._last_xml_ms = _now_ms()
-            except Exception as exc:  # noqa: BLE001
-                code = getattr(exc, "code", None) or ""
-                self._log(
-                    {
-                        "event": "ui_refresh_error",
-                        "error": str(exc)[:300],
-                        "code": str(code) if code else None,
-                        "kept_prior_xml": bool(self.last_xml.strip()),
-                    }
-                )
+            with trace_ui_refresh(self) as refresh:
+                try:
+                    self.last_xml = self.adb.ui_dump().decode("utf-8", errors="replace")
+                    self._last_xml_ms = _now_ms()
+                    if refresh is not None:
+                        refresh.outputs["ok"] = True
+                except Exception as exc:  # noqa: BLE001
+                    code = getattr(exc, "code", None) or ""
+                    if refresh is not None:
+                        refresh.outputs["ok"] = False
+                        refresh.fail(str(code) or "UI_REFRESH_ERROR", exc, "device")
+                    self._log(
+                        {
+                            "event": "ui_refresh_error",
+                            "error": str(exc)[:300],
+                            "code": str(code) if code else None,
+                            "kept_prior_xml": bool(self.last_xml.strip()),
+                        }
+                    )
         if self.last_size == (0, 0):
             shot = self.trace_dir / f"size-{self.step or 0}.png"
             try:
@@ -975,6 +995,7 @@ class DeviceSession:
         path = self.trace_dir / LEGACY_JOURNAL
         with path.open("a", encoding="utf-8") as fh:
             fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+        forward_event(self, row)
 
     def journal_tail(self, n: int = 20) -> list[dict[str, Any]]:
         return [normalize_legacy_row(row) for row in self._journal[-n:]]

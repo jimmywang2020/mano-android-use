@@ -228,3 +228,16 @@ def _now_ms() -> int:
 def probe_u2(serial: str) -> dict[str, Any]:
     """ready() helper when env requests u2."""
     return U2ObserveBackend(serial).ping()
+
+
+def unique_attachment(trace_dir: Path, name: str, step: int, run_id: str) -> str:
+    """Move a capture file to ``step-<NN>-<run_id>.<ext>`` and return the new name."""
+    if not name:
+        return ""
+    src = Path(trace_dir) / name
+    dst = src.with_name(f"step-{step:02d}-{run_id}{src.suffix}")
+    try:
+        src.replace(dst)
+    except OSError:
+        return name
+    return dst.name

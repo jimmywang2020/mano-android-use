@@ -173,6 +173,7 @@ traces/
 - 附件路径相对 `trace_dir` 记录。
 - 每次 `observe` 生成唯一文件名 `step-<NN>-<run_id>.png` / `.xml`。保留 `step-` 前缀，按 `step-*.xml` 查找的读取方仍能找到文件。
 - ADB 后端的文件名由 mano Core 写死为 `step-NN.png`。Core 不改，由 mau 在采集后把文件移到唯一文件名。
+- 唯一文件名只在打开了 trace 且 `MAU_TRACE` 不为 `off` 时使用；og 等不追踪的调用仍用 `step-NN`。
 - 阶段 6 之前，`thread_id` 由会话自动生成，目录结构从一开始就固定。
 
 ## 5. run 清单
@@ -250,7 +251,7 @@ traces/
 | `hint`（控件名） | `inputs.target_label` |
 | `hint`（整段目标） | 不再重复写，目标只在根 run 的 `inputs.goal` |
 | `skip_reason` 表示跳过 VLM | `metadata.skip_reason` |
-| `skip_reason` 表示校验失败（如 `act_verify_type`） | `metadata.failure_reason` |
+| `skip_reason` 表示校验失败（`act_verify_*`、`guard_deny`、`guard_noop`、`unsupported_action`） | `metadata.failure_reason` |
 
 ## 6. 模型调用
 

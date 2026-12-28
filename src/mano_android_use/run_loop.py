@@ -23,6 +23,7 @@ from .explore_list import (
 )
 from .context_contract import guess_surface
 from .trace_entry import note_android_run_inputs, note_android_run_model
+from .trace_ops import step_begin, step_bind, step_end, target_label, with_steps
 from .context_gate import (
     REASON_NO_PROGRESS,
     REASON_WRONG_CONTEXT,
@@ -977,6 +978,7 @@ def _instruction(
     return "\n".join(parts)
 
 
+@with_steps
 def android_run(
     session: DeviceSession,
     goal: str,
@@ -1168,6 +1170,7 @@ def android_run(
         with_continue_hint: bool = False,
     ) -> RunResult:
         del with_continue_hint  # ResumeSpec is always attached now.
+        step_end()
         trace_doc = write_trace(
             session.trace_dir,
             trace_id=session.trace_id,
@@ -1297,6 +1300,7 @@ def android_run(
         )
 
     for step in range(1, max_steps + 1):
+        step_end()
         if wall_budget_ms > 0:
             elapsed_ms = max(0, int((time.perf_counter() - t_run0) * 1000))
             if elapsed_ms >= wall_budget_ms:
@@ -1318,6 +1322,7 @@ def android_run(
                     with_continue_hint=True,
                 )
 
+        step_begin(step)
         t_obs0 = time.perf_counter()
         try:
             # Every step: one full capture (screenshot+XML). Tree gate / VLM skip
@@ -1374,6 +1379,7 @@ def android_run(
             "observe_breakdown": observe_bd,
             "capture_mode": obs.get("capture_mode") or "full",
         }
+        step_bind(entry)
         if world_prog:
             entry["world_evidence"] = world_prog
 
@@ -2322,13 +2328,14 @@ def android_run(
             continue
 
         t_act0 = time.perf_counter()
-        exec_result = apply_action(
-            session,
-            action,
-            mapped,
-            semantic_hint=goal,
-            via=VIA_ANDROID_RUN,
-        )
+        with target_label(click_hint if kind == "click" else ""):
+            exec_result = apply_action(
+                session,
+                action,
+                mapped,
+                semantic_hint=goal,
+                via=VIA_ANDROID_RUN,
+            )
         act_ms = max(0, int((time.perf_counter() - t_act0) * 1000))
 
         entry["execution"] = exec_result
@@ -2475,6 +2482,7 @@ def android_run(
         )
         history.append(entry)
 
+    step_end()
     session.log_event({"event": "android_run_stop", "status": TERMINAL_BUDGET, "steps": max_steps})
     final_verdict = None
     if success_check and not success_check.is_empty():

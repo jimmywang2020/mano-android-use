@@ -5,11 +5,13 @@ from __future__ import annotations
 from typing import Any
 
 from .success_check import SuccessCheck, evaluate_success
+from .trace_ops import traced_check
 
 STATUS_VERIFIED = "VERIFIED"
 STATUS_MISMATCH = "MISMATCH"
 
 
+@traced_check("verify_surface", "success_check")
 def verify_surface(
     session: Any,
     *,
