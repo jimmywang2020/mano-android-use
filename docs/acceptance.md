@@ -26,7 +26,7 @@ uv run mau observe
 
 - [ ] doctor ok
 - [ ] observe prints `tree_compact` + `summary`, `screenshot_for_host: false`
-- [ ] `runs/<id>/journal.jsonl` created
+- [ ] `traces/<thread_id>/<trace_id>/trace.jsonl` created
 
 ## Phase 2 — Safety
 
@@ -69,7 +69,7 @@ Cursor UI（2026）：**Customize → MCPs → New MCP Server**（不是只在�
 - [ ] **Cursor** one short no-Pack task (human)
 - [ ] **Codex** one short no-Pack task (human)
 - [ ] Payment/submit blocked or avoided
-- [ ] journal under `runs/`
+- [ ] `trace.jsonl` under `traces/<thread_id>/<trace_id>/`
 - [ ] Host default path did not stream every screenshot to the orchestrator
 
 **Sign-off**
@@ -464,7 +464,7 @@ See [`docs/plan-next.md`](plan-next.md) Phase AG7. **禁止手写 `completed_slo
 
 ## Phase AI–AO — 缺口 × 保留
 
-See [`docs/plan-next.md`](plan-next.md) Phase AI–AO. **Docs confirmed 2026-12-22. Code not started.**
+See [`docs/plan-next.md`](plan-next.md) Phase AI–AO. **挂起 2026-12-29.** 计划确认于 2026-12-22；代码未开工。
 
 硬约束：短枪、`task_patch` 续跑、GOAL≠commit、支付硬停、Decider 不得单独 DONE。
 
@@ -472,7 +472,7 @@ See [`docs/plan-next.md`](plan-next.md) Phase AI–AO. **Docs confirmed 2026-12-
 - [ ] **AI1** `Decider` + `local` 规则
 - [ ] **AI2** 可选外部 backend（默认 off）
 - [ ] **AI3** tips
-- [ ] **AJ1–AJ2** 树快捷连做 + journal
+- [ ] **AJ1–AJ2** 树快捷连做 + trace
 - [ ] **AK1–AK3** `NEED_CONFIRM` + Host 问人
 - [ ] **W1 live** 另窗（第一波后）
 - [ ] **AL1** 变了才看
@@ -483,9 +483,7 @@ See [`docs/plan-next.md`](plan-next.md) Phase AI–AO. **Docs confirmed 2026-12-
 | Check | Date | Result | Notes |
 |-------|------|--------|-------|
 | AI0 docs | 2026-12-22 | PASS | 计划确认；代码未开工；Jev 非唯一候选 |
-| AI1–AK3 code/docs | — | pending | 等开工指令 |
-| W1 live | — | pending | 第一波后另窗 |
-| AL–AO | — | pending | 第一波 unit 过后 |
+| AI–AO | 2026-12-29 | 挂起 | 恢复前不开工 |
 
 | Check | Date | Result | Notes |
 |-------|------|--------|-------|
@@ -524,7 +522,7 @@ See [`docs/tracing.md`](tracing.md) and [`docs/plan-next.md`](plan-next.md) Phas
 - [x] **AP5** 每次模型请求的 prompt、原始回复和 token
 - [x] **AP6** `thread_id` / `stage` / `new_thread`
 - [x] **AP7** `cost_report` 改从 `trace.jsonl` 计算；`mau trace` 树形展示
-- [x] **AP8** 读取方迁移后停写 `journal.jsonl`；feedback、汇总、清理
+- [x] **AP8** 读取方迁移后停写 `journal.jsonl`；feedback、汇总、清理。LangSmith 导出挂起
 
 | Check | Date | Result | Notes |
 |-------|------|--------|-------|

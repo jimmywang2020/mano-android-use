@@ -34,7 +34,7 @@ npx skills add jimmywang2020/mano-android-use --skill mano-android-use
 - Operate apps on a **local** USB / wireless phone or emulator (e.g. MuMu).
 - Multi-step goals that need resume after short MCP budgets.
 - SlotSpec staged flows (e.g. dual-drink add-to-cart, stop before pay).
-- Prefer mau over raw `adb shell input` so Safety + journal apply.
+- Prefer mau over raw `adb shell input` so Safety + trace apply.
 
 ## Prerequisites (tell the user if missing)
 

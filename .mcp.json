@@ -4,7 +4,7 @@
       "command": "bash",
       "args": ["/ABS/PATH/TO/mano-android-use/scripts/mau-mcp-with-mumu.sh"],
       "env": {
-        "MAU_RUNS_DIR": "/ABS/PATH/TO/mano-android-use/runs",
+        "MAU_TRACES_DIR": "/ABS/PATH/TO/mano-android-use/traces",
         "MAU_GROUNDER_MODEL": "gui-plus-2026-02-26",
         "MAU_OBSERVE_BACKEND": "u2"
       }

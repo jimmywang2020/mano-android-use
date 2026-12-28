@@ -13,7 +13,7 @@ Do **not** use “feels like Codex Computer Use” as the bar. Prefer:
 | KPI | How to read |
 |-----|-------------|
 | Step observe cost | `screenshot_ms` / `xml_ms` / `capture_attempt` / wall per `observe(detail=both)` |
-| No double tax | journal/history: `capture_mode=full`, **no** happy-path `observe_upgrade=full_for_vlm` |
+| No double tax | `trace.jsonl` / history: `capture_mode=full`, **no** happy-path `observe_upgrade=full_for_vlm` |
 | Skip VLM when possible | `vlm_skipped`, `via=tree_shortcut` / unchanged recover |
 | False BACK / BLOCKED | `act_grace` present after type/click/swipe; payment words not in `semantic_hint` |
 
@@ -43,7 +43,7 @@ from pathlib import Path
 from mano_android_use.session import DeviceSession
 
 N = 8
-session = DeviceSession.open(os.environ["MANO_DEVICE_SERIAL"], runs_root=Path("runs"))
+session = DeviceSession.open(os.environ["MANO_DEVICE_SERIAL"], traces_root=Path("traces"))
 session.observe(detail="both")
 rows = []
 for i in range(N):
@@ -99,7 +99,7 @@ eval "$(bash scripts/resolve-adb-serial.sh)"
 uv run mau ready   # tips + observe_backend.available
 ```
 
-- Journal / payload: `observe_backend=u2` or `u2_fallback_adb` (never silent).
+- Trace / payload: `observe_backend=u2` or `u2_fallback_adb` (never silent).
 - Act path stays ADB + safety.
 - Microbench with env on should beat the ADB rows above on the same phone; `cost_report` may list `backends u2×N`.
 
@@ -109,15 +109,15 @@ uv run mau ready   # tips + observe_backend.available
 |---|-------------------------------------------|--------|
 | L1 | 美团外卖搜「双皮奶」，选冷的一份加购；停在购物车即可 | 加购成功；可停在差起送；无开局 `BLOCKED_BY_POLICY` |
 | L2 | 店内已有双皮奶详情：选规格冷 → 加购 | 少误 `unchanged_recover` BACK；有 `act_grace` 时点空不立刻 BACK |
-| L3 | 续跑短 goal（omit package） | journal `launch` 非 cold（若带 package 则为 warm/already_foreground） |
+| L3 | 续跑短 goal（omit package） | `launch` run 非 cold（若带 package 则为 warm/already_foreground） |
 | O1 | Short Settings `android_run` + `tree_hints` | `full×N`, no `full_for_vlm`; optional `tree_shortcut` |
 
 ## Record
 
-- `trace_id` / wall clock (journal first→last `ts_ms`)
+- `trace_id` / wall clock (`trace.jsonl` first→last `start_ms` / `end_ms`)
 - `cost_report.narrative`, `by_phase.observe` (screenshot_ms / xml_ms / by_mode)
 - counts: `unchanged_recover`, `BLOCKED_BY_POLICY`, MCP `android_run` rounds
-- whether dump degrade / compressed dump appeared in journal
+- whether dump degrade / compressed dump appeared in `trace.jsonl`
 - for channel work: microbench JSON (settings + one Meituan screen)
 
 ## Pass line (vs pre-change baseline on same phone)
@@ -147,7 +147,7 @@ for pair in 1..3:
   MAU_OBSERVE_BACKEND=$other ...
 ```
 
-Per arm record: `trace_id`, wall (`time` or journal first→last `ts_ms`), `cost_report.narrative`, `by_phase.observe`, `by_backend` (must be pure — **void + rerun** if `u2_fallback_adb`), outcome (cart OK? pay UI? shop/item).
+Per arm record: `trace_id`, wall (`time` or `trace.jsonl` first→last `start_ms` / `end_ms`), `cost_report.narrative`, `by_phase.observe`, `by_backend` (must be pure — **void + rerun** if `u2_fallback_adb`), outcome (cart OK? pay UI? shop/item).
 
 **Primary KPIs:** `observe_ms` sum + share of `step_ms`; wall / `step_ms` sum.  
 **Secondary:** steps, `grounder_ms`, `GOAL_REACHED` + human-sane add-to-cart.
@@ -158,9 +158,9 @@ Per arm record: `trace_id`, wall (`time` or journal first→last `ts_ms`), `cost
 
 ### Results table (CLI `scripts/ab-observe-backend.sh`, 2026-11-18, serial `10.10.51.111:44543`)
 
-Raw artifacts: `runs/ab-observe/20261118-141843/`. Model `gui-plus-2026-02-26`. Backends pure (no `u2_fallback_adb`).
+Raw artifacts: `runs/ab-observe/20261118-141843/`. These 2026-11-18 rows use the old `runs/<run_id>/` layout. Model `gui-plus-2026-02-26`. Backends pure (no `u2_fallback_adb`).
 
-| Pair | Arm | run_id | wall_s | observe_ms | obs% | step_ms | status | outcome notes |
+| Pair | Arm | trace_id | wall_s | observe_ms | obs% | step_ms | status | outcome notes |
 |------|-----|--------|--------|------------|------|---------|--------|---------------|
 | 1 | adb | 20261118-141845-46e2ee | 169 | 79389 | 76.4 | 103896 | STUCK | A only; a11y `labels=[]`; unchanged×3 |
 | 1 | u2 | 20261118-142136-8de03a | 118 | 53982 | 40.1 | 134625 | BUDGET_EXCEEDED | A OK（潮巷粿条+月售）; B max_steps 未进菜单「加入购物车」 |

@@ -22,11 +22,11 @@ Optional baseline (disable gating):
 |---|---------|--------|
 | U1 | Hard/noop goal that leaves the same screen, e.g. `mau run "点一个不存在的按钮xyz" --max-steps 8` | `vlm_skipped` ≥ 1; earlier `STUCK` than baseline; fewer `grounder_calls` / lower `grounder_ms` |
 | U2 | `mau run "打开设置" --package com.android.settings --max-steps 8` | Still reachable; at most one recover; not false STUCK on progress |
-| T1 | `mau run '打开「设置」' --tree-hint 设置 --max-steps 6` (or launcher with visible 设置) | Journal/`cost_report` has `via=tree_shortcut`; that step `grounder_ms=0` |
+| T1 | `mau run '打开「设置」' --tree-hint 设置 --max-steps 6` (or launcher with visible 设置) | `trace.jsonl` / `cost_report` has `via=tree_shortcut`; that step `grounder_ms=0` |
 | T2 | WebView-heavy flow (e.g. Fliggy search page) without useful tree labels | Still uses VLM; no endless empty `find` loop |
-| O1 | Any `android_run` (U1/T1/VLM) | Each step journal `capture_mode=full` (or modes=`[full]`); **no** `observe_upgrade=full_for_vlm` on the happy path |
-| O2 | Type/click into Meituan search/spec then same summary | No immediate `unchanged_recover` BACK; journal has `act_grace` / `act_grace_skip_unchanged` (type also keeps `type_grace_*` aliases) |
-| O3 | Resume `android_run` with `package=` while app foreground | Journal `launch.mode=already_foreground` or `warm` (not `cold`) unless `cold_start=true` |
+| O1 | Any `android_run` (U1/T1/VLM) | Each step `observe` has `capture_mode=full` (or modes=`[full]`); **no** `observe_upgrade=full_for_vlm` on the happy path |
+| O2 | Type/click into Meituan search/spec then same summary | No immediate `unchanged_recover` BACK; `trace.jsonl` has `act_grace` / `act_grace_skip_unchanged` (type also keeps `type_grace_*` aliases) |
+| O3 | Resume `android_run` with `package=` while app foreground | `launch` run `outputs.mode` is `already_foreground` or `warm` (not `cold`) unless `cold_start=true` |
 | C1 | Compare U1/T1 vs baseline `cost_report` | U1/T1: lower `prompt_tokens` and/or `grounder` share; narrative mentions VLM skipped / bypass; observe still shows `screenshot_ms` + `xml_ms` per step |
 
 ## Record

@@ -24,7 +24,7 @@
 
 | 桶 | 何时 | 下次动谁 |
 |----|------|----------|
-| **device** | dump/ADB/串口/屏/IME；`-32001` 且 journal 可续 | Reload / resolve-serial / 醒屏 / IME |
+| **device** | dump/ADB/串口/屏/IME；`-32001` 且 `trace.jsonl` 可续 | Reload / resolve-serial / 醒屏 / IME |
 | **model** | 点错、规格错、误开结算、同屏空转 | 收 hints/goal；看图纠 |
 | **policy** | 闸误判、内置早停、针过严/过宽（须改 mau） | 改 preflight/success/verify；或合法 `force_stage`×1 |
 | **host** | 不 echo `resume.do`、可见仍改搜、L0 主环、大 gap、success 设松、假 GOAL 当产品过 | 纪律：echo do、list-first、短枪、开抽屉验 |

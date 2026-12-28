@@ -12,7 +12,7 @@ This is a **Consumer / MCP facade** over mano Core — **not** a fork of Core. U
 | **Host** (Cursor / Codex) | Picks **goal/plan**; merges `task_patch` into TaskState; corrects from compact trees — does **not** need every screenshot |
 | **mau loop** | `android_run` / `android_run_plan` bounded orchestration |
 | **Grounder** | VLM sees on-disk screenshots only; proposes next action (`gui-plus*`, `glm-4.6v-flash*`) |
-| **L0** | Sole executor: mano ADB observe / act / journal — **no Pack required** |
+| **L0** | Sole executor: mano ADB observe / act / trace — **no Pack required** |
 | **Safety** | Blocks payment / submit heuristics before ADB |
 
 **Active channel (1.0):** Host-driven `android_run` / slots / `task_patch` resume.

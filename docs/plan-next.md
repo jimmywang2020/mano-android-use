@@ -11,7 +11,7 @@
 | C Reduce empty spinning (`stuck_same_summary`, playbook) | Done — default `stuck_same_summary=3`; playbook + act grace |
 | D Golden eval doc | Done (`docs/eval-golden.md`); `mau eval` CLI optional later |
 | E Acceptance Phase 0–5 / Host sign-off | Phase 5.1 Host live filled 2026-11-24 (MCP resume + Meituan dual + DiDi airport); Phase 5 table still human-optional |
-| F Local step trace (timing + tokens) | Done — `android_run_step` journal + `trace.json` + `mau trace` |
+| F Local step trace (timing + tokens) | Done — `step` runs in `trace.jsonl` + `mau trace` |
 | G MCP soft wall budget + L0/propose spans | Done — `TIME_BUDGET` / `continue_hint`; `propose_step` / `l0_step` + `by_via` |
 | H Unchanged-screen + tree-first vision gating | Done — `tree_hints` / quoted labels → `tree_shortcut`; `docs/eval-vision-gating.md` |
 | I Structured run memory (cross-stage progress, ResumeSpec always, Grounder instruction, evidence_refs) | Done — `ea1fb08` wave |
@@ -42,7 +42,7 @@
 | **AG7 Host 合同强制** | **Done*** — AG7.0–7.4 code/docs PASS；7.5 live 另窗可选 |
 | **AG8 每槽 verify + 进店品牌/外送** | **Done*** — AG8.1–8.2 code；8.3 live 另窗待 |
 | **AH terminate/type 落地** | **Done*** — code：`terminate:success` 不当 DONE；type 须落入输入框（见 `act_verify`） |
-| **AI–AO 缺口×保留（Skydive 对照）** | **Docs confirmed 2026-12-22** — 代码未开工；见下节。第一波 AI/AJ/AK |
+| **AI–AO 缺口×保留（Skydive 对照）** | **挂起 2026-12-29** — 计划仍保留；代码不开工 |
 | **AP 日志规范化（thread → trace → run）** | **Done 2026-12-28** — AP0–AP8；见 [`tracing.md`](tracing.md) |
 
 ## Phase AI–AO — 缺口 × 保留（只做两边都硬的）
@@ -54,7 +54,7 @@
 **交叉硬约束（每相都要守）：**
 
 - 短 MCP：默认 ~90s / `max_steps≈10`；禁止一次调用跑完整单
-- 交还点仍是 `task_patch` + `resume.do`；丢响应仍 `resume_from_run`
+- 交还点仍是 `task_patch` + `resume.do`；丢响应仍 `resume_from_trace`
 - `tree_hints` ≠ `success_check`；`GOAL_REACHED` ≠ `completed_slots`；写槽只经 `commit_slot`
 - 支付 / 提交仍 `NEED_HUMAN` / `BLOCKED_BY_POLICY`
 - 零新 SKU 进引擎；业务针留在 slots / recipe
@@ -69,7 +69,7 @@
 | AJ 形态 | 树快捷连做；miss / 需看图再叫 VLM |
 | AK 确认 | Host/Cursor 问人；`NEED_CONFIRM` + `task_patch` 续跑 |
 | 快判断模型 | 规则 Decider 必有、默认；外部决策模型可选、默认 off。候选见下，**不绑死 Jev** |
-| 开工 | 本文档已确认；**代码等明确开工指令** |
+| 开工 | **挂起 2026-12-29**。恢复前不写代码 |
 
 ### 快判断 backend（AI，可选）
 
@@ -106,11 +106,11 @@
 | ID | 交叉 | Scope | Exit |
 |----|------|--------|------|
 | **AI0** | — | 本节 + acceptance 骨架 | Docs **confirmed** |
-| **AI1** | 快判断 × GOAL≠commit | `Decider` 接口 + `local` 规则：`step_done` / `risk` / `needs_replan` / `surface`；journal `decide_ms` | Code + unit；无外部 key 回归绿 |
+| **AI1** | 快判断 × GOAL≠commit | `Decider` 接口 + `local` 规则：`step_done` / `risk` / `needs_replan` / `surface`；trace `decide_ms` | Code + unit；无外部 key 回归绿 |
 | **AI2** | 同上 | 可选外部 backend（Grounder 结构化 / Jev / Luna / Gemini）；默认 off；失败回退 local | Code + unit；Decider 不得单独 GOAL |
 | **AI3** | 同上 | tips：Decider 建议 ≠ commit | Docs |
 | **AJ1** | 一枪多步 × 短预算 | 同枪连续 `tree_shortcut` + 每步 check；miss 才 VLM；Safety/Guard/AH 每步过；仍 TIME_BUDGET | Code + unit |
-| **AJ2** | 同上 | journal：`tree_burst` 步数、VLM 次数 | Code + unit |
+| **AJ2** | 同上 | trace：`tree_burst` 步数、VLM 次数 | Code + unit |
 | **AK1** | 确认后继续 × 支付硬停 | `NEED_CONFIRM`；无票据不执行；支付类不走 Confirm | Code + unit |
 | **AK2** | 同上 | `resume.do` 带确认票据；`cold_start=false` | Code + unit |
 | **AK3** | 同上 | tips / playbook / rule | Docs |
@@ -121,7 +121,7 @@
 | **AO1** | 流式执行 × Safety/Guard/via | 已解析动作立即执行；闸每步过；`via=android_run`；真流式等 Grounder 支持 | Code + unit |
 | **AO2** | 同上 | `early_done`：check 已完成则取消未执行动作 | Code + unit |
 
-**Order:** AI0（本文）→ **等开工** → AI1–AI3 → AJ1–AJ2 → AK1–AK3 → **停** →（另窗 live）→ AL1 → AM1 → AN1 → AO1–AO2。
+**Order:** 挂起。恢复后再按 AI1–AI3 → AJ1–AJ2 → AK1–AK3 → **停** →（另窗 live）→ AL1 → AM1 → AN1 → AO1–AO2。
 
 ### 文件落点（预期，开工后）
 
@@ -175,7 +175,7 @@
 | **AP5** | `grounder` / `grounder_call` / `normalize_action` | 解析失败重试时，每次尝试的原始回复和 token 都可见。**Done** |
 | **AP6** | `thread_id`、`stage`、`new_thread`；写入 `task_patch` 和 `resume` | 同一 thread 的调用落在同一目录，可汇总耗时、token 和调用间隔。**Done** |
 | **AP7** | `cost_report` 改从 `trace.jsonl` 计算，输出字段不变；`mau trace` 增加树形展示和 thread 汇总 | 新旧算法 token 总数一致；总耗时接近实际经过时间。**Done** |
-| **AP8** | `resume_from_trace`、`trace_report`、`kpi`、`journal_tail` 迁到 `trace.jsonl` 后停写 `journal.jsonl`；feedback；跨任务汇总；清理命令。LangSmith 导出器按需再做 | 新 trace 只靠 `trace.jsonl` 即可恢复和统计。**Done** |
+| **AP8** | `resume_from_trace`、`trace_report`、`kpi`、`journal_tail` 迁到 `trace.jsonl` 后停写 `journal.jsonl`；feedback；跨任务汇总；清理命令。LangSmith 导出器挂起 | 新 trace 只靠 `trace.jsonl` 即可恢复和统计。**Done** |
 
 **Order:** AP0–AP8（Done）。
 
@@ -433,7 +433,7 @@ verdict = preflight(ui, intent, progress)
 if verdict.ok:
     进入既有 run_loop
 elif force_stage:
-    journal preflight_bypassed; 进入 run_loop
+    trace event preflight_bypassed; 进入 run_loop
 else:
     返回 status=CONTEXT_MISMATCH
          reason=verdict.code
@@ -481,7 +481,7 @@ else:
 - `resume.next_actor=host`；`do` 必须可直接再调 `android_run`；`dont` 含触发针相关项。  
 - `task_patch.context.ui` = 刚 observe 的 ui；`context.stage` = **repair 后的 stage**（让 Host 看到校正）。  
 - `warnings[]` / `needs_confirm`：可选列出冲突摘要。  
-- MCP/CLI：`force_stage: bool = false`；journal `event=stage_preflight` `{ok, code, bypassed}`。
+- MCP/CLI：`force_stage: bool = false`；`trace.jsonl` event `stage_preflight` `{ok, code, bypassed}`。
 
 #### Host 纪律（tips/rule，AE5）
 
@@ -531,7 +531,7 @@ else:
 | 风险 | 缓解 |
 |------|------|
 | digest 漏「份量」→ 误放行 open_spec | 与 AD 相同谓词；误放行仍靠 AD3 假 GOAL；不靠 preflight 100% |
-| digest 假「份量」→ 误拒 | `force_stage`；journal bypass 计数 KPI |
+| digest 假「份量」→ 误拒 | `force_stage`；trace bypass 计数 KPI |
 | P-enter 误伤「就是要换一家」 | intent=enter_store 且 goal 含「另一家/换店/离开」→ **放行** |
 | 变成暗 FSM | intent=`other` 默认放行；新针必须 AE 子相 + 三目标评估 |
 | Host 忽略 mismatch 原样重发 | tips/rule 硬句；二次同 code mismatch → `dont` 升级 + suggestion 加粗 |
@@ -633,11 +633,11 @@ else:
 
 **Two layers (not the same bug):**
 
-| | **A — short `android_run` default** | **B — journal → ResumeSpec** |
+| | **A — short `android_run` default** | **B — trace → ResumeSpec** |
 |--|--------------------------------------|------------------------------|
 | Role | **Prevent** fat MCP wall time | **Recover** when `task_patch` never arrives |
 | Happy path | N× short runs + merge `task_patch` each time | Unused |
-| After `-32001` | Reduces how often B is needed | Rebuild progress from journal/`find`, then short resume |
+| After `-32001` | Reduces how often B is needed | Rebuild progress from `trace.jsonl`/`find`, then short resume |
 
 **Shared gate:** dual-drink C/D must require **已添加2件** (not bare `labels_any:已添加`). A/B without this still false-PASS.
 
@@ -649,11 +649,11 @@ else:
 | **O1 Dual-drink gates** | **Done** | Plan/slots C/D → `已添加2件`; unit: 1-item screen ≠ C/D DONE. |
 | **O2 Short-run default** | **Done** | tips / MCP `android_run_plan` docstring / rule: Cursor multi-stage → slots short runs; plan = CLI or short plans. |
 | **O3 `slot-next` (optional)** | Pending | CLI/MCP read-only next MCP args from slots+progress (no device). |
-| **O4 `resume_from_run`** | **Done** | CLI+MCP code; scans journal + `step-*.xml`; never GOAL-count→cart_count. |
-| **O5 Rule harden B** | **Done** | Rule 2b / playbook Lost-MCP → call `resume_from_run` first. |
+| **O4 `resume_from_trace`** | **Done** | CLI+MCP code; scans `trace.jsonl` + `step-*.xml`; never GOAL-count→cart_count. Old name `resume_from_run` remains an alias. |
+| **O5 Rule harden B** | **Done** | Rule 2b / playbook Lost-MCP → call `resume_from_trace` first. |
 | **O6 Live accept** | **Done*** | Meituan dual short-run → 2件+去结算; A TIME_BUDGET short resume; CLI resume_from_run cart=2. DiDi skipped (N5). Cursor MCP schema may omit new tool until full reconnect. |
 
-**Priority leftover:** O3 optional; MCP reconnect so `resume_from_run` appears in Cursor tool list.
+**Priority leftover:** O3 optional; MCP reconnect so `resume_from_trace` appears in Cursor tool list.
 
 **Deferred (eval):** mau Session TaskStore — helps lost `task_patch`, amplifies false GOAL if auto-seeded; revisit only with explicit `task_begin` + no auto `on_done`.
 
@@ -691,7 +691,7 @@ else:
 |--|----|-------|
 | Host | STUCK/`TIME_BUDGET` → **`find` / `slot_peek` → 换 hint → 短 `android_run`** | STUCK 后 L0 连点当主路径 |
 | Host | 进 C 前 `find` 可见第二杯（奶茶或另一单杯）再开 **一次** C | 为「跳过 C1」写死 SKU |
-| mau | 提高 dump 成功率 / 缩短 137 重试；journal 可观测 | 失败就跳过 tree 校验（伤完成） |
+| mau | 提高 dump 成功率 / 缩短 137 重试；trace 可观测 | 失败就跳过 tree 校验（伤完成） |
 | L0 | 仅 install 对话框 / 单点纠偏（如非 clickable「加入购物车」祖先） | STUCK 后连环 tap/BACK |
 
 ### Sub-phases
@@ -700,7 +700,7 @@ else:
 |----|--------|------|----------|
 | **Q0 Contract** | 本节 + playbook「Wall-clock hygiene」+ acceptance Phase Q；墙钟指标不计 token | **Done** | — |
 | **Q1 Host：禁 STUCK→L0** | rule / tips / playbook / recipe 硬纪律 | **Done** | 完成↑/持平；墙钟 −~70s（按上次账）；泛化强 |
-| **Q2 mau：ui_dump 137** | Act 前若 observe XML 仍新鲜则 **跳过** 二次 `ui_dump`（`MAU_UI_REFRESH_MAX_AGE_MS`，默认 8s）；journal `ui_refresh_skipped` / `ui_refresh_error.code`；失败保留旧 XML（不吞成成功） | **Done**（unit）；live 减 137 见 Q4 | 完成↑；墙钟预期大降；泛化强 |
+| **Q2 mau：ui_dump 137** | Act 前若 observe XML 仍新鲜则 **跳过** 二次 `ui_dump`（`MAU_UI_REFRESH_MAX_AGE_MS`，默认 8s）；trace event `ui_refresh_skipped` / `ui_refresh_error.code`；失败保留旧 XML（不吞成成功） | **Done**（unit）；live 减 137 见 Q4 | 完成↑；墙钟预期大降；泛化强 |
 | **Q3 Host：进 C 动态 hint** | recipe/playbook：B 后 `find` → 填 C hints；禁死 SKU | **Done**（docs） | 完成持平/升；少 C1；泛化靠流程 |
 | **Q4 Live re-measure** | 同机 dual-drink：禁 L0、新 dump、进 C 前 find；记录墙钟 / dump137 / C 轮数 | **Done***（Q4 + Q4r2；completion+禁 L0 主环 OK；墙钟≲3min 未达） | 完成↑；墙钟↓未达目标；泛化靠流程 |
 
@@ -999,7 +999,7 @@ Locked: AA A2-skip / ResumeSpec→搜框 / 到店即 B 保留；arrive 证据升
 
 ## Phase W — Context Roles (working memory has pipes; roles were unset)
 
-**Why (2026-11-30 瑞幸 V5):** Phase I/J/O 已有显式、可合并、可 checkpoint 的工作记忆编排（`task_patch` / `progress_json` / journal），但 **没把「记什么」与角色说死**。V5：`155309` A2 已 `GOAL「选规格」` → Host `explore_list(冰美式)`（默认 BACK）→ UI「综合排序」出店，Host 叙事仍当店内。管道有了，**ui / task / stage 未分权**。
+**Why (2026-11-30 瑞幸 V5):** Phase I/J/O 已有显式、可合并、可 checkpoint 的工作记忆编排（`task_patch` / `progress_json` / `trace.jsonl`），但 **没把「记什么」与角色说死**。V5：`155309` A2 已 `GOAL「选规格」` → Host `explore_list(冰美式)`（默认 BACK）→ UI「综合排序」出店，Host 叙事仍当店内。管道有了，**ui / task / stage 未分权**。
 
 **不回撤** R/S/T/U/V；**不做** 美团 FSM / 第五执行 Agent / Session 全自动 TaskStore（仍 O deferred）。
 
@@ -1194,11 +1194,10 @@ Locked: AA A2-skip / ResumeSpec→搜框 / 到店即 B 保留；arrive 证据升
 
 ## Trace / KPI
 
-- Each `android_run` step logs `event=android_run_step` with `observe_ms` / `grounder_ms` / `act_ms` / token fields.
-- Bypass: `propose_step` / `l0_step` (only when `via` is propose / l0_direct — not for `via=android_run`).
-- On stop, rebuilds `runs/<id>/trace.json` from journal (works across `run-plan` stages + later L0/propose).
-- Totals include `by_via`; CLI: `mau trace [runs/<id>]` (table with `via` + KPI block) or `--json`.
-- Anti-redo KPIs: `mau kpi [runs/<id>]` → `guard_noop`, `redo_same_act_class`, `l0_as_main_loop_share_pct`, …; also `cost_report.kpis`.
+- Each `android_run` step is a `step` run in `traces/<thread_id>/<trace_id>/trace.jsonl`; `mau trace` derives `observe_ms` / `grounder_ms` / `act_ms` / tokens from its children.
+- Bypass: `propose_action` and direct `tap` are their own traces; `mau trace` shows them as `propose_step` / `l0_step` rows. `android_run` internal taps stay under the `step`.
+- CLI: `mau trace [trace_id]` prints the step table, KPI block, and run tree; `--json` for the raw doc; `--thread` for a whole task.
+- Anti-redo KPIs: `mau kpi [trace_id]` → `guard_noop`, `redo_same_act_class`, `l0_as_main_loop_share_pct`, …; also `cost_report.kpis`.
 - MCP: `wall_budget_ms≈90s`, default `max_steps=10` → `TIME_BUDGET` + `task_patch` / `continue_hint` instead of Host `-32001`.
 - Unchanged screen skips VLM (`vlm_skipped` / `unchanged_recover`); tree-first uses `via=tree_shortcut`.
 - Follow-up: if DashScope/`GuiVLM` ever stops updating client token counters, gui-plus per-step tokens may stay `0` (fields still present).
@@ -1211,7 +1210,8 @@ Locked: AA A2-skip / ResumeSpec→搜框 / 到店即 B 保留；arrive 证据升
 | Host verified short rules (P2) | Manual promotion of `when` → hints; do not auto-write |
 | `dest_set` / `loading` progress bits | Add when false BACK / false GOAL needs them |
 | L0 → memory hints | Low ROI vs default `android_run` path |
-| Pack / WeChat / cloud / iOS / MCP profile split / LangSmith | Not planned; local journal is the KPI path |
+| Pack / WeChat / cloud / iOS / MCP profile split | Not planned; local `trace.jsonl` is the KPI path |
+| LangSmith export | Suspended 2026-12-29 |
 | 业务约束失败专用回传（价带/库存等 → `NEED_HUMAN`/`UNSAT` + evidence） | **记待办，暂不做**（2026-11-24 柠檬茶复盘）。先靠 Host 分 stage + 短预算；勿用加长单次 run 替代编排 |
 | MCP 可选暴露 `wall_budget_ms` | 认同可做；默认仍短预算；Host 按 stage 调 `max_steps`，禁止加长一次 run 扛全单 |
 | Session TaskStore（自动 merge/种子） | Phase O 非目标；见 O 节 Deferred |

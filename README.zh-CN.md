@@ -11,7 +11,7 @@
 | **Host**（Cursor / Codex） | **选题**（goal / plan）；合并 `task_patch` 到 TaskState；用精简树纠偏；**不需要**每步看截图 |
 | **mau 编排** | `android_run` / `android_run_plan` 有界循环 |
 | **Grounder** | VLM 只看盘上截图，提出下一步动作（`gui-plus*`、`glm-4.6v-flash*`） |
-| **L0** | 唯一执行面：mano ADB 观察 / 执行 / journal — **不需要 Pack** |
+| **L0** | 唯一执行面：mano ADB 观察 / 执行 / trace — **不需要 Pack** |
 | **Safety** | 支付 / 提交类启发式在打到 ADB 前拦截 |
 
 **当前主通道（1.0）：** Host 驱动的 `android_run` / slots / `task_patch` 续跑。  
@@ -208,7 +208,7 @@ uv run mau run-plan docs/examples/plans/didi-airport-carpool-vs-special.json
 | `mau doctor` / `ready` | 设备健康 + tips（`screen`、`text_backend`、`observe_backend`） |
 | `mau trace [trace_id]` | 逐步耗时/token 表（`via` + `by_via`）+ KPI 块（`--json`） |
 | `mau kpi [trace_id]` | 反重做 KPI（`guard_noop`、`redo_same_act_class`、`l0_share`…） |
-| `mau resume-from-trace [trace_id]` | MCP 丢包后：从 journal 草稿 TaskState（可选 `--slots`） |
+| `mau resume-from-trace [trace_id]` | MCP 丢包后：从 `trace.jsonl` 草稿 TaskState（可选 `--slots`） |
 | `mau slot-next` | 预览下一 SlotSpec 参数 + find 提示（不碰设备） |
 | `mau explore-list` | 列表滑动直到目标 FOUND 或 ABSENT |
 | `mau verify-cart` | 核对购物车 `sku_keys` / forbid / min_count |

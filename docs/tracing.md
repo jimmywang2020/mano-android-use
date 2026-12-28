@@ -47,6 +47,8 @@ thread  t-luckin-01
 
 不使用 `retriever` 和 `prompt` 两种类型。业务事件名和业务终态（`GOAL_REACHED`、`STUCK` 等）保留原名。
 
+LangSmith 导出挂起（2026-12-29）。本机只写 `trace.jsonl`，不上传。
+
 ## 2. ID
 
 | ID | 格式 | 唯一范围 |
