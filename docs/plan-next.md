@@ -41,6 +41,175 @@
 | **AG Slot commit 验真闸** | **Done*** — AG0–AG5 code Done；AG6 live×1 **PASS** 2026-12-15 |
 | **AG7 Host 合同强制** | **Done*** — AG7.0–7.4 code/docs PASS；7.5 live 另窗可选 |
 | **AG8 每槽 verify + 进店品牌/外送** | **Done*** — AG8.1–8.2 code；8.3 live 另窗待 |
+| **AH terminate/type 落地** | **Done*** — code：`terminate:success` 不当 DONE；type 须落入输入框（见 `act_verify`） |
+| **AI–AO 缺口×保留（Skydive 对照）** | **Docs confirmed 2026-12-22** — 代码未开工；见下节。第一波 AI/AJ/AK |
+| **AP 日志规范化（thread → trace → run）** | **AP0 规范已写 2026-12-28** — 代码未开工；见 [`tracing.md`](tracing.md) |
+
+## Phase AI–AO — 缺口 × 保留（只做两边都硬的）
+
+**Why：** 对照 Skydive / Freefall / openSkydive 后，只补 mau 缺、且必须挂在现有 Host 合同上的循环结构。不改北星，不换产品形态。
+
+**North star 不变：** Host 选题；mau 编排；Grounder 看图；L0 执行。
+
+**交叉硬约束（每相都要守）：**
+
+- 短 MCP：默认 ~90s / `max_steps≈10`；禁止一次调用跑完整单
+- 交还点仍是 `task_patch` + `resume.do`；丢响应仍 `resume_from_run`
+- `tree_hints` ≠ `success_check`；`GOAL_REACHED` ≠ `completed_slots`；写槽只经 `commit_slot`
+- 支付 / 提交仍 `NEED_HUMAN` / `BLOCKED_BY_POLICY`
+- 零新 SKU 进引擎；业务针留在 slots / recipe
+- 三目标：完成不降；墙钟下降；泛化（闸通用）
+
+**已确认（2026-12-22）：**
+
+| 项 | 决议 |
+|----|------|
+| 范围 | AI–AO 七项都写入；按波次做 |
+| 第一波 | AI → AJ → AK；unit 过后 **停**，live 另窗 |
+| AJ 形态 | 树快捷连做；miss / 需看图再叫 VLM |
+| AK 确认 | Host/Cursor 问人；`NEED_CONFIRM` + `task_patch` 续跑 |
+| 快判断模型 | 规则 Decider 必有、默认；外部决策模型可选、默认 off。候选见下，**不绑死 Jev** |
+| 开工 | 本文档已确认；**代码等明确开工指令** |
+
+### 快判断 backend（AI，可选）
+
+规则先判。仅当规则给不出稳定是否时，才可问外部 Decider。Decider **不得**写 `completed_slots`、不得批准支付、不得绕过 `success_check`。
+
+| 档 | Backend | 接入 | 图 | 备注 |
+|----|---------|------|----|------|
+| 0 默认 | `local` 规则 / 启发式 | 无新 key | 树 + 现有 success/Safety | 无外部模型时的地板 |
+| 1 少新供应商 | 现有 Grounder 结构化是否题（DashScope / 智谱） | 已有 `.env` key | 可截图 | 仍走 chat，比专用决策模型慢，但是零新账号 |
+| 2 专用决策 | TypeSafe **Jev**（`jev-latest` / `jev-1.14`） | `TYPESAFE_API_KEY`；或 OpenRouter `typesafe/jev-1.14` | TypeSafe 直连可带图（需 images header）；OpenRouter 路径目前不收图 | Freefall 同款 Decider |
+| 2 专用决策 | OpenAI **`gpt-6-luna`** Decisions | `OPENAI_API_KEY`；`/v1/decisions` | 可 | Freefall 默认决策档之一 |
+| 2 专用决策 | Gemini **Decision 1 / 2** | `GEMINI_API_KEY` | 可（多图） | |
+| 3 其它云 | Cloudflare Clef、Nace Drex、Perplexity `pplx-decider`、Microsoft Decision、Fireworks rune、Databricks OpenJev | 各家 key | 部分可图 | 本计划不首发；接口留 `vendor:model` |
+| 3 本机 | vLLM 结构化决策、Laya、Bespoke Nimble、Strands Decider | 本机 `api_base` | 通常无图 | 离线可选 |
+
+推荐默认顺序：`local` →（可选）已有 Grounder 结构化 →（可选）Jev 或 Luna 或 Gemini Decision。截图外送新供应商须单独同意；第一版 state 优先树摘要 + 目标。
+
+环境（开工后才加）：`MAU_DECIDER=local`（默认）；`MAU_DECIDER=typesafe:jev-latest` 等。无 key 或调用失败 → 回退 `local`，不得把失败当成 `step_done`。
+
+### Success metrics（三目标）
+
+| # | 目标 | 衡量 |
+|---|------|------|
+| 1 | 完成 | 假 GOAL 不升；GOAL 仍须 success_check；需验真槽仍须 commit；支付仍停 |
+| 2 | 墙钟 | 第一波：幸福路径 VLM 次数下降；MCP 预算不拉长；live 另窗再记墙三分 |
+| 3 | 泛化 | Decider / 树连做 / NEED_CONFIRM 不写美团 SKU；换 App 只换 slots |
+
+### 不做
+
+语音、覆盖层、桌面 Background、任意换 Grounder 主模型、脑手拆进程、og 2.0、加长单次 MCP、Decider 直接 DONE、支付 Allow 放行。
+
+### 波次与子相
+
+| ID | 交叉 | Scope | Exit |
+|----|------|--------|------|
+| **AI0** | — | 本节 + acceptance 骨架 | Docs **confirmed** |
+| **AI1** | 快判断 × GOAL≠commit | `Decider` 接口 + `local` 规则：`step_done` / `risk` / `needs_replan` / `surface`；journal `decide_ms` | Code + unit；无外部 key 回归绿 |
+| **AI2** | 同上 | 可选外部 backend（Grounder 结构化 / Jev / Luna / Gemini）；默认 off；失败回退 local | Code + unit；Decider 不得单独 GOAL |
+| **AI3** | 同上 | tips：Decider 建议 ≠ commit | Docs |
+| **AJ1** | 一枪多步 × 短预算 | 同枪连续 `tree_shortcut` + 每步 check；miss 才 VLM；Safety/Guard/AH 每步过；仍 TIME_BUDGET | Code + unit |
+| **AJ2** | 同上 | journal：`tree_burst` 步数、VLM 次数 | Code + unit |
+| **AK1** | 确认后继续 × 支付硬停 | `NEED_CONFIRM`；无票据不执行；支付类不走 Confirm | Code + unit |
+| **AK2** | 同上 | `resume.do` 带确认票据；`cold_start=false` | Code + unit |
+| **AK3** | 同上 | tips / playbook / rule | Docs |
+| **W1-stop** | — | 第一波停；live 另窗 | acceptance |
+| **AL1** | 变了才看 × ui 桶 | XML 指纹 + 截图未变则跳过满观察；更新 `verified_t`；变则更新 evidence；shot-only 仍 `summary_stale` | Code + unit |
+| **AM1** | 中途改口 × 三桶 | 续跑改口：新 goal/slot 写 task、旧 stage 作废、`dont: resend_same_goal`；环内不改当前枪目标 | Code + unit |
+| **AN1** | 人占用暂停 × ready / 禁 L0 主环 | 非本 loop 的界面突变 → `NEED_HUMAN`；不 BACK；Host 不得 L0 抢回 | Code + unit |
+| **AO1** | 流式执行 × Safety/Guard/via | 已解析动作立即执行；闸每步过；`via=android_run`；真流式等 Grounder 支持 | Code + unit |
+| **AO2** | 同上 | `early_done`：check 已完成则取消未执行动作 | Code + unit |
+
+**Order:** AI0（本文）→ **等开工** → AI1–AI3 → AJ1–AJ2 → AK1–AK3 → **停** →（另窗 live）→ AL1 → AM1 → AN1 → AO1–AO2。
+
+### 文件落点（预期，开工后）
+
+| 路径 | 变更 |
+|------|------|
+| `src/mano_android_use/decide.py`（新） | Decider 接口 + local + 可选 HTTP backend |
+| `run_loop.py` | 环内 decide；tree burst；NEED_CONFIRM；early_done |
+| `safety.py` | Confirm 类 vs 支付硬停 分流 |
+| `mcp_server.py` / `cli.py` | `NEED_CONFIRM`、确认票据、`MAU_DECIDER` |
+| `tips.py` / playbook / rule | Host：Confirm 问人；Decider≠commit |
+| `tests/test_decide.py` 等 | 门闩：不得单独 GOAL、无 key 回退、支付不 Confirm |
+| `.env.example` | `MAU_DECIDER` 与可选决策 key（默认注释掉） |
+
+### Risks
+
+| 风险 | 缓解 |
+|------|------|
+| Decider 假 `step_done` | 只作建议；GOAL 仍只来自 success_check |
+| 树连做点错 | 每步 check + Guard；miss 立即停 burst 交 VLM 或 Host |
+| NEED_CONFIRM 被 Host 忽略 | 无票据不执行；tips 硬句 |
+| 新供应商看到截图 | 默认 local；送图需显式打开 |
+| 为墙钟拉长单枪 | 预算与 max_steps 不放宽 |
+
+### 与前后相
+
+- **AH：** 已挡住模型口头 DONE 与假 type；AI 的 `step_done` 不得推翻 AH。
+- **AG：** commit 闸保留；AI/AJ 只影响停枪与步数，不写槽。
+- **AF：** Y-thin 短枪保留；AJ 是枪内少 VLM，不是并槽。
+- **AG8.3 live** 仍另窗待；不与本计划绑死。
+
+## Phase AP — 日志规范化
+
+**Why：** `journal.jsonl` 平铺记录，没有父子关系；多次调用之间缺少共同 ID；grounder 的 prompt 和每次尝试的原始回复没有留下；`step_ms` 由三个阶段相加，会漏掉其余耗时。
+
+**命名：** `thread` 是一个任务，`trace` 是一次调用，`run` 是调用里的一个操作。格式以 [`tracing.md`](tracing.md) 为准。
+
+**约束：**
+
+- 只覆盖 1.0。og 长期挂起，不接入，`og/`、`og_model.py` 和 og 脚本保持不动。
+- 每个子相单独提交，`pytest` 保持通过。
+- 过渡期 `journal.jsonl` 按旧格式并行写入。
+- 不改变编排行为、预算和安全闸。
+
+| ID | Scope | Exit |
+|----|-------|------|
+| **AP0** | `docs/tracing.md` + 本节 + acceptance 骨架 | Docs |
+| **AP1** | 旧 `run_id` / `run_dir` / `runs_root` / `begin_run` / `new_run` 改为 `trace_id` / `trace_dir` / `traces_root` / `begin_trace` / `new_trace`；目录改为 `traces/<thread_id>/<trace_id>/`；`resume_from_trace`；旧日志兼容读取 | 1.0 代码里没有旧含义的 `run_id`（兼容别名和旧 `journal.jsonl` 除外）；旧 `runs/` 仍能读取 |
+| **AP2** | 新增 `tracing.py`：`contextvars` run 栈、`tracer.run()`、`tracer.event()`、`MAU_TRACE` | 单测覆盖嵌套、异常、无父节点、上下文隔离、写失败不中断 |
+| **AP3** | MCP 和 CLI 入口包装；每次调用一条 trace；根 run 记录参数和版本信息 | 连续 `android_run` 和 `verify_cart` 得到两个 `trace_id`；STUCK 后的 L0 闸不受影响 |
+| **AP4** | `step` run；设备动作 run；旧事件转发；唯一附件文件名 | 假设备跑 `android_run`，树结构正确，每个 run 都有结束时间 |
+| **AP5** | `grounder` / `grounder_call` / `normalize_action` | 解析失败重试时，每次尝试的原始回复和 token 都可见 |
+| **AP6** | `thread_id`、`stage`、`new_thread`；写入 `task_patch` 和 `resume` | 同一 thread 的调用落在同一目录，可汇总耗时、token 和调用间隔 |
+| **AP7** | `cost_report` 改从 `trace.jsonl` 计算，输出字段不变；`mau trace` 增加树形展示和 thread 汇总 | 新旧算法 token 总数一致；总耗时接近实际经过时间 |
+| **AP8** | `resume_from_trace`、`trace_report`、`kpi`、`journal_tail` 迁到 `trace.jsonl` 后停写 `journal.jsonl`；feedback；跨任务汇总；清理命令。LangSmith 导出器按需再做 | 新 trace 只靠 `trace.jsonl` 即可恢复和统计 |
+
+**Order:** AP0 → **等开工** → AP1–AP5（最小可用版本）→ AP6–AP8。
+
+### 文件落点
+
+| 路径 | 变更 |
+|------|------|
+| `src/mano_android_use/tracing.py`（新） | Tracer、schema、旧日志兼容读取 |
+| `session.py` | `begin_trace`、设备动作 run、事件转发、og 兼容别名 |
+| `observe_backend.py` | 唯一附件文件名 |
+| `run_loop.py` / `run_plan.py` | `step` / `stage` run，`task_patch` 带 ID |
+| `grounder.py` | 每次模型请求和解析 |
+| `mcp_server.py` / `cli.py` | 入口包装、`thread_id` 参数、`resume_from_trace` |
+| `trace_report.py` / `kpi.py` / `resume_from_run.py` | 迁移读取 |
+| `.gitignore` / `.env.example` / `mcp.json` / `examples/mcp.*` / `scripts/mau-mcp-with-mumu.sh` | `traces/`、`MAU_TRACES_DIR`、`MAU_TRACE` |
+| `tips.py` / playbook / `rules/` / `.cursor/rules/mau-android-agent.mdc` / `skills/mano-android-use/SKILL.md` / README | 新名称和 `thread_id` 回传 |
+
+### Risks
+
+| 风险 | 缓解 |
+|------|------|
+| `run_id` 同名不同义 | AP1 先腾出旧名；`journal.jsonl` 与 `trace.jsonl` 按文件名区分 |
+| og 静默失效 | `DeviceSession` 保留 `run_id`、`run_dir`、`begin_run` 别名；og 不开 trace |
+| 开 trace 时解除 STUCK 后的 L0 闸 | 切换日志目录与解除闸分开 |
+| 每次调用都重读设备指纹 | 会话内缓存 |
+| mano Core 写死 `step-NN.png` | 采集后由 mau 移到唯一文件名 |
+| 入口包装丢失 MCP 参数 | 保留原函数签名，并加签名测试 |
+| 进程中断时未结束的 run 丢失 | 已结束的子 run 立即落盘 |
+| 日志体积和隐私 | `MAU_TRACE` 开关；图片只存路径；显式清理 |
+
+### 与前后相
+
+- **AI–AO：** 两者都改 `run_loop.py`，不同时开工。AP 先落地的话，AI 的 `decide_ms` 和 AJ 的 `tree_burst` 直接记成 run 或 event。
+- `scripts/project_replay.py` 等回放脚本服务于 og，继续只读旧 `runs/`。
 
 ## Phase AG — Slot commit 验真闸（焊进工具）
 

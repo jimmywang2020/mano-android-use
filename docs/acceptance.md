@@ -462,6 +462,31 @@ See [`docs/plan-next.md`](plan-next.md) Phase AG7. **禁止手写 `completed_slo
 | AG8.1–8.2 code | 2026-12-15 | PASS | brand gate + surface verify；`test_ag8_*` |
 | AG8.3 live smoke | — | pending | 拒 UF；进店切外送；A/A1 commit surface |
 
+## Phase AI–AO — 缺口 × 保留
+
+See [`docs/plan-next.md`](plan-next.md) Phase AI–AO. **Docs confirmed 2026-12-22. Code not started.**
+
+硬约束：短枪、`task_patch` 续跑、GOAL≠commit、支付硬停、Decider 不得单独 DONE。
+
+- [x] **AI0** plan-next + 本表骨架（计划确认）
+- [ ] **AI1** `Decider` + `local` 规则
+- [ ] **AI2** 可选外部 backend（默认 off）
+- [ ] **AI3** tips
+- [ ] **AJ1–AJ2** 树快捷连做 + journal
+- [ ] **AK1–AK3** `NEED_CONFIRM` + Host 问人
+- [ ] **W1 live** 另窗（第一波后）
+- [ ] **AL1** 变了才看
+- [ ] **AM1** 续跑改口
+- [ ] **AN1** 人占用暂停
+- [ ] **AO1–AO2** 早执行 + early_done
+
+| Check | Date | Result | Notes |
+|-------|------|--------|-------|
+| AI0 docs | 2026-12-22 | PASS | 计划确认；代码未开工；Jev 非唯一候选 |
+| AI1–AK3 code/docs | — | pending | 等开工指令 |
+| W1 live | — | pending | 第一波后另窗 |
+| AL–AO | — | pending | 第一波 unit 过后 |
+
 | Check | Date | Result | Notes |
 |-------|------|--------|-------|
 | AF0 docs | 2026-12-02 | PASS | API 强制 Y-thin 合同；AE7→AF |
@@ -486,6 +511,26 @@ See [`docs/plan-next.md`](plan-next.md) Phase AG7. **禁止手写 `completed_slo
 
 **AF6 KPI（必记）：** 墙；mau Σ；枪数（≤5）；host_gap；post_stop；C 是否改搜（目标 0 若 SKU2 可见）；SKU2 是否可见；preflight bypass；L0 主环；verify；vs Y219。
 
+
+## Phase AP — 日志规范化
+
+See [`docs/tracing.md`](tracing.md) and [`docs/plan-next.md`](plan-next.md) Phase AP. **AP0 docs written 2026-12-28. Code not started.** og 不接入。
+
+- [x] **AP0** `docs/tracing.md` + plan-next + 本表骨架
+- [ ] **AP1** 旧 `run_id` 改为 `trace_id`；旧 `runs/` 可读；og 兼容别名
+- [ ] **AP2** `tracing.py`：嵌套、异常、上下文隔离、`MAU_TRACE`
+- [ ] **AP3** 每次调用一条 trace；L0 闸不受影响
+- [ ] **AP4** `step` 与设备动作 run；唯一附件文件名
+- [ ] **AP5** 每次模型请求的 prompt、原始回复和 token
+- [ ] **AP6** `thread_id` / `stage` / `new_thread`
+- [ ] **AP7** `cost_report` 改从 `trace.jsonl` 计算；`mau trace` 树形展示
+- [ ] **AP8** 读取方迁移后停写 `journal.jsonl`；feedback、汇总、清理
+
+| Check | Date | Result | Notes |
+|-------|------|--------|-------|
+| AP0 docs | 2026-12-28 | PASS | 规范已写；代码未开工 |
+| AP1–AP5 | — | pending | 最小可用版本；等开工指令 |
+| AP6–AP8 | — | pending | AP5 之后 |
 
 ## Phase 6 — B-path `android_run(goal)` (no LangGraph)
 
