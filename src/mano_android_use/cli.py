@@ -10,6 +10,16 @@ from pathlib import Path
 
 
 def _print(data: object) -> None:
+    from .tracing import current_run
+
+    root = current_run()
+    if root is not None and root.parent_run_id is None:
+        from .trace_entry import record_outcome
+
+        try:
+            record_outcome(root, data)
+        except Exception:  # noqa: BLE001 — tracing must never break the CLI
+            pass
     print(json.dumps(data, ensure_ascii=False, indent=2))
 
 
@@ -406,6 +416,23 @@ def main(argv: list[str] | None = None) -> int:
         _print({"ok": False, "code": "SESSION_ERROR", "reason": str(exc)})
         return 1
 
+    from .trace_entry import CLI_ROOTS, trace_call
+
+    root_name = CLI_ROOTS.get(args.cmd)
+    if root_name is None:
+        return _dispatch(args, session)
+    call_args = {
+        k: v for k, v in vars(args).items() if k not in {"cmd", "serial", "traces", "runs"}
+    }
+    if "slots" in call_args:
+        call_args["slots_path"] = call_args.pop("slots")
+    if "plan" in call_args:
+        call_args["plan_path"] = call_args.pop("plan")
+    with trace_call(session, root_name, call_args, entry="cli"):
+        return _dispatch(args, session)
+
+
+def _dispatch(args: argparse.Namespace, session) -> int:
     if args.cmd == "doctor":
         info = session.doctor()
         _print(info)
@@ -452,8 +479,6 @@ def main(argv: list[str] | None = None) -> int:
         _print(out)
         return 0 if out.get("ok") else 1
     if args.cmd == "commit-slot":
-        from pathlib import Path
-
         from .host_slots import commit_slot as _commit
         from .host_slots import (
             load_slot_graph,
@@ -665,6 +690,9 @@ def main(argv: list[str] | None = None) -> int:
                 return 1
             seeded = prepared.get("progress") or seeded
             sanitize_warnings = list(prepared.get("warnings") or [])
+            from .trace_entry import note_android_run_inputs
+
+            note_android_run_inputs(slots_path=str(prepared.get("slots_path") or spath))
             slot_args = prepared.get("args")
             if slot_args is not None:
                 run_goal = slot_args.goal

@@ -14,6 +14,7 @@ from .apply_action import VIA_L0_DIRECT, VIA_PROPOSE_EXECUTE, apply_action
 from .envfile import load_dotenv
 from .grounder import Grounder, pixel_from_normalized
 from .session import DeviceSession
+from .trace_entry import note_android_run_inputs, traced_mcp_tool
 from .trace_report import (
     EVENT_PROPOSE_STEP,
     build_step_span,
@@ -61,6 +62,26 @@ def _session() -> DeviceSession:
             traces_root=resolve_traces_root(),
         )
     return _SESSION
+
+
+def _trace_session(name: str, args: dict[str, Any]) -> DeviceSession | None:
+    """Session for tracing; never open one for a call that would not need it."""
+    if _SESSION is not None:
+        return _SESSION
+    if name == "commit_slot" and (args.get("skip_verify") or not str(args.get("slot_id") or "").strip()):
+        return None
+    if name == "android_run" and not any(
+        str(args.get(k) or "").strip() for k in ("goal", "slot_id", "slots_path")
+    ):
+        return None
+    if name == "android_run_plan" and not any(
+        str(args.get(k) or "").strip() for k in ("plan_path", "plan_json")
+    ):
+        return None
+    return _session()
+
+
+_traced = traced_mcp_tool(_trace_session)
 
 
 def _dumps(data: Any) -> str:
@@ -126,6 +147,7 @@ def ready() -> str:
 
 
 @mcp.tool()
+@_traced
 def observe(detail: str = "tree", max_nodes: int = 80) -> str:
     """Observe the device UI (on-demand capture).
 
@@ -142,6 +164,7 @@ def observe(detail: str = "tree", max_nodes: int = 80) -> str:
 
 
 @mcp.tool()
+@_traced
 def find(query: str, limit: int = 10, fresh: bool = True) -> str:
     """Find UI nodes by substring in text/content-desc/resource-id (no VLM).
 
@@ -155,6 +178,7 @@ def find(query: str, limit: int = 10, fresh: bool = True) -> str:
 
 
 @mcp.tool()
+@_traced
 def explore_list(
     targets: str,
     forbid: str = "",
@@ -190,6 +214,7 @@ def explore_list(
 
 
 @mcp.tool()
+@_traced
 def verify_cart(
     sku_keys: str,
     forbid: str = "",
@@ -222,6 +247,7 @@ def verify_cart(
 
 
 @mcp.tool()
+@_traced
 def commit_slot(
     slot_id: str,
     slots_path: str = "",
@@ -351,6 +377,7 @@ def commit_slot(
 
 
 @mcp.tool()
+@_traced
 def launch_app(package: str) -> str:
     """Cold-start an Android package (force-stop then launch).
 
@@ -361,6 +388,7 @@ def launch_app(package: str) -> str:
 
 
 @mcp.tool()
+@_traced
 def tap(x: int, y: int, semantic_hint: str = "", force_l0: bool = False) -> str:
     """L0 correction: tap pixel coordinates. Optional semantic_hint for safety.
 
@@ -382,6 +410,7 @@ def tap(x: int, y: int, semantic_hint: str = "", force_l0: bool = False) -> str:
 
 
 @mcp.tool()
+@_traced
 def swipe(
     x1: int,
     y1: int,
@@ -410,6 +439,7 @@ def swipe(
 
 
 @mcp.tool()
+@_traced
 def type_text(text: str, semantic_hint: str = "", force_l0: bool = False) -> str:
     """L0 correction: type text via IME (Unicode needs AdbKeyboard).
 
@@ -426,6 +456,7 @@ def type_text(text: str, semantic_hint: str = "", force_l0: bool = False) -> str
 
 
 @mcp.tool()
+@_traced
 def press_button(button: str, force_l0: bool = False) -> str:
     """L0 correction: press BACK, HOME, ENTER, or CLEAR.
 
@@ -437,6 +468,7 @@ def press_button(button: str, force_l0: bool = False) -> str:
 
 
 @mcp.tool()
+@_traced
 def propose_action(instruction: str, model: str = "", execute: bool = False) -> str:
     """Debug/single-step: ask Grounder what to do next (does not replace android_run).
 
@@ -570,7 +602,7 @@ def resume_from_trace(
     Confirm needs_confirm fields, then short android_run with mcp_hint
     (omit package, cold_start=false, progress_json). Optional slots_path
     (e.g. docs/examples/slots/meituan-dual-drink.slots.json) suggests
-    completed_slots heuristically. Empty trace_id → newest trace; a bare id or a dir path both work.
+    completed_slots heuristically. Empty trace_id → newest android_run/plan trace; a bare id or a dir path both work.
     """
     from .resume_from_trace import resume_from_trace as _resume
 
@@ -598,6 +630,7 @@ def resume_from_run(
 
 
 @mcp.tool()
+@_traced
 def android_run(
     goal: str = "",
     max_steps: int = _MCP_DEFAULT_MAX_STEPS,
@@ -702,6 +735,7 @@ def android_run(
             )
         seeded = prepared.get("progress") or seeded
         sanitize_warnings = list(prepared.get("warnings") or [])
+        note_android_run_inputs(slots_path=str(prepared.get("slots_path") or spath))
         args = prepared.get("args")
         if args is not None:
             # SlotSpec overrides Host paraphrase of goal/hints/success.
@@ -749,6 +783,7 @@ def android_run(
 
 
 @mcp.tool()
+@_traced
 def android_run_plan(plan_path: str = "", plan_json: str = "", model: str = "") -> str:
     """Staged plan = sequential android_run + per-stage success_check.
 

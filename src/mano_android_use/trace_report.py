@@ -222,8 +222,38 @@ def write_trace(
     return doc
 
 
+_ORCHESTRATION_EVENTS = frozenset({"begin_run", "android_run_step", "android_run_stop"})
+
+
+def _is_orchestration_trace(path: Path) -> bool:
+    if (path / "trace.json").is_file():
+        return True
+    journal = path / "journal.jsonl"
+    if not journal.is_file():
+        return False
+    try:
+        with journal.open(encoding="utf-8", errors="replace") as fh:
+            for line in fh:
+                if "begin_run" not in line and "android_run_" not in line:
+                    continue
+                try:
+                    row = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                if isinstance(row, dict) and row.get("event") in _ORCHESTRATION_EVENTS:
+                    return True
+    except OSError:
+        return False
+    return False
+
+
 def _newest(candidates: list[Path]) -> Path:
-    return max(candidates, key=lambda p: p.stat().st_mtime)
+    """Newest android_run / plan trace; fall back to the newest trace of any kind."""
+    ordered = sorted(candidates, key=lambda p: p.stat().st_mtime, reverse=True)
+    for path in ordered:
+        if _is_orchestration_trace(path):
+            return path
+    return ordered[0]
 
 
 def resolve_trace_target(
@@ -232,7 +262,7 @@ def resolve_trace_target(
     traces_root: str | Path = DEFAULT_TRACES_DIR,
     legacy_root: str | Path | None = None,
 ) -> Path:
-    """Resolve a trace dir from a path, a bare trace_id, or empty for the newest."""
+    """Resolve a trace dir from a path, a bare trace_id, or empty for the newest run."""
     roots = [Path(traces_root)]
     if legacy_root is not None and Path(legacy_root) not in roots:
         roots.append(Path(legacy_root))

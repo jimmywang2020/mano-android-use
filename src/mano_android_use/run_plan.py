@@ -24,6 +24,7 @@ from .run_loop import (
 )
 from .session import DeviceSession
 from .success_check import SuccessCheck
+from .trace_entry import record_outcome, trace_stage
 from .trace_report import plan_cost_report
 
 
@@ -226,19 +227,25 @@ def android_run_plan(
     for idx, stage in enumerate(stages):
         ctx = state.as_goal_context(current_stage_id=stage.id)
         # package= only when the stage sets it (usually stage A cold-start).
-        result: RunResult = android_run(
-            session,
-            stage.goal,
-            max_steps=stage.max_steps,
-            model=model,
-            package=stage.package,
-            success_check=stage.success_check,
-            goal_context=ctx,
-            wall_budget_ms=wall_budget_ms,
-            tree_hints=list(stage.tree_hints or []),
-            new_trace=False,
-            initial_progress=dict(state.progress),
-        )
+        with trace_stage(stage.id) as stage_run:
+            result: RunResult = android_run(
+                session,
+                stage.goal,
+                max_steps=stage.max_steps,
+                model=model,
+                package=stage.package,
+                success_check=stage.success_check,
+                goal_context=ctx,
+                wall_budget_ms=wall_budget_ms,
+                tree_hints=list(stage.tree_hints or []),
+                new_trace=False,
+                initial_progress=dict(state.progress),
+            )
+            if stage_run is not None:
+                record_outcome(
+                    stage_run,
+                    {"status": result.status, "reason": result.reason, "steps": result.steps},
+                )
         row = {
             "id": stage.id,
             "goal": stage.goal,

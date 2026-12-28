@@ -319,7 +319,9 @@ traces/
 - 每次第 5.1 节的调用开一条新 trace。
 - `android_run_plan` 是一条 trace，每个阶段是一个 `stage` run。
 - 开 trace 只切换日志目录。STUCK 后的 L0 闸仍只由 `android_run` 和计划阶段解除，单独的 `tap` 开新 trace 时不能解除它。
-- 设备指纹在会话内缓存，只在 `android_run` 和 `android_run_plan` 开始时刷新。
+- 设备指纹在会话内缓存，只在 `android_run` 和 `android_run_plan` 开始时刷新。还没有缓存时，`metadata.device` 只记 `serial`。
+- 未指定目标时，`resume_from_trace`、`mau trace`、`mau kpi` 取最近一条 `android_run` 或 `android_run_plan` 的 trace；没有时才取最近的任意 trace。
+- `MAU_TRACE=off` 时仍按调用切换目录，只是不写 `trace.jsonl`。
 - 各根调用接受可选的 `thread_id`、`stage`、`new_thread`。
 - 传了 `thread_id` 就用它；`new_thread=true` 新建；都没有时沿用会话当前值，会话里也没有就新建。
 - `task_patch` 和 `resume` 带上 `thread_id` 和 `trace_id`，`resume_from_trace` 能恢复 `thread_id`。

@@ -91,6 +91,8 @@ class DeviceSession:
     _l0_after_stuck_remaining: int = 0
     traces_root: Path | None = None
     thread_id: str = ""
+    _trace_open: bool = field(default=False, repr=False)
+    _trace_claimed: bool = field(default=False, repr=False)
 
     def __post_init__(self) -> None:
         self.trace_dir = Path(self.trace_dir)
@@ -140,8 +142,20 @@ class DeviceSession:
         warm resume does not force-stop the app. Prevents Host cost_report from
         accumulating prior MCP tasks that shared one long-lived session.
         """
-        if traces_root is not None:
-            self.traces_root = Path(traces_root)
+        if self._trace_open and traces_root is None:
+            # An entry wrapper already opened this call's trace dir.
+            trace_id, trace_dir = self.trace_id, self.trace_dir
+        else:
+            if traces_root is not None:
+                self.traces_root = Path(traces_root)
+            trace_id, trace_dir = self._rotate_trace_dir()
+        # journal.jsonl keeps its legacy field names until AP8.
+        self.disarm_orchestration_gate(reason="begin_run")
+        self.log_event({"event": "begin_run", "run_id": trace_id, "run_dir": str(trace_dir)})
+        self._refresh_fingerprint()
+        return {"trace_id": trace_id, "trace_dir": str(trace_dir)}
+
+    def _rotate_trace_dir(self) -> tuple[str, Path]:
         trace_id = new_trace_id()
         trace_dir = trace_dir_for(self.traces_root, self.thread_id, trace_id)
         trace_dir.mkdir(parents=True, exist_ok=True)
@@ -149,11 +163,29 @@ class DeviceSession:
         self.trace_dir = trace_dir
         self.step = 0
         self._journal = []
-        # journal.jsonl keeps its legacy field names until AP8.
-        self.disarm_orchestration_gate(reason="begin_run")
-        self.log_event({"event": "begin_run", "run_id": trace_id, "run_dir": str(trace_dir)})
-        self._refresh_fingerprint()
-        return {"trace_id": trace_id, "trace_dir": str(trace_dir)}
+        return trace_id, trace_dir
+
+    def open_trace(self) -> Path:
+        """Switch to a fresh trace dir for one call.
+
+        Leaves the STUCK→L0 gate and the cached device fingerprint untouched;
+        only ``begin_trace`` resets those.
+        """
+        unused = (
+            not self._trace_claimed
+            and self.trace_dir.parent == self.traces_root / self.thread_id
+            and not self._journal
+            and self.trace_dir.is_dir()
+            and not any(self.trace_dir.iterdir())
+        )
+        if not unused:
+            self._rotate_trace_dir()
+        self._trace_claimed = True
+        self._trace_open = True
+        return self.trace_dir
+
+    def close_trace(self) -> None:
+        self._trace_open = False
 
     # Legacy aliases for the paused og channel only.
     @property

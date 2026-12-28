@@ -22,6 +22,7 @@ from .explore_list import (
     should_embed_explore,
 )
 from .context_contract import guess_surface
+from .trace_entry import note_android_run_inputs, note_android_run_model
 from .context_gate import (
     REASON_NO_PROGRESS,
     REASON_WRONG_CONTEXT,
@@ -1059,6 +1060,19 @@ def android_run(
     if isinstance(success_check, dict):
         success_check = SuccessCheck.from_mapping(success_check)
     check_dict = success_check.to_dict() if isinstance(success_check, SuccessCheck) else None
+    note_android_run_inputs(
+        goal=goal,
+        tree_hints=list(tree_hints or []),
+        success_check=check_dict,
+        max_steps=max_steps,
+        wall_budget_ms=wall_budget_ms,
+        package=package or "",
+        cold_start=cold_start,
+        context_forbid_labels=context_forbid_labels or [],
+        context_expect_any=context_expect_any or [],
+        force_stage=force_stage,
+        progress=initial_progress,
+    )
 
     if not goal:
         return RunResult(
@@ -1108,6 +1122,7 @@ def android_run(
             )
 
     grounder = Grounder(model)
+    note_android_run_model(getattr(grounder, "model", None) or model)
     history: list[dict[str, Any]] = []
     recent: list[str] = []
     last_summary = ""
