@@ -7,6 +7,7 @@ __pycache__/
 .env.local
 runs/**
 !runs/.gitkeep
+traces/
 *.png
 *.xml
 .DS_Store

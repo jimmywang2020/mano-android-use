@@ -6,6 +6,15 @@ import json
 from pathlib import Path
 from typing import Any
 
+from .tracing import (
+    DEFAULT_TRACES_DIR,
+    TRACE_FILES,
+    is_trace_dir,
+    list_trace_dirs,
+    normalize_legacy_row,
+    read_legacy_journal,
+)
+
 
 EVENT_STEP = "android_run_step"
 EVENT_PROPOSE_STEP = "propose_step"
@@ -74,24 +83,9 @@ def build_step_span(
     return out
 
 
-def load_step_spans(run_dir: Path | str) -> list[dict[str, Any]]:
+def load_step_spans(trace_dir: Path | str) -> list[dict[str, Any]]:
     """Load timing spans from journal.jsonl (android_run + propose + L0)."""
-    path = Path(run_dir) / "journal.jsonl"
-    if not path.is_file():
-        return []
-    out: list[dict[str, Any]] = []
-    for line in path.read_text(encoding="utf-8").splitlines():
-        line = line.strip()
-        if not line:
-            continue
-        try:
-            row = json.loads(line)
-        except json.JSONDecodeError:
-            continue
-        if row.get("event") not in SPAN_EVENTS:
-            continue
-        out.append(row)
-    return out
+    return [row for row in read_legacy_journal(trace_dir) if row.get("event") in SPAN_EVENTS]
 
 
 def spans_from_history(history: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
@@ -182,86 +176,121 @@ def aggregate_totals(steps: list[dict[str, Any]]) -> dict[str, Any]:
 
 def build_trace_doc(
     *,
-    run_id: str,
+    trace_id: str,
     goal: str,
     status: str,
     model: str,
     steps: list[dict[str, Any]],
-    run_dir: str | None = None,
+    trace_dir: str | None = None,
 ) -> dict[str, Any]:
     return {
-        "run_id": run_id,
+        "trace_id": trace_id,
         "goal": goal,
         "status": status,
         "model": model,
-        "run_dir": run_dir or "",
+        "trace_dir": trace_dir or "",
         "totals": aggregate_totals(steps),
         "steps": steps,
     }
 
 
 def write_trace(
-    run_dir: Path | str,
+    trace_dir: Path | str,
     *,
-    run_id: str,
+    trace_id: str,
     goal: str,
     status: str,
     model: str,
     history: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Rebuild trace.json from journal (preferred) or history timings."""
-    run_dir = Path(run_dir)
-    run_dir.mkdir(parents=True, exist_ok=True)
-    steps = load_step_spans(run_dir)
+    trace_dir = Path(trace_dir)
+    trace_dir.mkdir(parents=True, exist_ok=True)
+    steps = load_step_spans(trace_dir)
     if not steps:
         steps = spans_from_history(history)
     doc = build_trace_doc(
-        run_id=run_id,
+        trace_id=trace_id,
         goal=goal,
         status=status,
         model=model,
         steps=steps,
-        run_dir=str(run_dir),
+        trace_dir=str(trace_dir),
     )
-    path = run_dir / "trace.json"
+    path = trace_dir / "trace.json"
     path.write_text(json.dumps(doc, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return doc
 
 
-def resolve_trace_target(target: str | None, *, runs_root: str | Path = "runs") -> Path:
-    """Resolve CLI path: empty → newest runs/*; dir; or trace.json / journal parent."""
+def _newest(candidates: list[Path]) -> Path:
+    return max(candidates, key=lambda p: p.stat().st_mtime)
+
+
+def resolve_trace_target(
+    target: str | Path | None,
+    *,
+    traces_root: str | Path = DEFAULT_TRACES_DIR,
+    legacy_root: str | Path | None = None,
+) -> Path:
+    """Resolve a trace dir from a path, a bare trace_id, or empty for the newest."""
+    roots = [Path(traces_root)]
+    if legacy_root is not None and Path(legacy_root) not in roots:
+        roots.append(Path(legacy_root))
+
     if target:
         path = Path(target).expanduser()
         if path.is_file():
-            return path.parent if path.name in {"trace.json", "journal.jsonl"} else path
+            return path.parent if path.name in TRACE_FILES else path
         if path.is_dir():
+            if not is_trace_dir(path):
+                nested = [p for p in path.iterdir() if p.is_dir() and is_trace_dir(p)]
+                if nested:
+                    return _newest(nested)
             return path
+        name = str(target)
+        if Path(name).name == name and name not in {".", ".."}:
+            for root in roots:
+                if not root.is_dir():
+                    continue
+                direct = root / name
+                if direct.is_dir() and is_trace_dir(direct):
+                    return direct
+                for child in root.iterdir():
+                    nested_dir = child / name
+                    if child.is_dir() and nested_dir.is_dir():
+                        return nested_dir
+                if direct.is_dir():
+                    return direct
         raise FileNotFoundError(f"trace target not found: {target}")
 
-    root = Path(runs_root)
-    if not root.is_dir():
-        raise FileNotFoundError(f"runs root not found: {root}")
-    candidates = [p for p in root.iterdir() if p.is_dir()]
+    existing = [root for root in roots if root.is_dir()]
+    if not existing:
+        raise FileNotFoundError(f"traces root not found: {roots[0]}")
+    candidates = [p for root in existing for p in list_trace_dirs(root)]
     if not candidates:
-        raise FileNotFoundError(f"no run dirs under {root}")
-    candidates.sort(key=lambda p: p.stat().st_mtime, reverse=True)
-    return candidates[0]
+        raise FileNotFoundError(f"no trace dirs under {roots[0]}")
+    return _newest(candidates)
 
 
-def load_trace(run_dir: Path | str) -> dict[str, Any]:
+def load_trace(trace_dir: Path | str) -> dict[str, Any]:
     """Load trace.json if present; else rebuild from journal only."""
-    run_dir = Path(run_dir)
-    path = run_dir / "trace.json"
+    trace_dir = Path(trace_dir)
+    path = trace_dir / "trace.json"
     if path.is_file():
-        return json.loads(path.read_text(encoding="utf-8"))
-    steps = load_step_spans(run_dir)
+        doc = normalize_legacy_row(json.loads(path.read_text(encoding="utf-8")))
+        if isinstance(doc.get("steps"), list):
+            doc["steps"] = [
+                normalize_legacy_row(row) if isinstance(row, dict) else row for row in doc["steps"]
+            ]
+        return doc
+    steps = load_step_spans(trace_dir)
     return build_trace_doc(
-        run_id=run_dir.name,
+        trace_id=trace_dir.name,
         goal="",
         status="",
         model="",
         steps=steps,
-        run_dir=str(run_dir),
+        trace_dir=str(trace_dir),
     )
 
 
@@ -269,7 +298,7 @@ def format_trace_table(doc: dict[str, Any]) -> str:
     steps = list(doc.get("steps") or [])
     totals = doc.get("totals") or aggregate_totals(steps)
     lines = [
-        f"run_id={doc.get('run_id') or ''}  status={doc.get('status') or ''}  model={doc.get('model') or ''}",
+        f"trace_id={doc.get('trace_id') or ''}  status={doc.get('status') or ''}  model={doc.get('model') or ''}",
         f"goal={doc.get('goal') or ''}",
         "",
         f"{'step':>4}  {'obs_ms':>8}  {'vlm_ms':>8}  {'act_ms':>8}  {'step_ms':>8}  "

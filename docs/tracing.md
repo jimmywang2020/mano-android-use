@@ -339,5 +339,6 @@ traces/
 - 旧 `runs/<id>/journal.jsonl` 没有 `schema_version`，其中的 `run_id` 按 `trace_id` 读取。
 - 过渡期并行写入的 `journal.jsonl` 保持旧格式，字段名仍是 `run_id`。读取方以文件名区分：`journal.jsonl` 是旧格式，`trace.jsonl` 是 v2。
 - `MAU_RUNS_DIR` 在过渡期继续识别：未设置 `MAU_TRACES_DIR` 时，新日志写到它旁边的 `traces/`，旧目录只读。
-- `resume_from_run` 和 CLI `resume-from-run` 在过渡期保留为别名。
+- `resume_from_run`、CLI `resume-from-run` 和 `--runs` 在过渡期保留为别名。
+- `resume_from_trace`、`mau trace`、`mau kpi` 可以接收裸 `trace_id` 或目录路径，并会回退查找旧 `runs/`。
 - og 兼容：`DeviceSession` 保留 `run_id`、`run_dir`、`begin_run` 三个别名，仅供 og 使用。og 调用不开 trace，也不写 `trace.jsonl`。

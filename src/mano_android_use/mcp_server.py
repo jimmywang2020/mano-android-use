@@ -19,6 +19,7 @@ from .trace_report import (
     build_step_span,
     cost_report_from_doc,
 )
+from .tracing import resolve_legacy_root, resolve_traces_root
 
 load_dotenv()
 
@@ -57,7 +58,7 @@ def _session() -> DeviceSession:
     if _SESSION is None:
         _SESSION = DeviceSession.open(
             os.getenv("MANO_DEVICE_SERIAL") or None,
-            runs_root=os.getenv("MAU_RUNS_DIR", "runs"),
+            traces_root=resolve_traces_root(),
         )
     return _SESSION
 
@@ -96,7 +97,7 @@ def ready() -> str:
     # Breadcrumb: Cursor often surfaces only "Error executing tool ready"; this
     # proves the handler was entered even when the host drops the body.
     try:
-        breadcrumb = Path(os.getenv("MAU_RUNS_DIR", "runs")) / "_mcp_ready_entered.txt"
+        breadcrumb = resolve_traces_root() / "_mcp_ready_entered.txt"
         breadcrumb.parent.mkdir(parents=True, exist_ok=True)
         breadcrumb.write_text(f"{time.time():.3f}\n", encoding="utf-8")
     except OSError:
@@ -116,7 +117,7 @@ def ready() -> str:
             "code": code_status(),
         }
         try:
-            Path(os.getenv("MAU_RUNS_DIR", "runs")).joinpath("_mcp_ready_error.txt").write_text(
+            resolve_traces_root().joinpath("_mcp_ready_error.txt").write_text(
                 _dumps(err), encoding="utf-8"
             )
         except OSError:
@@ -557,8 +558,8 @@ def slot_peek(slots_path: str, progress_json: str = "") -> str:
 
 
 @mcp.tool()
-def resume_from_run(
-    run_id: str = "",
+def resume_from_trace(
+    trace_id: str = "",
     slots_path: str = "",
     goal: str = "",
 ) -> str:
@@ -569,20 +570,31 @@ def resume_from_run(
     Confirm needs_confirm fields, then short android_run with mcp_hint
     (omit package, cold_start=false, progress_json). Optional slots_path
     (e.g. docs/examples/slots/meituan-dual-drink.slots.json) suggests
-    completed_slots heuristically. Empty run_id → newest under session runs root.
+    completed_slots heuristically. Empty trace_id → newest trace; a bare id or a dir path both work.
     """
-    from .resume_from_run import resume_from_run as _resume
+    from .resume_from_trace import resume_from_trace as _resume
 
     session = _session()
-    runs_root = str(Path(session.run_dir).parent)
-    target = run_id.strip() or None
+    traces_root = Path(session.traces_root)
+    target = trace_id.strip() or None
     out = _resume(
         target,
-        runs_root=runs_root,
+        traces_root=traces_root,
+        legacy_root=resolve_legacy_root(traces_root),
         slots_path=slots_path.strip() or None,
         goal=goal or "",
     )
     return _dumps(out)
+
+
+@mcp.tool()
+def resume_from_run(
+    run_id: str = "",
+    slots_path: str = "",
+    goal: str = "",
+) -> str:
+    """Deprecated alias of resume_from_trace. Pass run_id as the trace id."""
+    return resume_from_trace(trace_id=run_id, slots_path=slots_path, goal=goal)
 
 
 @mcp.tool()

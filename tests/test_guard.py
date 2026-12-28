@@ -124,8 +124,8 @@ def test_tree_shortcut_guard_noop_skips_tap(monkeypatch, tmp_path: Path):
 
     class _Session:
         def __init__(self) -> None:
-            self.run_id = "g1"
-            self.run_dir = tmp_path
+            self.trace_id = "g1"
+            self.trace_dir = tmp_path
             self.step = 0
             self.last_size = (1080, 2412)
             self.last_xml = "<hierarchy/>"
@@ -134,8 +134,8 @@ def test_tree_shortcut_guard_noop_skips_tap(monkeypatch, tmp_path: Path):
             self._shot = tmp_path / "step-01.png"
             self._shot.write_bytes(b"png")
 
-        def begin_run(self, **k):
-            return {"run_id": self.run_id, "run_dir": str(self.run_dir)}
+        def begin_trace(self, **k):
+            return {"trace_id": self.trace_id, "trace_dir": str(self.trace_dir)}
 
         def ensure_awake(self, *, auto_wake: bool = True):
             return {"awake": True, "wakefulness": "Awake", "ok": True, "woke": False}
@@ -205,7 +205,7 @@ def test_tree_shortcut_guard_noop_skips_tap(monkeypatch, tmp_path: Path):
         initial_progress={
             "world": {"cart_count": 1, "sku_keys": ["鸭屎香柠檬茶"]},
         },
-        new_run=False,
+        new_trace=False,
     )
     assert res.status in {TERMINAL_OK, "BUDGET_EXCEEDED", "STUCK"}
     assert session._taps == []

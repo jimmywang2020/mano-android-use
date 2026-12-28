@@ -99,25 +99,25 @@ def test_read_fingerprint_adb_failure_is_fingerprint_error():
 # --- session wiring ----------------------------------------------------------
 
 
-def test_begin_run_journals_fingerprint(tmp_path: Path):
+def test_begin_trace_journals_fingerprint(tmp_path: Path):
     adb = _Adb("Physical size: 1080x2412", "Physical density: 480")
-    s = DeviceSession(serial="ABC", run_dir=tmp_path / "seed", adb=adb)
-    s.begin_run(runs_root=tmp_path)
+    s = DeviceSession(serial="ABC", trace_dir=tmp_path / "seed", adb=adb)
+    s.begin_trace(traces_root=tmp_path)
     assert s.fingerprint is not None and s.fingerprint.density == 480
-    rows = [json.loads(line) for line in (Path(s.run_dir) / "journal.jsonl").read_text().splitlines()]
+    rows = [json.loads(line) for line in (Path(s.trace_dir) / "journal.jsonl").read_text().splitlines()]
     fp_rows = [r for r in rows if r.get("event") == "device_fingerprint"]
     assert len(fp_rows) == 1
     assert fp_rows[0]["size"] == [1080, 2412]
     assert fp_rows[0]["density"] == 480
 
 
-def test_begin_run_fails_closed_without_fingerprint(tmp_path: Path):
+def test_begin_trace_fails_closed_without_fingerprint(tmp_path: Path):
     adb = _Adb("", "", fail=True)
-    s = DeviceSession(serial="ABC", run_dir=tmp_path / "seed", adb=adb)
+    s = DeviceSession(serial="ABC", trace_dir=tmp_path / "seed", adb=adb)
     with pytest.raises(FingerprintError):
-        s.begin_run(runs_root=tmp_path)
+        s.begin_trace(traces_root=tmp_path)
     assert s.fingerprint is None
-    rows = [json.loads(line) for line in (Path(s.run_dir) / "journal.jsonl").read_text().splitlines()]
+    rows = [json.loads(line) for line in (Path(s.trace_dir) / "journal.jsonl").read_text().splitlines()]
     assert any(r.get("event") == "device_fingerprint_error" for r in rows)
     assert not any(r.get("event") == "device_fingerprint" for r in rows)
 
@@ -125,12 +125,12 @@ def test_begin_run_fails_closed_without_fingerprint(tmp_path: Path):
 def test_doctor_reports_fingerprint_and_fails_when_unknown(monkeypatch, tmp_path: Path):
     monkeypatch.setattr(session_mod, "find_adb", lambda: "adb")
     ok_adb = _Adb("Physical size: 1080x2412", "Physical density: 480")
-    s = DeviceSession(serial="ABC", run_dir=tmp_path, adb=ok_adb)
+    s = DeviceSession(serial="ABC", trace_dir=tmp_path, adb=ok_adb)
     out = s.doctor()
     assert out["ok"] is True
     assert out["fingerprint"]["density"] == 480
 
-    bad = DeviceSession(serial="ABC", run_dir=tmp_path, adb=_Adb("", "", fail_wm_only=True))
+    bad = DeviceSession(serial="ABC", trace_dir=tmp_path, adb=_Adb("", "", fail_wm_only=True))
     out = bad.doctor()
     assert out["ok"] is False  # adb itself answers; only the fingerprint is missing
     assert out["fingerprint"] is None

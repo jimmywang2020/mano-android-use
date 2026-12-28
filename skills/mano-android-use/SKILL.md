@@ -82,7 +82,7 @@ Templates: `examples/mcp.cursor.json`, `examples/mcp.codex.toml.example`.
 
 | Group | Tools |
 |-------|--------|
-| Orchestration | `android_run`, `android_run_plan`, `ready`, `doctor`, `launch_app`, `journal_tail`, `resume_from_run`, `slot_peek` |
+| Orchestration | `android_run`, `android_run_plan`, `ready`, `doctor`, `launch_app`, `journal_tail`, `resume_from_trace`, `slot_peek` |
 | Verify / slots | `explore_list`, `verify_cart`, `commit_slot` |
 | L0 correction | `observe`, `find`, `tap`, `swipe`, `type_text`, `press_button` |
 

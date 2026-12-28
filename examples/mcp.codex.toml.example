@@ -10,5 +10,5 @@ args = []
 
 [mcp_servers.mano-android-use.env]
 MAU_GROUNDER_MODEL = "gui-plus-2026-02-26"
-MAU_RUNS_DIR = "/ABS/PATH/TO/mano-android-use/runs"
+MAU_TRACES_DIR = "/ABS/PATH/TO/mano-android-use/traces"
 MAU_OBSERVE_BACKEND = "u2"

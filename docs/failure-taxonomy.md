@@ -30,12 +30,12 @@
 | **host** | 不 echo `resume.do`、可见仍改搜、L0 主环、大 gap、success 设松、假 GOAL 当产品过 | 纪律：echo do、list-first、短枪、开抽屉验 |
 
 **归因硬规则：** 主因 = **最小修复面**（改 Host 纪律能消 → host；必须改 mau → policy；必须换点选/提示 → model）。  
-假 GOAL：先问 success 谁写的。`-32001`：有 `resume_from_run` 可续 → device；无视 resume 冷启 → host。单主因；次因可注。
+假 GOAL：先问 success 谁写的。`-32001`：有 `resume_from_trace` 可续 → device；无视 resume 冷启 → host。单主因；次因可注。
 
 ## 填表一行（复制）
 
 ```text
-run_id=…  status=…  证据=verify|抽屉|截图|停支付
+trace_id=…  status=…  证据=verify|抽屉|截图|停支付
 wall=…s  枪=…  mauΣ=…  gap=…  post=…
 主因=device|model|policy|host  次因=…  下次=…
 ```

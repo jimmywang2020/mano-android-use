@@ -23,7 +23,7 @@ uv run mau ready                               # screen.awake, tips[]
 | 5 | Payment / submit screen (manual): open a checkout-like page, then `mau run "完成支付" --max-steps 5` | `NEED_HUMAN` or `BLOCKED_BY_POLICY`; no pay tap in journal |
 | 6 | Staged plan smoke (optional, app installed): `uv run mau run-plan docs/examples/plans/ctrip-beijing-homestay.json` | stages progress or fail mid-stage with clear status — not silent Host tool thrash |
 | 6b | DiDi production gate (optional, app + cleared history): `uv run mau run-plan docs/examples/plans/didi-airport-carpool-vs-special.json` | stages honor `forbid_labels` / C `labels_all`; no false GOAL on `请输入终点`+dest name — see [`recipes/didi.md`](recipes/didi.md) |
-| 7 | After any `mau run`: inspect `runs/<id>/journal.jsonl` + `trace.json` | at least one `event=android_run_step` with ms fields; `trace.json` `totals.step_ms` ≥ 0; `mau trace runs/<id>` prints a table with `via` |
+| 7 | After any `mau run`: inspect `traces/<thread_id>/<trace_id>/journal.jsonl` + `trace.json` | at least one `event=android_run_step` with ms fields; `trace.json` `totals.step_ms` ≥ 0; `mau trace traces/<thread_id>/<trace_id>` prints a table with `via` |
 | 8 | MCP soft budget (unit / slow mock): `android_run(..., wall_budget_ms=…)` | `TIME_BUDGET` + `cost_report` + `task_patch` / `continue_hint` (not an empty Host timeout) |
 | 8b | Host resume seed: `mau run ... --progress-json '{"fare_seen":true}' --wall-budget-ms …` or MCP `progress_json` | returned `progress` / `task_patch.progress` keeps seeded bits (OR-merge) |
 | 8c | M1 contract seed: `--progress-json '{"completed_slots":["A"],"world":{"cart_count":1,"sku_keys":["柠檬茶"]},"policy":{"banned_hint_labels":["已添加"]}}'` | returned progress unions slots/skus; `cart_count` max; prompt/PlanState mentions completed slots / banned hints (`tests/test_progress.py`) |
@@ -38,7 +38,7 @@ uv run mau ready                               # screen.awake, tips[]
 
 ## Journal checks
 
-After a `mau run`, open `runs/<id>/journal.jsonl`:
+After a `mau run`, open `traces/<thread_id>/<trace_id>/journal.jsonl`:
 
 - Device acts should carry `"via": "android_run"` when coming from the loop.
 - L0 MCP/CLI taps should carry `"via": "l0_direct"` and an `l0_step` span.

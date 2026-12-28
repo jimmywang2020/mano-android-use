@@ -388,8 +388,8 @@ def test_store_header_arrive_ok_and_tab_alone_veto():
 
 def test_early_stop_on_success_check(monkeypatch):
     class _S:
-        run_id = "r"
-        run_dir = Path("/tmp/mau")
+        trace_id = "r"
+        trace_dir = Path("/tmp/mau")
         last_size = (100, 100)
         last_xml = "<node text='北京精品民宿' bounds='[0,900][1080,1000]'/>"
         last_package = "ctrip.android.view"
@@ -452,8 +452,8 @@ def test_terminate_vetoed_then_stuck(monkeypatch, tmp_path: Path):
     shot.write_bytes(b"PNG")
 
     class _S:
-        run_id = "r"
-        run_dir = tmp_path
+        trace_id = "r"
+        trace_dir = tmp_path
         last_size = (100, 100)
         last_xml = "<hierarchy/>"
         last_package = "other.app"
@@ -577,8 +577,8 @@ def test_terminate_success_without_positive_check_is_vetoed(monkeypatch, tmp_pat
     shot.write_bytes(b"PNG")
 
     class _S:
-        run_id = "r"
-        run_dir = tmp_path
+        trace_id = "r"
+        trace_dir = tmp_path
         last_size = (100, 100)
         last_xml = "<hierarchy/>"
         last_package = "com.sankuai.meituan"

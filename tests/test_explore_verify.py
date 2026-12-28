@@ -132,9 +132,9 @@ def test_continue_hint_in_menu_diancai_not_header():
 
 class _FakeSession:
     def __init__(self, *, pages: list[dict]):
-        self.run_id = "t"
-        self.run_dir = Path("/tmp/mau-explore-test")
-        self.run_dir.mkdir(parents=True, exist_ok=True)
+        self.trace_id = "t"
+        self.trace_dir = Path("/tmp/mau-explore-test")
+        self.trace_dir.mkdir(parents=True, exist_ok=True)
         self.last_size = (1080, 2400)
         self.last_xml = ""
         self.last_package = "com.sankuai.meituan"
@@ -156,8 +156,8 @@ class _FakeSession:
         return {
             "summary": p.get("summary", ""),
             "package": self.last_package,
-            "screenshot_path": str(self.run_dir / "shot.png"),
-            "xml_path": str(self.run_dir / "x.xml"),
+            "screenshot_path": str(self.trace_dir / "shot.png"),
+            "xml_path": str(self.trace_dir / "x.xml"),
         }
 
     def find(self, query, limit: int = 10):

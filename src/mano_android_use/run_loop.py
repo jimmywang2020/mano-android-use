@@ -139,8 +139,8 @@ def build_task_patch(
     *,
     status: str,
     goal: str = "",
-    run_id: str = "",
-    run_dir: str = "",
+    trace_id: str = "",
+    trace_dir: str = "",
     progress: dict[str, Any] | None = None,
     plan_progress: dict[str, Any] | None = None,
     screen_digest: dict[str, Any] | None = None,
@@ -196,8 +196,8 @@ def build_task_patch(
         "schema": TASK_PATCH_SCHEMA,
         "status": status,
         "goal": goal or "",
-        "run_id": run_id or "",
-        "run_dir": run_dir or "",
+        "trace_id": trace_id or "",
+        "trace_dir": trace_dir or "",
         "progress": prog,
         "context": build_context_buckets(
             progress=prog,
@@ -252,7 +252,7 @@ def merge_task_state(
     out["progress"] = prog
     if "plan_progress" in patch and isinstance(patch.get("plan_progress"), dict):
         out["plan_progress"] = normalize_progress(patch["plan_progress"])
-    for key in ("status", "goal", "run_id", "run_dir", "plan_id", "resume", "screen_digest", "evidence_refs"):
+    for key in ("status", "goal", "trace_id", "trace_dir", "plan_id", "resume", "screen_digest", "evidence_refs"):
         if key in patch and patch[key] is not None:
             out[key] = patch[key]
     # Phase W context buckets
@@ -585,8 +585,8 @@ class RunResult:
     goal: str
     steps: int
     model: str
-    run_id: str
-    run_dir: str
+    trace_id: str
+    trace_dir: str
     last_summary: str = ""
     package: str = ""
     reason: str = ""
@@ -609,8 +609,8 @@ class RunResult:
             "goal": self.goal,
             "steps": self.steps,
             "model": self.model,
-            "run_id": self.run_id,
-            "run_dir": self.run_dir,
+            "trace_id": self.trace_id,
+            "trace_dir": self.trace_dir,
             "last_summary": self.last_summary,
             "package": self.package,
             "reason": self.reason,
@@ -680,8 +680,8 @@ class RunResult:
         out["task_patch"] = build_task_patch(
             status=self.status,
             goal=self.goal,
-            run_id=self.run_id,
-            run_dir=self.run_dir,
+            trace_id=self.trace_id,
+            trace_dir=self.trace_dir,
             progress=progress,
             screen_digest=self.screen_digest,
             resume=resume if isinstance(resume, dict) else self.continue_hint,
@@ -990,7 +990,7 @@ def android_run(
     wall_budget_ms: int = 0,
     tree_hints: list[str] | None = None,
     cold_start: bool = False,
-    new_run: bool = True,
+    new_trace: bool = True,
     initial_progress: dict[str, Any] | None = None,
     context_forbid_labels: list[str] | str | None = None,
     context_expect_any: list[str] | str | None = None,
@@ -1033,7 +1033,7 @@ def android_run(
     ``package`` + ``cold_start=False`` (default): warm ensure (skip force-stop when
     already foreground). Pass ``cold_start=True`` only for a true relaunch.
 
-    ``new_run``: when True (default), rotate to a fresh ``run_id``/``run_dir`` so
+    ``new_trace``: when True (default), rotate to a fresh ``trace_id``/``trace_dir`` so
     Host ``cost_report`` is scoped to this call. Plan stages pass False.
 
     ``initial_progress``: OR-seed from prior plan stage / Host TaskState (merge-only).
@@ -1047,10 +1047,10 @@ def android_run(
     Phase AE: first-step stage_preflight vs live ui → CONTEXT_MISMATCH + repair
     resume.do unless ``force_stage=true`` (journal bypass).
     """
-    if new_run and hasattr(session, "begin_run"):
-        session.begin_run()
+    if new_trace and hasattr(session, "begin_trace"):
+        session.begin_trace()
     elif hasattr(session, "note_android_run_begin"):
-        # Plan stages (new_run=False) still disarm STUCK→L0 gate.
+        # Plan stages (new_trace=False) still disarm STUCK→L0 gate.
         session.note_android_run_begin()
     goal = (goal or "").strip()
     force_stage = bool(force_stage)
@@ -1066,8 +1066,8 @@ def android_run(
             goal=goal,
             steps=0,
             model=model or "",
-            run_id=session.run_id,
-            run_dir=str(session.run_dir),
+            trace_id=session.trace_id,
+            trace_dir=str(session.trace_dir),
             reason="empty goal",
             tips=build_tips(include_playbook=True),
             success_check=check_dict,
@@ -1085,8 +1085,8 @@ def android_run(
             goal=goal,
             steps=0,
             model=model or "",
-            run_id=session.run_id,
-            run_dir=str(session.run_dir),
+            trace_id=session.trace_id,
+            trace_dir=str(session.trace_dir),
             reason="screen off or not awake after KEYCODE_WAKEUP; unlock device and retry",
             tips=tips,
             screen=screen,
@@ -1101,8 +1101,8 @@ def android_run(
                 goal=goal,
                 steps=0,
                 model=model or "",
-                run_id=session.run_id,
-                run_dir=str(session.run_dir),
+                trace_id=session.trace_id,
+                trace_dir=str(session.trace_dir),
                 reason=str(launched.get("reason") or launched),
                 history=[{"event": "launch", **launched}],
             )
@@ -1154,8 +1154,8 @@ def android_run(
     ) -> RunResult:
         del with_continue_hint  # ResumeSpec is always attached now.
         trace_doc = write_trace(
-            session.run_dir,
-            run_id=session.run_id,
+            session.trace_dir,
+            trace_id=session.trace_id,
             goal=goal,
             status=status,
             model=grounder.model,
@@ -1177,8 +1177,8 @@ def android_run(
             goal=goal,
             steps=steps,
             model=grounder.model,
-            run_id=session.run_id,
-            run_dir=str(session.run_dir),
+            trace_id=session.trace_id,
+            trace_dir=str(session.trace_dir),
             last_summary=last_summary,
             package=last_package,
             reason=reason,
@@ -1186,7 +1186,7 @@ def android_run(
             success_check=check_dict,
             success_verdict=verdict,
             # Host cost is scoped to this android_run history (not prior MCP
-            # tasks that may share a long-lived DeviceSession before begin_run).
+            # tasks that may share a long-lived DeviceSession before begin_trace).
             trace_summary=trace_summary_from_doc(trace_doc),
             cost_report=cost_report_from_history(history),
             continue_hint=hint,

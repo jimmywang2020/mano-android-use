@@ -1,7 +1,7 @@
 # Eval: latency under same conditions
 
 Measure wall-clock and cost for mau + mano Core after latency-oriented
-changes. Same device, same model (`gui-plus-2026-02-26`), record `run_id`.
+changes. Same device, same model (`gui-plus-2026-02-26`), record `trace_id`.
 
 Requires mano **≥ v0.1.3** (capture modes); prefer **≥ v0.1.4** (compressed dump).
 `android_run` defaults to **one `full` observe per step** (no tree→full double tax).
@@ -114,7 +114,7 @@ uv run mau ready   # tips + observe_backend.available
 
 ## Record
 
-- `run_id` / wall clock (journal first→last `ts_ms`)
+- `trace_id` / wall clock (journal first→last `ts_ms`)
 - `cost_report.narrative`, `by_phase.observe` (screenshot_ms / xml_ms / by_mode)
 - counts: `unchanged_recover`, `BLOCKED_BY_POLICY`, MCP `android_run` rounds
 - whether dump degrade / compressed dump appeared in journal
@@ -147,7 +147,7 @@ for pair in 1..3:
   MAU_OBSERVE_BACKEND=$other ...
 ```
 
-Per arm record: `run_id`, wall (`time` or journal first→last `ts_ms`), `cost_report.narrative`, `by_phase.observe`, `by_backend` (must be pure — **void + rerun** if `u2_fallback_adb`), outcome (cart OK? pay UI? shop/item).
+Per arm record: `trace_id`, wall (`time` or journal first→last `ts_ms`), `cost_report.narrative`, `by_phase.observe`, `by_backend` (must be pure — **void + rerun** if `u2_fallback_adb`), outcome (cart OK? pay UI? shop/item).
 
 **Primary KPIs:** `observe_ms` sum + share of `step_ms`; wall / `step_ms` sum.  
 **Secondary:** steps, `grounder_ms`, `GOAL_REACHED` + human-sane add-to-cart.

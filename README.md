@@ -196,7 +196,7 @@ dest-name alone on a search sheet) causes false `GOAL_REACHED`.
 DiDi recipe: [`docs/recipes/didi.md`](docs/recipes/didi.md).  
 Meituan cart / DONE evidence: [`docs/recipes/meituan.md`](docs/recipes/meituan.md).  
 Host SlotSpec thin lib: [`docs/examples/slots/`](docs/examples/slots/) (`mano_android_use.host_slots`).  
-Anti-redo KPIs: `mau kpi [runs/<id>]` / `cost_report.kpis`.  
+Anti-redo KPIs: `mau kpi [trace_id]` / `cost_report.kpis`.  
 Production plan: [`docs/examples/plans/didi-airport-carpool-vs-special.json`](docs/examples/plans/didi-airport-carpool-vs-special.json).  
 Fixture only: [`docs/examples/plans/ab-didi-xiangmihu-fare.json`](docs/examples/plans/ab-didi-xiangmihu-fare.json).
 
@@ -229,9 +229,9 @@ uv run mau run-plan docs/examples/plans/didi-airport-carpool-vs-special.json
 | `mau run "goal"` | **Primary:** bounded loop; tree-first + unchanged-screen VLM skip |
 | `mau run-plan <plan.json>` | **Long tasks:** staged A/B/C plan (cross-stage `plan_progress` OR-merge) |
 | `mau doctor` / `ready` | Device health + tips (`screen`, `text_backend`, `observe_backend`) |
-| `mau trace [runs/<id>]` | Step timing/token table (`via` + `by_via`) + KPI block from `trace.json` / journal (`--json`) |
-| `mau kpi [runs/<id>]` | Anti-redo KPIs only (`guard_noop`, `redo_same_act_class`, `l0_share`, …) |
-| `mau resume-from-run [runs/<id>]` | After lost MCP: draft TaskState from journal (`--slots` optional) |
+| `mau trace [trace_id]` | Step timing/token table (`via` + `by_via`) + KPI block from `trace.json` / journal (`--json`) |
+| `mau kpi [trace_id]` | Anti-redo KPIs only (`guard_noop`, `redo_same_act_class`, `l0_share`, …) |
+| `mau resume-from-trace [trace_id]` | After lost MCP: draft TaskState from journal (`--slots` optional) |
 | `mau slot-next` | Peek next SlotSpec args + find needles (no device) |
 | `mau explore-list` | Swipe list until target FOUND or ABSENT |
 | `mau verify-cart` | Verify cart `sku_keys` / forbid / min_count |
@@ -263,7 +263,7 @@ Prefer the device wrapper (auto-resolves serial each MCP start):
       "args": [],
       "env": {
         "MAU_GROUNDER_MODEL": "gui-plus-2026-02-26",
-        "MAU_RUNS_DIR": "/ABS/PATH/TO/mano-android-use/runs",
+        "MAU_TRACES_DIR": "/ABS/PATH/TO/mano-android-use/traces",
         "MCP_REV": "open-source",
         "MAU_OBSERVE_BACKEND": "u2"
       }
@@ -299,7 +299,7 @@ see [`.mcp.json`](.mcp.json) (replace `/ABS/PATH/TO/...`).
 
 | Group | Tools |
 |-------|--------|
-| Goal / orchestration | `android_run`, `android_run_plan`, `ready`, `doctor`, `launch_app`, `journal_tail`, `resume_from_run`, `slot_peek` |
+| Goal / orchestration | `android_run`, `android_run_plan`, `ready`, `doctor`, `launch_app`, `journal_tail`, `resume_from_trace`, `slot_peek` |
 | Verify / slots | `explore_list`, `verify_cart`, `commit_slot` |
 | L0 correction | `observe`, `find`, `tap`, `swipe`, `type_text`, `press_button` |
 | Debug | `propose_action` (`execute=true` deprecated; needs `MAU_ALLOW_PROPOSE_EXECUTE=1`) |

@@ -37,6 +37,15 @@ from .orchestration_gate import (
 from .safety import SafetyDecision, SafetyGateway
 from .tips import build_tips
 from .trace_report import EVENT_L0_STEP, build_step_span
+from .tracing import (
+    LEGACY_JOURNAL,
+    new_thread_id,
+    new_trace_id,
+    normalize_legacy_row,
+    resolve_traces_root,
+    trace_dir_for,
+    validate_thread_id,
+)
 from .tree import compact_nodes, find_by_text, summarize
 from .uia_reap import reap_stale_uiautomator
 
@@ -63,15 +72,15 @@ def _ui_refresh_max_age_ms() -> int:
 @dataclass
 class DeviceSession:
     serial: str
-    run_dir: Path
+    trace_dir: Path
     adb: Adb
     safety: SafetyGateway = field(default_factory=SafetyGateway)
     step: int = 0
-    run_id: str = field(default_factory=lambda: uuid.uuid4().hex[:12])
+    trace_id: str = field(default_factory=lambda: uuid.uuid4().hex[:12])
     last_xml: str = ""
     last_package: str = ""
     last_size: tuple[int, int] = (0, 0)
-    # 2i: wm size/density read at begin_run; None until the first run reads it.
+    # 2i: wm size/density read at begin_trace; None until the first run reads it.
     fingerprint: DeviceFingerprint | None = None
     _journal: list[dict[str, Any]] = field(default_factory=list)
     _u2: U2ObserveBackend | None = field(default=None, repr=False)
@@ -80,13 +89,25 @@ class DeviceSession:
     last_run_status: str = ""
     _orch_gate_armed: bool = False
     _l0_after_stuck_remaining: int = 0
+    traces_root: Path | None = None
+    thread_id: str = ""
+
+    def __post_init__(self) -> None:
+        self.trace_dir = Path(self.trace_dir)
+        if self.traces_root is not None:
+            self.traces_root = Path(self.traces_root)
+        elif self.thread_id and self.trace_dir.parent.name == self.thread_id:
+            self.traces_root = self.trace_dir.parent.parent
+        else:
+            self.traces_root = self.trace_dir.parent
+        self.thread_id = validate_thread_id(self.thread_id) if self.thread_id else new_thread_id()
 
     @classmethod
     def open(
         cls,
         serial: str | None = None,
         *,
-        runs_root: Path | str | None = None,
+        traces_root: Path | str | None = None,
         unicode_text: bool = True,
         safety: SafetyGateway | None = None,
     ) -> "DeviceSession":
@@ -95,40 +116,57 @@ class DeviceSession:
             raise ManoError("MANO_DEVICE_SERIAL (or serial=) is required")
         # Touch adb early so doctor fails closed.
         find_adb()
-        root = Path(runs_root or os.getenv("MAU_RUNS_DIR", "runs"))
-        run_id = time.strftime("%Y%m%d-%H%M%S") + "-" + uuid.uuid4().hex[:6]
-        run_dir = root / run_id
-        run_dir.mkdir(parents=True, exist_ok=True)
+        root = Path(traces_root) if traces_root else resolve_traces_root()
+        thread_id = new_thread_id()
+        trace_id = new_trace_id()
+        trace_dir = trace_dir_for(root, thread_id, trace_id)
+        trace_dir.mkdir(parents=True, exist_ok=True)
         text_backend = OpenAtxAdbKeyboardBackend() if unicode_text else None
         adb = Adb(serial, text_backend=text_backend)
         return cls(
             serial=serial,
-            run_dir=run_dir,
+            trace_dir=trace_dir,
             adb=adb,
             safety=safety or SafetyGateway(),
-            run_id=run_id,
+            trace_id=trace_id,
+            traces_root=root,
+            thread_id=thread_id,
         )
 
-    def begin_run(self, *, runs_root: Path | str | None = None) -> dict[str, Any]:
-        """Open a fresh run_id/run_dir for the next android_run / plan.
+    def begin_trace(self, *, traces_root: Path | str | None = None) -> dict[str, Any]:
+        """Open a fresh trace_id/trace_dir for the next android_run / plan.
 
         Keeps the ADB connection, safety gateway, and last observe cache so a
         warm resume does not force-stop the app. Prevents Host cost_report from
         accumulating prior MCP tasks that shared one long-lived session.
         """
-        root = Path(runs_root) if runs_root is not None else self.run_dir.parent
-        root.mkdir(parents=True, exist_ok=True)
-        run_id = time.strftime("%Y%m%d-%H%M%S") + "-" + uuid.uuid4().hex[:6]
-        run_dir = root / run_id
-        run_dir.mkdir(parents=True, exist_ok=True)
-        self.run_id = run_id
-        self.run_dir = run_dir
+        if traces_root is not None:
+            self.traces_root = Path(traces_root)
+        trace_id = new_trace_id()
+        trace_dir = trace_dir_for(self.traces_root, self.thread_id, trace_id)
+        trace_dir.mkdir(parents=True, exist_ok=True)
+        self.trace_id = trace_id
+        self.trace_dir = trace_dir
         self.step = 0
         self._journal = []
+        # journal.jsonl keeps its legacy field names until AP8.
         self.disarm_orchestration_gate(reason="begin_run")
-        self.log_event({"event": "begin_run", "run_id": run_id, "run_dir": str(run_dir)})
+        self.log_event({"event": "begin_run", "run_id": trace_id, "run_dir": str(trace_dir)})
         self._refresh_fingerprint()
-        return {"run_id": run_id, "run_dir": str(run_dir)}
+        return {"trace_id": trace_id, "trace_dir": str(trace_dir)}
+
+    # Legacy aliases for the paused og channel only.
+    @property
+    def run_id(self) -> str:
+        return self.trace_id
+
+    @property
+    def run_dir(self) -> Path:
+        return self.trace_dir
+
+    def begin_run(self, *, runs_root: Path | str | None = None) -> dict[str, Any]:
+        out = self.begin_trace(traces_root=runs_root)
+        return {"run_id": out["trace_id"], "run_dir": out["trace_dir"]}
 
     def _refresh_fingerprint(self) -> None:
         """Read wm size/density for this run and journal it (2i).
@@ -175,7 +213,7 @@ class DeviceSession:
         )
 
     def note_android_run_begin(self) -> None:
-        """Call at every ``android_run`` start (including ``new_run=False`` stages)."""
+        """Call at every ``android_run`` start (including ``new_trace=False`` stages)."""
         self.disarm_orchestration_gate(reason="android_run_begin")
 
     def note_android_run_terminal(self, status: str) -> None:
@@ -241,8 +279,8 @@ class DeviceSession:
             "android_release": state,
             "foreground": fg,
             "fingerprint": fp_out,
-            "run_dir": str(self.run_dir),
-            "run_id": self.run_id,
+            "trace_dir": str(self.trace_dir),
+            "trace_id": self.trace_id,
             "error": err or None,
         }
 
@@ -342,7 +380,7 @@ class DeviceSession:
             def _once():
                 return capture_observation(
                     self.adb,
-                    self.run_dir,
+                    self.trace_dir,
                     self.step,
                     capture_frame=self._capture_frame,
                     mode=m,  # type: ignore[arg-type]
@@ -371,7 +409,7 @@ class DeviceSession:
         if requested == "u2":
             try:
                 obs = self._u2_backend().capture(
-                    self.run_dir,
+                    self.trace_dir,
                     self.step,
                     mode=mode,  # type: ignore[arg-type]
                     fallback_size=fallback,
@@ -462,8 +500,8 @@ class DeviceSession:
                 str(n.get("text") or n.get("desc") or "") for n in nodes
             )
         )
-        shot_path = str(self.run_dir / obs.screenshot) if obs.screenshot else ""
-        xml_path = str(self.run_dir / obs.xml_path) if obs.xml_path else ""
+        shot_path = str(self.trace_dir / obs.screenshot) if obs.screenshot else ""
+        xml_path = str(self.trace_dir / obs.xml_path) if obs.xml_path else ""
         breakdown = {
             "capture_mode": obs.capture_mode,
             "screenshot_ms": int(obs.screenshot_ms),
@@ -772,7 +810,7 @@ class DeviceSession:
                     }
                 )
         if self.last_size == (0, 0):
-            shot = self.run_dir / f"size-{self.step or 0}.png"
+            shot = self.trace_dir / f"size-{self.step or 0}.png"
             try:
                 self.last_size = self.adb.screenshot(shot)
             except Exception as exc:  # noqa: BLE001
@@ -810,7 +848,7 @@ class DeviceSession:
             return out
         w, h = self.last_size
         if w <= 0 or h <= 0:
-            shot = self.run_dir / f"size-{self.step}.png"
+            shot = self.trace_dir / f"size-{self.step}.png"
             w, h = self.adb.screenshot(shot)
             self.last_size = (w, h)
         # Map pixel-less normalized actions: for type/key use as-is.
@@ -900,14 +938,14 @@ class DeviceSession:
         return out
 
     def _log(self, row: dict[str, Any]) -> None:
-        row = {"ts_ms": _now_ms(), "run_id": self.run_id, **row}
+        row = {"ts_ms": _now_ms(), "run_id": self.trace_id, **row}
         self._journal.append(row)
-        path = self.run_dir / "journal.jsonl"
+        path = self.trace_dir / LEGACY_JOURNAL
         with path.open("a", encoding="utf-8") as fh:
             fh.write(json.dumps(row, ensure_ascii=False) + "\n")
 
     def journal_tail(self, n: int = 20) -> list[dict[str, Any]]:
-        return self._journal[-n:]
+        return [normalize_legacy_row(row) for row in self._journal[-n:]]
 
     def log_event(self, row: dict[str, Any]) -> None:
         """Public journal append for higher-level loops (android_run).

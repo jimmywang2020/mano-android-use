@@ -20,7 +20,8 @@ def main(argv: list[str] | None = None) -> int:
 
     parser = argparse.ArgumentParser(prog="mau", description="mano-android-use CLI")
     parser.add_argument("--serial", default=os.getenv("MANO_DEVICE_SERIAL", ""))
-    parser.add_argument("--runs", default=os.getenv("MAU_RUNS_DIR", "runs"))
+    parser.add_argument("--traces", default="", help="Traces root (default: MAU_TRACES_DIR or traces)")
+    parser.add_argument("--runs", default="", help="Deprecated: legacy runs root; new traces go beside it")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
     sub.add_parser("doctor", help="Check adb + device")
@@ -178,13 +179,13 @@ def main(argv: list[str] | None = None) -> int:
     p_plan.add_argument("--model", default=os.getenv("MAU_GROUNDER_MODEL", ""))
     p_trace = sub.add_parser(
         "trace",
-        help="Summarize android_run step timings/tokens from runs/<id> (trace.json / journal)",
+        help="Summarize android_run step timings/tokens from a trace dir (trace.json / journal)",
     )
     p_trace.add_argument(
         "target",
         nargs="?",
         default="",
-        help="Run dir, trace.json, or journal.jsonl (default: newest under --runs)",
+        help="trace_id, trace dir, trace.json, or journal.jsonl (default: newest trace)",
     )
     p_trace.add_argument(
         "--json",
@@ -194,13 +195,13 @@ def main(argv: list[str] | None = None) -> int:
     )
     p_kpi = sub.add_parser(
         "kpi",
-        help="Anti-redo KPIs (guard_noop / redo_same_act_class / l0_share) from runs/<id>",
+        help="Anti-redo KPIs (guard_noop / redo_same_act_class / l0_share) from a trace dir",
     )
     p_kpi.add_argument(
         "target",
         nargs="?",
         default="",
-        help="Run dir, trace.json, or journal.jsonl (default: newest under --runs)",
+        help="trace_id, trace dir, trace.json, or journal.jsonl (default: newest trace)",
     )
     p_kpi.add_argument(
         "--json",
@@ -209,14 +210,15 @@ def main(argv: list[str] | None = None) -> int:
         help="Print KPI JSON instead of a table",
     )
     p_resume = sub.add_parser(
-        "resume-from-run",
+        "resume-from-trace",
+        aliases=["resume-from-run"],
         help="Phase O4: draft TaskState/ResumeSpec from journal after lost MCP (-32001)",
     )
     p_resume.add_argument(
         "target",
         nargs="?",
         default="",
-        help="Run dir or journal.jsonl (default: newest under --runs)",
+        help="trace_id, trace dir, or journal.jsonl (default: newest trace)",
     )
     p_resume.add_argument(
         "--slots",
@@ -311,6 +313,15 @@ def main(argv: list[str] | None = None) -> int:
     )
 
     args = parser.parse_args(argv)
+    from .tracing import resolve_legacy_root, resolve_traces_root, traces_root_beside
+
+    if args.traces:
+        traces_root = args.traces
+    elif args.runs:
+        traces_root = traces_root_beside(args.runs)
+    else:
+        traces_root = resolve_traces_root()
+    legacy_root = args.runs if args.runs else resolve_legacy_root(traces_root)
 
     # Read-only: no device session required.
     if args.cmd == "trace":
@@ -318,8 +329,8 @@ def main(argv: list[str] | None = None) -> int:
         from .trace_report import format_trace_table, load_trace, resolve_trace_target
 
         try:
-            run_dir = resolve_trace_target(args.target or None, runs_root=args.runs)
-            doc = load_trace(run_dir)
+            trace_dir = resolve_trace_target(args.target or None, traces_root=traces_root, legacy_root=legacy_root)
+            doc = load_trace(trace_dir)
         except FileNotFoundError as exc:
             _print({"ok": False, "code": "TRACE_NOT_FOUND", "reason": str(exc)})
             return 1
@@ -338,23 +349,24 @@ def main(argv: list[str] | None = None) -> int:
         from .trace_report import load_trace, resolve_trace_target
 
         try:
-            run_dir = resolve_trace_target(args.target or None, runs_root=args.runs)
-            doc = load_trace(run_dir)
+            trace_dir = resolve_trace_target(args.target or None, traces_root=traces_root, legacy_root=legacy_root)
+            doc = load_trace(trace_dir)
         except FileNotFoundError as exc:
             _print({"ok": False, "code": "TRACE_NOT_FOUND", "reason": str(exc)})
             return 1
         kpis = kpis_from_spans(list(doc.get("steps") or []))
         if args.as_json:
-            _print({"run_dir": str(run_dir), "kpis": kpis})
+            _print({"trace_dir": str(trace_dir), "kpis": kpis})
         else:
             print(format_kpi_table(kpis))
         return 0
-    if args.cmd == "resume-from-run":
-        from .resume_from_run import resume_from_run
+    if args.cmd in {"resume-from-trace", "resume-from-run"}:
+        from .resume_from_trace import resume_from_trace
 
-        out = resume_from_run(
+        out = resume_from_trace(
             args.target or None,
-            runs_root=args.runs,
+            traces_root=traces_root,
+            legacy_root=legacy_root,
             slots_path=args.slots or None,
             goal=args.goal or "",
         )
@@ -389,7 +401,7 @@ def main(argv: list[str] | None = None) -> int:
     from .session import DeviceSession
 
     try:
-        session = DeviceSession.open(args.serial or None, runs_root=args.runs)
+        session = DeviceSession.open(args.serial or None, traces_root=traces_root)
     except ManoError as exc:
         _print({"ok": False, "code": "SESSION_ERROR", "reason": str(exc)})
         return 1

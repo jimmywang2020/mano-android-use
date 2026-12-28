@@ -183,7 +183,7 @@ def kpis_from_spans(spans: list[dict[str, Any]] | None) -> dict[str, Any]:
     host_loop_denom = run_steps + l0_steps + propose_steps
     l0_share = round(100.0 * l0_steps / host_loop_denom, 1) if host_loop_denom else 0.0
     # Count android_run rounds ≈ distinct run stops not available on spans alone;
-    # use presence of android_run_step as one round when only one run_dir.
+    # use presence of android_run_step as one round when only one trace_dir.
     return {
         "android_run_rounds": 1 if run_steps else 0,
         "android_run_steps": run_steps,

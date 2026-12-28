@@ -22,11 +22,11 @@ from mano_android_use.trace_report import EVENT_STEP, load_step_spans, load_trac
 
 
 class _FakeSession:
-    def __init__(self, *, awake: bool = True, run_dir: Path | None = None):
-        self.run_id = "test-run"
-        self.run_dir = Path(run_dir) if run_dir else Path("/tmp/mau-test-run")
-        self.run_dir.mkdir(parents=True, exist_ok=True)
-        self._begin_run_calls = 0
+    def __init__(self, *, awake: bool = True, trace_dir: Path | None = None):
+        self.trace_id = "test-run"
+        self.trace_dir = Path(trace_dir) if trace_dir else Path("/tmp/mau-test-run")
+        self.trace_dir.mkdir(parents=True, exist_ok=True)
+        self._begin_trace_calls = 0
         self.last_size = (1000, 1000)
         self.last_xml = "<hierarchy/>"
         self.last_package = "app.demo"
@@ -44,13 +44,13 @@ class _FakeSession:
             {"text": "搜索", "desc": "", "bounds": [0, 0, 10, 10]},
             {"text": "更多", "desc": "", "bounds": [0, 0, 10, 10]},
         ]
-        self._shot = self.run_dir / "fake-shot.png"
+        self._shot = self.trace_dir / "fake-shot.png"
         if not self._shot.is_file():
             self._shot.write_bytes(b"PNG")
 
-    def begin_run(self, *, runs_root=None):
-        self._begin_run_calls += 1
-        return {"run_id": self.run_id, "run_dir": str(self.run_dir)}
+    def begin_trace(self, *, traces_root=None):
+        self._begin_trace_calls += 1
+        return {"trace_id": self.trace_id, "trace_dir": str(self.trace_dir)}
 
     def ensure_awake(self, *, auto_wake: bool = True):
         return {"awake": self._awake, "wakefulness": "Awake" if self._awake else "Asleep", "ok": True, "woke": False}
@@ -161,9 +161,9 @@ class _FakeSession:
 
     def log_event(self, row):
         self._events.append(row)
-        path = self.run_dir / "journal.jsonl"
+        path = self.trace_dir / "journal.jsonl"
         with path.open("a", encoding="utf-8") as fh:
-            fh.write(json.dumps({"run_id": self.run_id, **row}, ensure_ascii=False) + "\n")
+            fh.write(json.dumps({"run_id": self.trace_id, **row}, ensure_ascii=False) + "\n")
 
 
 def test_empty_goal():
@@ -356,7 +356,7 @@ def test_terminate_success(monkeypatch):
 
 
 def test_step_timing_and_trace_json(monkeypatch, tmp_path: Path):
-    session = _FakeSession(run_dir=tmp_path)
+    session = _FakeSession(trace_dir=tmp_path)
 
     class _G:
         model = "fake-model"
@@ -404,7 +404,7 @@ def test_step_timing_and_trace_json(monkeypatch, tmp_path: Path):
 
 
 def test_wall_budget_returns_time_budget(monkeypatch, tmp_path: Path):
-    session = _FakeSession(run_dir=tmp_path)
+    session = _FakeSession(trace_dir=tmp_path)
     real_observe = session.observe
 
     def _slow_observe(
@@ -565,7 +565,7 @@ def test_c_goal_hint_hits_history_chip_not_hot_search_chip():
 
 
 def test_tree_shortcut_skips_grounder(monkeypatch, tmp_path: Path):
-    session = _FakeSession(run_dir=tmp_path)
+    session = _FakeSession(trace_dir=tmp_path)
     session._find_hits = [
         {"text": "设置", "center": [120, 340], "clickable": True},
     ]
@@ -659,7 +659,7 @@ def test_tree_shortcut_skips_grounder(monkeypatch, tmp_path: Path):
 
 def test_tree_shortcut_no_screen_change_falls_through_to_vlm(monkeypatch, tmp_path: Path):
     """Phase P3: shortcut tap that leaves the same screen sig → VLM same step."""
-    session = _FakeSession(run_dir=tmp_path)
+    session = _FakeSession(trace_dir=tmp_path)
     # Default FakeSession.tap does not mutate screen → post-verify miss.
     session._find_hits = [
         {"text": "设置", "center": [120, 340], "clickable": True},
@@ -701,7 +701,7 @@ def test_tree_shortcut_no_screen_change_falls_through_to_vlm(monkeypatch, tmp_pa
 def test_tree_shortcut_miss_refreshes_screenshot_before_vlm(monkeypatch, tmp_path: Path):
     """f3 regression: a shortcut tap that closed an (unseen-by-tree) sheet looked like
     'no change'; the VLM then acted on the pre-tap screenshot. It must get a fresh one."""
-    session = _FakeSession(run_dir=tmp_path)
+    session = _FakeSession(trace_dir=tmp_path)
     session._find_hits = [{"text": "设置", "center": [120, 340], "clickable": True}]
     order: list[str] = []
     real_observe = session.observe
@@ -788,7 +788,7 @@ def test_tree_is_sparse():
 
 def test_vlm_path_uses_single_full_observe(monkeypatch, tmp_path: Path):
     """android_run pays one full observe per step; no tree→full upgrade tax."""
-    session = _FakeSession(run_dir=tmp_path)
+    session = _FakeSession(trace_dir=tmp_path)
 
     class _G:
         model = "fake"
@@ -819,7 +819,7 @@ def test_vlm_path_uses_single_full_observe(monkeypatch, tmp_path: Path):
 
 def test_sparse_tree_still_vlm_with_full(monkeypatch, tmp_path: Path):
     """Empty a11y does not block VLM when every step already has a full PNG."""
-    session = _FakeSession(run_dir=tmp_path)
+    session = _FakeSession(trace_dir=tmp_path)
     session._tree_nodes = []
 
     class _G:
@@ -845,7 +845,7 @@ def test_sparse_tree_still_vlm_with_full(monkeypatch, tmp_path: Path):
 
 def test_tree_shortcut_still_uses_full_observe(monkeypatch, tmp_path: Path):
     """tree_shortcut skips VLM but still uses the step's full capture (XML+PNG)."""
-    session = _FakeSession(run_dir=tmp_path)
+    session = _FakeSession(trace_dir=tmp_path)
     session._find_hits = [{"text": "设置", "center": [1, 2], "clickable": True}]
 
     class _G:
@@ -928,7 +928,7 @@ def test_tree_shortcut_still_uses_full_observe(monkeypatch, tmp_path: Path):
 
 def test_type_grace_skips_unchanged_back(monkeypatch, tmp_path: Path):
     """After type, same screen signature must not trigger BACK recover."""
-    session = _FakeSession(run_dir=tmp_path)
+    session = _FakeSession(trace_dir=tmp_path)
     n = {"i": 0}
 
     class _G:
@@ -967,7 +967,7 @@ def test_type_grace_skips_unchanged_back(monkeypatch, tmp_path: Path):
 
 def test_click_grace_skips_unchanged_back(monkeypatch, tmp_path: Path):
     """After click, same screen signature must not trigger BACK recover."""
-    session = _FakeSession(run_dir=tmp_path)
+    session = _FakeSession(trace_dir=tmp_path)
     session._mutate_screen_on_tap = True
     n = {"i": 0}
 
@@ -1008,7 +1008,7 @@ def test_click_grace_skips_unchanged_back(monkeypatch, tmp_path: Path):
 
 
 def test_package_defaults_to_warm_launch(monkeypatch, tmp_path: Path):
-    session = _FakeSession(run_dir=tmp_path)
+    session = _FakeSession(trace_dir=tmp_path)
 
     class _G:
         model = "fake"
@@ -1034,7 +1034,7 @@ def test_package_defaults_to_warm_launch(monkeypatch, tmp_path: Path):
     assert res.status in {TERMINAL_OK, TERMINAL_STUCK, "BUDGET_EXCEEDED"}
     assert session._launches == [{"package": "com.sankuai.meituan", "cold": False}]
 
-    session2 = _FakeSession(run_dir=tmp_path / "cold")
+    session2 = _FakeSession(trace_dir=tmp_path / "cold")
     monkeypatch.setattr("mano_android_use.run_loop.Grounder", lambda model=None: _G())
     res2 = android_run(
         session2,
@@ -1050,7 +1050,7 @@ def test_package_defaults_to_warm_launch(monkeypatch, tmp_path: Path):
 
 def test_wrong_package_after_launch_early_stuck(monkeypatch, tmp_path: Path):
     """Phase U3: cold launch landing on SMS must STUCK before burning BUDGET."""
-    session = _FakeSession(run_dir=tmp_path)
+    session = _FakeSession(trace_dir=tmp_path)
 
     def _launch_wrong(package: str, *, cold: bool = False):
         session._launches = getattr(session, "_launches", [])
@@ -1096,7 +1096,7 @@ def test_wrong_package_after_launch_early_stuck(monkeypatch, tmp_path: Path):
 
 
 def test_click_missing_pixel_skips_not_error(monkeypatch, tmp_path: Path):
-    session = _FakeSession(run_dir=tmp_path)
+    session = _FakeSession(trace_dir=tmp_path)
     n = {"i": 0}
 
     class _G:
@@ -1117,11 +1117,11 @@ def test_click_missing_pixel_skips_not_error(monkeypatch, tmp_path: Path):
     res = android_run(session, "recover after bad click", max_steps=5, stuck_same_summary=0)
     assert res.status in {TERMINAL_OK, TERMINAL_STUCK, "BUDGET_EXCEEDED"}
     assert any(h.get("action_skipped") for h in res.history)
-    assert session._begin_run_calls == 1
+    assert session._begin_trace_calls == 1
 
 
 def test_cost_report_scoped_to_history_not_prior_journal(monkeypatch, tmp_path: Path):
-    session = _FakeSession(run_dir=tmp_path)
+    session = _FakeSession(trace_dir=tmp_path)
     # Poison journal with a prior span that must not enter this call's cost_report.
     session.log_event(
         {
@@ -1213,8 +1213,8 @@ def test_build_and_merge_task_patch():
     patch = build_task_patch(
         status="TIME_BUDGET",
         goal="查价",
-        run_id="r1",
-        run_dir="runs/r1",
+        trace_id="r1",
+        trace_dir="runs/r1",
         progress={"opened_app": True},
         screen_digest={
             "package": "com.demo",
@@ -1248,7 +1248,7 @@ def test_context_guess_surface_list_chrome():
 
 
 def test_initial_progress_seeds_run(monkeypatch, tmp_path: Path):
-    session = _FakeSession(run_dir=tmp_path)
+    session = _FakeSession(trace_dir=tmp_path)
     session._summary = "package=app.demo; labels=[一口价, 未拼成]"
     session.last_xml = (
         '<hierarchy><node package="app.demo" text="一口价" bounds="[0,900][1080,1000]"/>'
@@ -1271,7 +1271,7 @@ def test_initial_progress_seeds_run(monkeypatch, tmp_path: Path):
         stuck_same_summary=0,
         success_check=SuccessCheck(labels_any=["一口价"]),
         initial_progress={"opened_app": True},
-        new_run=False,
+        new_trace=False,
     )
     assert res.status in {TERMINAL_OK, TERMINAL_STUCK, "BUDGET_EXCEEDED"}
     assert res.progress and res.progress.get("opened_app") is True
@@ -1282,7 +1282,7 @@ def test_no_progress_is_a_warning_by_default_and_the_run_continues(
     monkeypatch, tmp_path: Path
 ):
     """Baseline replay: taps that cannot grow the cart must not end the run at K=3."""
-    session = _FakeSession(run_dir=tmp_path)
+    session = _FakeSession(trace_dir=tmp_path)
     session._summary = "package=app.demo; labels=[商品评价,本店推荐,详情]"
     session.last_xml = (
         '<hierarchy><node package="app.demo" text="商品评价" bounds="[0,900][1080,1000]"/>'
@@ -1316,7 +1316,7 @@ def test_no_progress_is_a_warning_by_default_and_the_run_continues(
 @pytest.mark.parametrize("auto_back", [False, True])
 def test_no_progress_early_stuck_before_budget(monkeypatch, tmp_path: Path, auto_back):
     """Q4r3-like: cart stage keeps clicking without cart bump → STUCK no_progress."""
-    session = _FakeSession(run_dir=tmp_path)
+    session = _FakeSession(trace_dir=tmp_path)
     session._summary = "package=app.demo; labels=[商品评价,本店推荐,详情]"
     session.last_xml = (
         '<hierarchy><node package="app.demo" text="商品评价" bounds="[0,900][1080,1000]"/>'
@@ -1379,7 +1379,7 @@ def test_no_progress_early_stuck_before_budget(monkeypatch, tmp_path: Path, auto
 
 @pytest.mark.parametrize("auto_back", [False, True])
 def test_wrong_context_early_stuck(monkeypatch, tmp_path: Path, auto_back):
-    session = _FakeSession(run_dir=tmp_path)
+    session = _FakeSession(trace_dir=tmp_path)
     session._summary = "package=app.demo; labels=[商品评价,本店推荐]"
     session.last_xml = (
         '<hierarchy><node package="app.demo" text="商品评价" bounds="[0,900][1080,1000]"/>'

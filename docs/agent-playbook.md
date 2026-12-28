@@ -28,7 +28,7 @@ ready → (launch_app | android_run package=…) → short android_run × N
 | One-shot UI goal | **`android_run`** (+ optional `success_check`) |
 | Long / multi-stage **in Cursor** | **N× short `android_run`** via SlotSpec (`host_slots` / `docs/examples/slots/`) |
 | Long job **CLI** or already-short plan | `mau run-plan` / MCP `android_run_plan` (each stage still ~90s soft budget) |
-| Debug journal / lost MCP | `journal_tail` (+ Phase O `resume_from_run` when available) |
+| Debug journal / lost MCP | `journal_tail` (+ Phase O `resume_from_trace` when available) |
 
 Do **not** chain `propose_action` → `tap` (or `propose_action(execute=true)`) as the main loop.
 That duplicates mau’s B-path and causes long Host round-trips / empty spinning.
@@ -131,14 +131,14 @@ Host times out empty.
 ### Lost MCP response (`-32001` / empty timeout) — rebuild then ResumeSpec
 
 When Cursor kills the tool call, mau on-device may **still finish** the current loop and write
-`runs/<id>/journal.jsonl`. There is **no** `task_patch` in the Host chat — you must rebuild.
+`traces/<thread_id>/<trace_id>/journal.jsonl`. There is **no** `task_patch` in the Host chat — you must rebuild.
 
 **Do this in order (Meituan dual-drink example):**
 
 1. **Locate checkpoint**  
-   - Prefer MCP/CLI **`resume_from_run`** (optional `slots_path` for dual-drink slots) →
+   - Prefer MCP/CLI **`resume_from_trace`** (optional `slots_path` for dual-drink slots) →
      `draft_progress` + `mcp_hint` + `warnings` / `needs_confirm`.  
-   - Fallback: `journal_tail(n=30)` or newest `runs/<id>/journal.jsonl` + last
+   - Fallback: `journal_tail(n=30)` or newest `traces/<thread_id>/<trace_id>/journal.jsonl` + last
      `step-*.png` / grep XML for `已添加` / `去结算`.
 2. **Semantic status (not “GOAL count”)**  
    - Trust `draft_progress.world.cart_count` only when warnings say it came from a11y;
@@ -239,9 +239,9 @@ progress = on_done(progress, slot)              # AG: requires_verify → pendin
 After runs, check anti-redo health (also embedded in `cost_report.kpis` / narrative):
 
 ```bash
-uv run mau kpi runs/<id>          # table
-uv run mau kpi runs/<id> --json
-uv run mau trace runs/<id>        # timings + KPI block
+uv run mau kpi traces/<thread_id>/<trace_id>          # table
+uv run mau kpi traces/<thread_id>/<trace_id> --json
+uv run mau trace traces/<thread_id>/<trace_id>        # timings + KPI block
 ```
 
 | KPI | Meaning (lower/higher) |
@@ -250,7 +250,7 @@ uv run mau trace runs/<id>        # timings + KPI block
 | `guard_noop` / `guard_deny` | Guard short-circuits → **noop>0** after Host seeded `world`/`policy` is healthy |
 | `acquire_after_cart` | Acquire taps after cart evidence → want **low** (verify-via-add smell) |
 | `l0_as_main_loop_share_pct` | L0 spans vs android_run → want **low** (Host not driving with L0) |
-| `android_run_rounds` | Per run_dir ≈1; Host session sum of short MCP rounds |
+| `android_run_rounds` | Per trace_dir ≈1; Host session sum of short MCP rounds |
 
 ### Guard (M2, shared tree_shortcut + VLM)
 
@@ -412,14 +412,14 @@ port change, **Reload MCP** (optional: bump `MCP_REV` if Cursor’s tool cache l
 | `per_step` / `stages` | Per loop step or per plan stage |
 
 Journal span events: `android_run_step` (main KPI), plus bypass `propose_step` / `l0_step`.
-`mau trace` shows the whole run_dir journal (including later L0/propose) with a `via` column.
+`mau trace` shows the whole trace_dir journal (including later L0/propose) with a `via` column.
 `android_run` internal taps do **not** emit duplicate `l0_step`.
 
 Host must report totals + which phase dominated after each run (no separate UI needed).
 
-Each MCP `android_run` / `android_run_plan` starts a **fresh `run_id`/`run_dir`**
-(`begin_run`); `cost_report` is computed from **that call’s history**, so prior tasks
-on the same long-lived session do not inflate totals. Plan stages share one run_dir
+Each MCP `android_run` / `android_run_plan` starts a **fresh `trace_id`/`trace_dir`**
+(`begin_trace`); `cost_report` is computed from **that call’s history**, so prior tasks
+on the same long-lived session do not inflate totals. Plan stages share one trace_dir
 but each stage’s `cost_report` stays stage-scoped; plan rollup sums stages.
 
 Malformed VLM actions (e.g. `click` without coordinates) are **skipped and retried**,

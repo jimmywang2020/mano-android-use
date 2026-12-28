@@ -85,7 +85,7 @@ class CaptureBundle:
 
 
 class U2ObserveBackend:
-    """uiautomator2 HTTP observe: screenshot + dump_hierarchy → run_dir files."""
+    """uiautomator2 HTTP observe: screenshot + dump_hierarchy → trace_dir files."""
 
     def __init__(self, serial: str):
         self.serial = serial
@@ -134,7 +134,7 @@ class U2ObserveBackend:
 
     def capture(
         self,
-        run_dir: Path,
+        trace_dir: Path,
         step: int,
         *,
         mode: CaptureMode = "full",
@@ -144,8 +144,8 @@ class U2ObserveBackend:
             mode = "full"
         want_shot = mode in {"full", "shot"}
         want_xml = mode in {"full", "tree"}
-        run_dir = Path(run_dir)
-        run_dir.mkdir(parents=True, exist_ok=True)
+        trace_dir = Path(trace_dir)
+        trace_dir.mkdir(parents=True, exist_ok=True)
 
         d = self.connect()
         t0 = _now_ms()
@@ -167,7 +167,7 @@ class U2ObserveBackend:
         if want_shot:
             shot_started = _now_ms()
             img = d.screenshot()
-            shot_path = run_dir / f"step-{step:02d}.png"
+            shot_path = trace_dir / f"step-{step:02d}.png"
             img.save(str(shot_path), format="PNG")
             shot_finished = _now_ms()
             shot_name = shot_path.name
@@ -179,7 +179,7 @@ class U2ObserveBackend:
             xml_started = _now_ms()
             xml = d.dump_hierarchy() or ""
             xml_finished = _now_ms()
-            xml_path = run_dir / f"step-{step:02d}.xml"
+            xml_path = trace_dir / f"step-{step:02d}.xml"
             xml_path.write_text(xml, encoding="utf-8")
             xml_name = xml_path.name
 

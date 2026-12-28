@@ -28,15 +28,15 @@ def _session(fg: str = "com.app") -> DeviceSession:
     adb = _Adb(fg=fg)
     return DeviceSession(
         serial="test",
-        run_dir=Path("/tmp/mau-launch-test"),
+        trace_dir=Path("/tmp/mau-launch-test"),
         adb=adb,  # type: ignore[arg-type]
-        run_id="t",
+        trace_id="t",
     )
 
 
 def test_warm_skips_when_already_foreground(tmp_path: Path):
     s = _session(fg="com.target")
-    s.run_dir = tmp_path
+    s.trace_dir = tmp_path
     out = s.launch("com.target", cold=False)
     assert out["mode"] == "already_foreground"
     assert s.adb.calls == []  # type: ignore[attr-defined]
@@ -44,7 +44,7 @@ def test_warm_skips_when_already_foreground(tmp_path: Path):
 
 def test_warm_monkey_without_force_stop(tmp_path: Path):
     s = _session(fg="com.other")
-    s.run_dir = tmp_path
+    s.trace_dir = tmp_path
     out = s.launch("com.target", cold=False)
     assert out["mode"] == "warm"
     assert ("cold_start", "com.target") not in s.adb.calls  # type: ignore[attr-defined]
@@ -53,7 +53,7 @@ def test_warm_monkey_without_force_stop(tmp_path: Path):
 
 def test_cold_force_stops(tmp_path: Path):
     s = _session(fg="com.target")
-    s.run_dir = tmp_path
+    s.trace_dir = tmp_path
     out = s.launch("com.target", cold=True)
     assert out["mode"] == "cold"
     assert ("cold_start", "com.target") in s.adb.calls  # type: ignore[attr-defined]

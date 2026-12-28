@@ -16,8 +16,8 @@ def test_load_ctrip_plan():
 
 def test_plan_stops_on_stage_failure(monkeypatch):
     class _S:
-        run_id = "r"
-        run_dir = Path("/tmp/mau")
+        trace_id = "r"
+        trace_dir = Path("/tmp/mau")
 
     calls: list[str] = []
 
@@ -29,8 +29,8 @@ def test_plan_stops_on_stage_failure(monkeypatch):
                 goal=goal,
                 steps=1,
                 model="fake",
-                run_id="r",
-                run_dir="/tmp",
+                trace_id="r",
+                trace_dir="/tmp",
                 reason="ok",
                 last_summary="summary-A",
                 package="app.demo",
@@ -52,8 +52,8 @@ def test_plan_stops_on_stage_failure(monkeypatch):
             goal=goal,
             steps=2,
             model="fake",
-            run_id="r",
-            run_dir="/tmp",
+            trace_id="r",
+            trace_dir="/tmp",
             reason="stuck",
             last_summary="summary-B",
             package="app.demo",
@@ -90,8 +90,8 @@ def test_plan_stops_on_stage_failure(monkeypatch):
 
 def test_plan_injects_continuity_context(monkeypatch):
     class _S:
-        run_id = "r"
-        run_dir = Path("/tmp/mau")
+        trace_id = "r"
+        trace_dir = Path("/tmp/mau")
 
     contexts: list[str] = []
     seeds: list[dict] = []
@@ -106,8 +106,8 @@ def test_plan_injects_continuity_context(monkeypatch):
             goal=goal,
             steps=1,
             model="fake",
-            run_id="r",
-            run_dir="/tmp",
+            trace_id="r",
+            trace_dir="/tmp",
             reason="ok",
             last_summary=f"sum-{n}",
             package="ctrip.android.view",
@@ -161,8 +161,8 @@ def test_plan_state_prompt_rules():
 
 def test_plan_stops_on_time_budget_with_continue_hint(monkeypatch):
     class _S:
-        run_id = "r"
-        run_dir = Path("/tmp/mau")
+        trace_id = "r"
+        trace_dir = Path("/tmp/mau")
 
     budgets: list[int] = []
 
@@ -174,8 +174,8 @@ def test_plan_stops_on_time_budget_with_continue_hint(monkeypatch):
                 goal=goal,
                 steps=1,
                 model="fake",
-                run_id="r",
-                run_dir="/tmp",
+                trace_id="r",
+                trace_dir="/tmp",
                 reason="ok",
                 last_summary="sum-A",
                 package="app.demo",
@@ -197,8 +197,8 @@ def test_plan_stops_on_time_budget_with_continue_hint(monkeypatch):
             goal=goal,
             steps=2,
             model="fake",
-            run_id="r",
-            run_dir="/tmp",
+            trace_id="r",
+            trace_dir="/tmp",
             reason="wall_budget_ms=90000",
             last_summary="sum-B",
             package="app.demo",

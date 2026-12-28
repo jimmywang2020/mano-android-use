@@ -74,7 +74,7 @@ def test_aggregate_and_load_from_journal(tmp_path: Path):
 
     doc = write_trace(
         tmp_path,
-        run_id="r1",
+        trace_id="r1",
         goal="g",
         status="GOAL_REACHED",
         model="m",
@@ -82,7 +82,7 @@ def test_aggregate_and_load_from_journal(tmp_path: Path):
     assert (tmp_path / "trace.json").is_file()
     assert doc["totals"]["step_ms"] == 46
     loaded = load_trace(tmp_path)
-    assert loaded["run_id"] == "r1"
+    assert loaded["trace_id"] == "r1"
     table = format_trace_table(loaded)
     assert "vlm_ms" in table
     assert "click" in table
@@ -230,7 +230,7 @@ def test_by_via_propose_and_l0_spans(tmp_path: Path):
     assert "by_via" in cr
     assert "bypass" in cr["narrative"].lower() or "L0" in cr["narrative"]
     table = format_trace_table(
-        write_trace(tmp_path, run_id="r", goal="g", status="OK", model="m")
+        write_trace(tmp_path, trace_id="r", goal="g", status="OK", model="m")
     )
     assert "via" in table
     assert "l0_direct" in table
@@ -243,7 +243,7 @@ def test_l0_span_skipped_for_android_run_via(tmp_path: Path):
 
     session = DeviceSession(
         serial="fake",
-        run_dir=tmp_path,
+        trace_dir=tmp_path,
         adb=None,  # type: ignore[arg-type]
     )
     session._log_l0_span_if_direct(action="click", act_ms=9, via=VIA_ANDROID_RUN)
@@ -263,9 +263,9 @@ def test_resolve_trace_target_newest(tmp_path: Path):
     (newer / "journal.jsonl").write_text("{}\n", encoding="utf-8")
     # Ensure newer mtime
     newer.joinpath("marker").write_text("x", encoding="utf-8")
-    got = resolve_trace_target(None, runs_root=tmp_path)
+    got = resolve_trace_target(None, traces_root=tmp_path)
     assert got == newer
-    assert resolve_trace_target(str(newer), runs_root=tmp_path) == newer
+    assert resolve_trace_target(str(newer), traces_root=tmp_path) == newer
     trace = newer / "trace.json"
     trace.write_text("{}", encoding="utf-8")
-    assert resolve_trace_target(str(trace), runs_root=tmp_path) == newer
+    assert resolve_trace_target(str(trace), traces_root=tmp_path) == newer

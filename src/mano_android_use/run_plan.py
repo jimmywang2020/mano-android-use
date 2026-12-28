@@ -134,8 +134,8 @@ class PlanResult:
     stages: list[dict[str, Any]] = field(default_factory=list)
     completed_stage_ids: list[str] = field(default_factory=list)
     failed_stage_id: str | None = None
-    run_id: str = ""
-    run_dir: str = ""
+    trace_id: str = ""
+    trace_dir: str = ""
     reason: str = ""
     plan_state: dict[str, Any] | None = None
     plan_progress: dict[str, Any] | None = None
@@ -149,8 +149,8 @@ class PlanResult:
             "completed_stage_ids": self.completed_stage_ids,
             "failed_stage_id": self.failed_stage_id,
             "reason": self.reason,
-            "run_id": self.run_id,
-            "run_dir": self.run_dir,
+            "trace_id": self.trace_id,
+            "trace_dir": self.trace_dir,
             "stages": self.stages,
         }
         if self.plan_state is not None:
@@ -172,8 +172,8 @@ class PlanResult:
         out["task_patch"] = build_task_patch(
             status=self.status,
             goal=str((self.continue_hint or {}).get("goal") or ""),
-            run_id=self.run_id,
-            run_dir=self.run_dir,
+            trace_id=self.trace_id,
+            trace_dir=self.trace_dir,
             progress=self.plan_progress,
             plan_progress=self.plan_progress,
             screen_digest=digest,
@@ -211,14 +211,14 @@ def android_run_plan(
         return PlanResult(
             status="ERROR",
             plan_id=plan_id,
-            run_id=session.run_id,
-            run_dir=str(session.run_dir),
+            trace_id=session.trace_id,
+            trace_dir=str(session.trace_dir),
             reason="empty stages",
         )
 
-    # One fresh run_dir for the whole plan; stage costs stay history-scoped.
-    if hasattr(session, "begin_run"):
-        session.begin_run()
+    # One fresh trace_dir for the whole plan; stage costs stay history-scoped.
+    if hasattr(session, "begin_trace"):
+        session.begin_trace()
 
     state = PlanState()
     stage_rows: list[dict[str, Any]] = []
@@ -236,7 +236,7 @@ def android_run_plan(
             goal_context=ctx,
             wall_budget_ms=wall_budget_ms,
             tree_hints=list(stage.tree_hints or []),
-            new_run=False,
+            new_trace=False,
             initial_progress=dict(state.progress),
         )
         row = {
@@ -288,8 +288,8 @@ def android_run_plan(
                 stages=stage_rows,
                 completed_stage_ids=list(state.completed_stage_ids),
                 failed_stage_id=stage.id,
-                run_id=session.run_id,
-                run_dir=str(session.run_dir),
+                trace_id=session.trace_id,
+                trace_dir=str(session.trace_dir),
                 reason=f"stage {stage.id} → {result.status}: {result.reason}",
                 plan_state=state.to_dict(),
                 plan_progress=dict(state.progress) if state.progress else None,
@@ -320,8 +320,8 @@ def android_run_plan(
         stages=stage_rows,
         completed_stage_ids=list(state.completed_stage_ids),
         failed_stage_id=None,
-        run_id=session.run_id,
-        run_dir=str(session.run_dir),
+        trace_id=session.trace_id,
+        trace_dir=str(session.trace_dir),
         reason="all stages GOAL_REACHED",
         plan_state=state.to_dict(),
         plan_progress=dict(state.progress) if state.progress else None,

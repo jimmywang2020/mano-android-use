@@ -514,10 +514,10 @@ See [`docs/plan-next.md`](plan-next.md) Phase AI–AO. **Docs confirmed 2026-12-
 
 ## Phase AP — 日志规范化
 
-See [`docs/tracing.md`](tracing.md) and [`docs/plan-next.md`](plan-next.md) Phase AP. **AP0 docs written 2026-12-28. Code not started.** og 不接入。
+See [`docs/tracing.md`](tracing.md) and [`docs/plan-next.md`](plan-next.md) Phase AP. **AP1 done 2026-12-28.** og 不接入。
 
 - [x] **AP0** `docs/tracing.md` + plan-next + 本表骨架
-- [ ] **AP1** 旧 `run_id` 改为 `trace_id`；旧 `runs/` 可读；og 兼容别名
+- [x] **AP1** 旧 `run_id` 改为 `trace_id`；旧 `runs/` 可读；og 兼容别名
 - [ ] **AP2** `tracing.py`：嵌套、异常、上下文隔离、`MAU_TRACE`
 - [ ] **AP3** 每次调用一条 trace；L0 闸不受影响
 - [ ] **AP4** `step` 与设备动作 run；唯一附件文件名
@@ -529,7 +529,8 @@ See [`docs/tracing.md`](tracing.md) and [`docs/plan-next.md`](plan-next.md) Phas
 | Check | Date | Result | Notes |
 |-------|------|--------|-------|
 | AP0 docs | 2026-12-28 | PASS | 规范已写；代码未开工 |
-| AP1–AP5 | — | pending | 最小可用版本；等开工指令 |
+| AP1 | 2026-12-28 | PASS | `test_tracing_layout.py`；`MCP_REV=ap1-trace-id-20261228` |
+| AP2–AP5 | — | pending | 最小可用版本 |
 | AP6–AP8 | — | pending | AP5 之后 |
 
 ## Phase 6 — B-path `android_run(goal)` (no LangGraph)

@@ -241,9 +241,9 @@ def test_continue_hint_context_mismatch():
 
 class _FakeSession:
     def __init__(self, *, summary: str, labels: list[str], xml: str = ""):
-        self.run_id = "ae-test"
-        self.run_dir = Path("/tmp/mau-ae-preflight")
-        self.run_dir.mkdir(parents=True, exist_ok=True)
+        self.trace_id = "ae-test"
+        self.trace_dir = Path("/tmp/mau-ae-preflight")
+        self.trace_dir.mkdir(parents=True, exist_ok=True)
         self.last_xml = xml or (
             "".join(f'<node text="{l}"/>' for l in labels)
         )
@@ -251,7 +251,7 @@ class _FakeSession:
         self._summary = summary
         self._events: list[dict] = []
 
-    def begin_run(self):
+    def begin_trace(self):
         return None
 
     def note_android_run_begin(self):
@@ -264,8 +264,8 @@ class _FakeSession:
         return {
             "summary": self._summary,
             "package": self.last_package,
-            "screenshot_path": str(self.run_dir / "shot.png"),
-            "xml_path": str(self.run_dir / "tree.xml"),
+            "screenshot_path": str(self.trace_dir / "shot.png"),
+            "xml_path": str(self.trace_dir / "tree.xml"),
             "safety": {"allow": True},
             "capture_mode": "full",
         }
@@ -289,7 +289,7 @@ def test_android_run_mismatch_sheet_open_spec(monkeypatch):
         max_steps=4,
         tree_hints=["选规格"],
         success_check={"labels_any": ["已选规格", "份量"]},
-        new_run=True,
+        new_trace=True,
     )
     assert res.status == TERMINAL_CONTEXT_MISMATCH
     assert res.continue_hint is not None

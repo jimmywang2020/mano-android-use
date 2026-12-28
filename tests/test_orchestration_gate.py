@@ -35,9 +35,9 @@ class _Adb:
 def _session(tmp_path: Path) -> DeviceSession:
     return DeviceSession(
         serial="test",
-        run_dir=tmp_path,
+        trace_dir=tmp_path,
         adb=_Adb(),  # type: ignore[arg-type]
-        run_id="t",
+        trace_id="t",
     )
 
 

@@ -80,11 +80,11 @@ def test_session_observe_u2_success(tmp_path: Path, monkeypatch):
     adb.text_backend = None
     session = DeviceSession(
         serial="serial-test",
-        run_dir=tmp_path / "run",
+        trace_dir=tmp_path / "run",
         adb=adb,
-        run_id="test",
+        trace_id="test",
     )
-    session.run_dir.mkdir(parents=True, exist_ok=True)
+    session.trace_dir.mkdir(parents=True, exist_ok=True)
     session._u2 = U2ObserveBackend("serial-test")
     monkeypatch.setattr(session._u2, "connect", lambda: fake_u2)
 
@@ -106,11 +106,11 @@ def test_session_observe_u2_falls_back_to_adb(tmp_path: Path, monkeypatch):
     adb.text_backend = None
     session = DeviceSession(
         serial="serial-test",
-        run_dir=tmp_path / "run",
+        trace_dir=tmp_path / "run",
         adb=adb,
-        run_id="test",
+        trace_id="test",
     )
-    session.run_dir.mkdir(parents=True, exist_ok=True)
+    session.trace_dir.mkdir(parents=True, exist_ok=True)
 
     failing = U2ObserveBackend("serial-test")
 
@@ -120,14 +120,14 @@ def test_session_observe_u2_falls_back_to_adb(tmp_path: Path, monkeypatch):
     monkeypatch.setattr(failing, "capture", _boom)
     session._u2 = failing
 
-    shot = session.run_dir / "step-01.png"
+    shot = session.trace_dir / "step-01.png"
     shot.write_bytes(
         b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01"
         b"\x08\x02\x00\x00\x00\x90wS\xde\x00\x00\x00\x0cIDATx\x9cc\xf8\x0f\x00"
         b"\x01\x01\x01\x00\x18\xdd\x8d\xb4\x00\x00\x00\x00IEND\xaeB`\x82"
     )
 
-    def _fake_capture(adb_obj, run_dir, step, *, capture_frame, mode="full", fallback_size=None):
+    def _fake_capture(adb_obj, trace_dir, step, *, capture_frame, mode="full", fallback_size=None):
         return Observation(
             observation_id="adb1",
             step=step,
@@ -157,7 +157,7 @@ def test_session_observe_u2_falls_back_to_adb(tmp_path: Path, monkeypatch):
     monkeypatch.setattr(
         "mano_android_use.session.capture_observation", _fake_capture
     )
-    (session.run_dir / "step-01.xml").write_text("<hierarchy/>", encoding="utf-8")
+    (session.trace_dir / "step-01.xml").write_text("<hierarchy/>", encoding="utf-8")
 
     out = session.observe(detail="both")
     assert out["observe_backend"] == "u2_fallback_adb"
@@ -175,17 +175,17 @@ def test_session_observe_shot_marks_summary_stale(tmp_path: Path, monkeypatch):
     adb.text_backend = None
     session = DeviceSession(
         serial="serial-test",
-        run_dir=tmp_path / "run",
+        trace_dir=tmp_path / "run",
         adb=adb,
-        run_id="stale-test",
+        trace_id="stale-test",
     )
-    session.run_dir.mkdir(parents=True, exist_ok=True)
+    session.trace_dir.mkdir(parents=True, exist_ok=True)
     session.last_xml = (
         "<hierarchy><node text='瑞幸咖啡(凯达尔' bounds='[0,0][10,10]'/></hierarchy>"
     )
     session.last_package = "com.sankuai.meituan"
 
-    png = session.run_dir / "step-01.png"
+    png = session.trace_dir / "step-01.png"
     png.write_bytes(
         b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01"
         b"\x08\x02\x00\x00\x00\x90wS\xde\x00\x00\x00\x0cIDATx\x9cc\xf8\x0f\x00"
@@ -193,7 +193,7 @@ def test_session_observe_shot_marks_summary_stale(tmp_path: Path, monkeypatch):
     )
 
     def _shot_capture(
-        adb_obj, run_dir, step, *, capture_frame, mode="full", fallback_size=None
+        adb_obj, trace_dir, step, *, capture_frame, mode="full", fallback_size=None
     ):
         return Observation(
             observation_id="shot1",

@@ -44,8 +44,8 @@ def test_type_not_landed_is_retried_not_progress(monkeypatch, tmp_path: Path):
     xml_box = {"v": _XML_EMPTY_BOX}
 
     class _S:
-        run_id = "r"
-        run_dir = tmp_path
+        trace_id = "r"
+        trace_dir = tmp_path
         last_size = (1080, 2400)
         last_xml = _XML_EMPTY_BOX
         last_package = "com.sankuai.meituan"

@@ -27,5 +27,11 @@ fi
 # shellcheck disable=SC1091
 eval "$(bash "$ROOT/scripts/resolve-adb-serial.sh")"
 
-export MAU_RUNS_DIR="${MAU_RUNS_DIR:-$ROOT/runs}"
+if [[ -z "${MAU_TRACES_DIR:-}" ]]; then
+  if [[ -n "${MAU_RUNS_DIR:-}" ]]; then
+    export MAU_TRACES_DIR="$(dirname "$MAU_RUNS_DIR")/traces"
+  else
+    export MAU_TRACES_DIR="$ROOT/traces"
+  fi
+fi
 exec "$MAU_MCP" "$@"

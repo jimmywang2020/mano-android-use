@@ -2,7 +2,7 @@
 
 Measure whether mau skips useless VLM calls while paying **one full observe per
 step** (no tree→full double tax). Same device, same model (`gui-plus-2026-02-26`),
-record `run_id` + `cost_report`. Requires mano **≥ v0.1.3** (`capture_observation`
+record `trace_id` + `cost_report`. Requires mano **≥ v0.1.3** (`capture_observation`
 modes); prefer **≥ v0.1.4** (compressed dump / warm_start).
 
 ## Prep
@@ -33,7 +33,7 @@ Optional baseline (disable gating):
 
 For each run copy:
 
-- `run_id` / `run_dir`
+- `trace_id` / `trace_dir`
 - `status` / `reason`
 - `cost_report.narrative`
 - `cost_report.grounder_calls`, `vlm_skipped`, `by_via`

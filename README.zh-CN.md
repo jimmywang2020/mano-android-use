@@ -173,7 +173,7 @@ https://github.com/user-attachments/assets/66cf9bb2-a2ea-4b70-ae63-5491c6629c1e
 滴滴 recipe：[`docs/recipes/didi.md`](docs/recipes/didi.md)。  
 美团加购 / DONE 证据：[`docs/recipes/meituan.md`](docs/recipes/meituan.md)。  
 Host SlotSpec 薄库：[`docs/examples/slots/`](docs/examples/slots/)（`mano_android_use.host_slots`）。  
-反重做 KPI：`mau kpi [runs/<id>]` / `cost_report.kpis`。  
+反重做 KPI：`mau kpi [trace_id]` / `cost_report.kpis`。  
 生产 plan：[`docs/examples/plans/didi-airport-carpool-vs-special.json`](docs/examples/plans/didi-airport-carpool-vs-special.json)。  
 仅夹具：[`docs/examples/plans/ab-didi-xiangmihu-fare.json`](docs/examples/plans/ab-didi-xiangmihu-fare.json)。
 
@@ -206,9 +206,9 @@ uv run mau run-plan docs/examples/plans/didi-airport-carpool-vs-special.json
 | `mau run "goal"` | **主路径**：有界循环；tree-first + 同屏跳过 VLM |
 | `mau run-plan <plan.json>` | **长任务**：分阶段 A/B/C（跨 stage `plan_progress` OR-merge） |
 | `mau doctor` / `ready` | 设备健康 + tips（`screen`、`text_backend`、`observe_backend`） |
-| `mau trace [runs/<id>]` | 逐步耗时/token 表（`via` + `by_via`）+ KPI 块（`--json`） |
-| `mau kpi [runs/<id>]` | 反重做 KPI（`guard_noop`、`redo_same_act_class`、`l0_share`…） |
-| `mau resume-from-run [runs/<id>]` | MCP 丢包后：从 journal 草稿 TaskState（可选 `--slots`） |
+| `mau trace [trace_id]` | 逐步耗时/token 表（`via` + `by_via`）+ KPI 块（`--json`） |
+| `mau kpi [trace_id]` | 反重做 KPI（`guard_noop`、`redo_same_act_class`、`l0_share`…） |
+| `mau resume-from-trace [trace_id]` | MCP 丢包后：从 journal 草稿 TaskState（可选 `--slots`） |
 | `mau slot-next` | 预览下一 SlotSpec 参数 + find 提示（不碰设备） |
 | `mau explore-list` | 列表滑动直到目标 FOUND 或 ABSENT |
 | `mau verify-cart` | 核对购物车 `sku_keys` / forbid / min_count |
@@ -240,7 +240,7 @@ uv run mau run-plan docs/examples/plans/didi-airport-carpool-vs-special.json
       "args": [],
       "env": {
         "MAU_GROUNDER_MODEL": "gui-plus-2026-02-26",
-        "MAU_RUNS_DIR": "/绝对路径/mano-android-use/runs",
+        "MAU_TRACES_DIR": "/绝对路径/mano-android-use/traces",
         "MCP_REV": "open-source",
         "MAU_OBSERVE_BACKEND": "u2"
       }
@@ -274,7 +274,7 @@ uv run mau run-plan docs/examples/plans/didi-airport-carpool-vs-special.json
 
 | 组 | 工具 |
 |----|------|
-| 选题 / 编排 | `android_run`、`android_run_plan`、`ready`、`doctor`、`launch_app`、`journal_tail`、`resume_from_run`、`slot_peek` |
+| 选题 / 编排 | `android_run`、`android_run_plan`、`ready`、`doctor`、`launch_app`、`journal_tail`、`resume_from_trace`、`slot_peek` |
 | 校验 / 槽位 | `explore_list`、`verify_cart`、`commit_slot` |
 | 纠偏 L0 | `observe`、`find`、`tap`、`swipe`、`type_text`、`press_button` |
 | 调试 | `propose_action`（`execute=true` 已废弃，需 `MAU_ALLOW_PROPOSE_EXECUTE=1`） |

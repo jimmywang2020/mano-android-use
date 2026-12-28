@@ -5,8 +5,8 @@
       "args": [],
       "env": {
         "MAU_GROUNDER_MODEL": "gui-plus-2026-02-26",
-        "MAU_RUNS_DIR": "/ABS/PATH/TO/mano-android-use/runs",
-        "MCP_REV": "ag8-surface-brand-20261215",
+        "MAU_TRACES_DIR": "/ABS/PATH/TO/mano-android-use/traces",
+        "MCP_REV": "ap1-trace-id-20261228",
         "MAU_OBSERVE_BACKEND": "u2"
       }
     }

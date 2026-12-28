@@ -4,7 +4,7 @@
       "command": "bash",
       "args": ["${MAU_REPO}/scripts/mau-mcp-with-mumu.sh"],
       "env": {
-        "MAU_RUNS_DIR": "${MAU_REPO}/runs"
+        "MAU_TRACES_DIR": "${MAU_REPO}/traces"
       }
     }
   }

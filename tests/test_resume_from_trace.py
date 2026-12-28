@@ -1,11 +1,11 @@
-"""Phase O4 resume_from_run — journal draft, never GOAL-count as cart_count."""
+"""Phase O4 resume_from_trace — journal draft, never GOAL-count as cart_count."""
 
 from __future__ import annotations
 
 import json
 from pathlib import Path
 
-from mano_android_use.resume_from_run import resume_from_run
+from mano_android_use.resume_from_trace import resume_from_trace
 
 SLOTS = (
     Path(__file__).resolve().parents[1]
@@ -16,9 +16,9 @@ SLOTS = (
 )
 
 
-def _write_journal(run_dir: Path, rows: list[dict]) -> None:
-    run_dir.mkdir(parents=True, exist_ok=True)
-    path = run_dir / "journal.jsonl"
+def _write_journal(trace_dir: Path, rows: list[dict]) -> None:
+    trace_dir.mkdir(parents=True, exist_ok=True)
+    path = trace_dir / "journal.jsonl"
     path.write_text(
         "\n".join(json.dumps(r, ensure_ascii=False) for r in rows) + "\n",
         encoding="utf-8",
@@ -52,7 +52,7 @@ def test_cart_count_from_a11y_not_goal_events(tmp_path: Path):
             },
         ],
     )
-    out = resume_from_run(run, runs_root=tmp_path / "runs", slots_path=SLOTS)
+    out = resume_from_trace(run, traces_root=tmp_path / "runs", slots_path=SLOTS)
     assert out["ok"]
     assert out["goal_reached_stop_count"] == 3
     assert out["draft_progress"]["world"]["cart_count"] == 1
@@ -84,7 +84,7 @@ def test_two_items_suggests_through_c_not_d(tmp_path: Path):
             },
         ],
     )
-    out = resume_from_run(run, runs_root=tmp_path / "runs", slots_path=SLOTS)
+    out = resume_from_trace(run, traces_root=tmp_path / "runs", slots_path=SLOTS)
     assert out["ok"]
     assert out["draft_progress"]["world"]["cart_count"] == 2
     slots = out["draft_progress"]["completed_slots"]
@@ -104,7 +104,7 @@ def test_no_cart_phrase_leaves_count_unknown(tmp_path: Path):
         run,
         [{"event": "android_run_stop", "status": "STUCK", "summary": "labels=[搜索]"}],
     )
-    out = resume_from_run(run, runs_root=tmp_path / "runs")
+    out = resume_from_trace(run, traces_root=tmp_path / "runs")
     assert out["ok"]
     assert "world" not in out["draft_progress"] or "cart_count" not in out[
         "draft_progress"
@@ -129,7 +129,7 @@ def test_cart_count_from_step_xml_when_journal_omits_badge(tmp_path: Path):
         '<node content-desc="购物车，已添加2件商品，点击查看"/>',
         encoding="utf-8",
     )
-    out = resume_from_run(run, runs_root=tmp_path / "runs", slots_path=SLOTS)
+    out = resume_from_trace(run, traces_root=tmp_path / "runs", slots_path=SLOTS)
     assert out["ok"]
     assert out["draft_progress"]["world"]["cart_count"] == 2
     assert out["draft_progress"]["completed_slots"] == [
