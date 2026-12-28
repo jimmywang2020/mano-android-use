@@ -14,6 +14,7 @@ from .apply_action import VIA_L0_DIRECT, VIA_PROPOSE_EXECUTE, apply_action
 from .envfile import load_dotenv
 from .grounder import Grounder, pixel_from_normalized
 from .session import DeviceSession
+from .trace_cost import live_propose_step
 from .trace_entry import note_android_run_inputs, traced_mcp_tool
 from .trace_report import (
     EVENT_PROPOSE_STEP,
@@ -488,7 +489,9 @@ def propose_action(instruction: str, model: str = "", execute: bool = False) -> 
 
     grounder = Grounder(model or None)
     t1 = time.perf_counter()
-    result = grounder.propose(image, instruction)
+    from .trace_grounder import traced_propose
+
+    result = traced_propose(grounder, image, instruction)
     grounder_ms = int(result.latency_ms or ((time.perf_counter() - t1) * 1000))
     out = result.to_dict()
     out["observation_step"] = obs.get("step")
@@ -543,7 +546,7 @@ def propose_action(instruction: str, model: str = "", execute: bool = False) -> 
     session.log_event(dict(timing))
     out["timing"] = timing
     out["cost_fragment"] = cost_report_from_doc(
-        {"steps": [timing], "totals": None}
+        {"steps": [live_propose_step(session, timing)], "totals": None}
     )
     return _dumps(out)
 

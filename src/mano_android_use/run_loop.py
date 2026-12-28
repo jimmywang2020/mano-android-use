@@ -23,6 +23,7 @@ from .explore_list import (
 )
 from .context_contract import guess_surface
 from .trace_entry import attach_trace_ids, note_android_run_inputs, note_android_run_model
+from .trace_grounder import traced_propose
 from .trace_ops import step_begin, step_bind, step_end, target_label, with_steps
 from .context_gate import (
     REASON_NO_PROGRESS,
@@ -43,7 +44,7 @@ from .tips import build_tips
 from .world_evidence import suggest_world_progress
 from .trace_report import (
     build_step_span,
-    cost_report_from_history,
+    cost_report_from_trace,
     trace_summary_from_doc,
     write_trace,
 )
@@ -1207,7 +1208,7 @@ def android_run(
             # Host cost is scoped to this android_run history (not prior MCP
             # tasks that may share a long-lived DeviceSession before begin_trace).
             trace_summary=trace_summary_from_doc(trace_doc),
-            cost_report=cost_report_from_history(history),
+            cost_report=cost_report_from_trace(session, history),
             continue_hint=hint,
             progress=dict(progress) if progress else None,
             screen_digest=dict(last_digest) if last_digest else None,
@@ -2147,7 +2148,8 @@ def android_run(
                 ]
                 image = overlay_som(image, som_targets)
         t_g0 = time.perf_counter()
-        proposed = grounder.propose(
+        proposed = traced_propose(
+            grounder,
             image,
             _instruction(
                 goal,

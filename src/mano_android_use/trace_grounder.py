@@ -88,6 +88,7 @@ class GrounderTrace:
         pt0 = int(getattr(client, "prompt_tokens", 0) or 0)
         ct0 = int(getattr(client, "completion_tokens", 0) or 0)
         r0 = int(getattr(client, "retries", 0) or 0)
+        c0 = int(getattr(client, "call_count", 0) or 0)
         with self.tracer.run("grounder_call", "llm", inputs=inputs, metadata=meta, error_source="model") as run:
             self.call_id = run.run_id
             try:
@@ -103,6 +104,7 @@ class GrounderTrace:
                     int(getattr(client, "completion_tokens", 0) or 0) - ct0,
                 )
                 run.metadata["http_retries"] = max(0, int(getattr(client, "retries", 0) or 0) - r0)
+                run.metadata["calls"] = max(0, int(getattr(client, "call_count", 0) or 0) - c0)
 
     def parse(self, text: str, parse: Callable[[str], dict[str, Any]]) -> dict[str, Any]:
         with self.tracer.run(
@@ -140,6 +142,36 @@ def trace_grounder(model: str, provider: str, image: Path, secret: str = "") -> 
         finally:
             run.metadata["attempts"] = gt.attempts
             _CURRENT.reset(token)
+
+
+def traced_propose(grounder: Any, image: Path, instruction: str) -> Any:
+    """Call ``grounder.propose``; record a summary run if that grounder traces nothing itself."""
+    tracer = active_tracer()
+    if tracer is None or isinstance(grounder, _grounder_cls()):
+        return grounder.propose(image, instruction)
+    model = str(getattr(grounder, "model", "") or "")
+    with tracer.run("grounder", "chain", inputs={"image": rel_path(tracer, image)},
+                    metadata={"model": model}, error_source="model") as run:
+        with tracer.run("grounder_call", "llm", metadata={"ls_model_name": model, "attempt": 1},
+                        error_source="model") as call:
+            result = grounder.propose(image, instruction)
+            calls = int(getattr(result, "call_count", 0) or 0)
+            call.set_usage(getattr(result, "prompt_tokens", 0), getattr(result, "completion_tokens", 0))
+            call.metadata["calls"] = calls
+            call.outputs["raw"] = str(getattr(result, "raw", "") or "")
+        run.metadata["attempts"] = calls
+        run.outputs["ok"] = bool(result.ok)
+        if result.action is not None:
+            run.outputs["action"] = dict(result.action)
+        if not result.ok:
+            run.fail("GROUNDER_ERROR", result.error or "grounder failed", "model")
+        return result
+
+
+def _grounder_cls() -> type:
+    from .grounder import Grounder
+
+    return Grounder
 
 
 def current_grounder_trace() -> GrounderTrace | None:

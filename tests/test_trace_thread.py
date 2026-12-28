@@ -118,7 +118,7 @@ def test_thread_summary(session: DeviceSession, capsys):
     assert totals["gap_ms"] == 1500 and totals["input_tokens"] == 100 and totals["output_tokens"] == 7
     assert totals["duration_ms"] == root_a["duration_ms"] + 200
 
-    assert cli.main(["--traces", str(session.traces_root), "trace", "--thread", "sum"]) == 0
+    assert cli.main(["--traces", str(session.traces_root), "trace", "--thread", "sum", "--json"]) == 0
     assert json.loads(capsys.readouterr().out)["totals"]["traces"] == 2
 
 

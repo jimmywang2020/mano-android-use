@@ -273,7 +273,7 @@ traces/
 
 **`grounder_call.usage`**：这一次请求的 token 增量。
 
-**`grounder_call.metadata`**：`ls_provider`（`dashscope` / `zhipu`）、`ls_model_name`、`attempt`（从 1 开始）、`http_retries`。
+**`grounder_call.metadata`**：`ls_provider`（`dashscope` / `zhipu`）、`ls_model_name`、`attempt`（从 1 开始）、`http_retries`、`calls`（计入调用次数的请求数）。
 
 网络失败的那次请求记 `status=error`。解析失败记在 `normalize_action` 上，`grounder_call` 本身仍是 `ok`。
 
@@ -327,7 +327,15 @@ traces/
 - 传了 `thread_id` 就用它；`new_thread=true` 新建；都没有时沿用会话当前值，会话里也没有就新建。
 - CLI 对应参数是 `--thread-id`、`--stage`、`--new-thread`。非法 `thread_id` 返回 `BAD_THREAD_ID`，不执行调用。
 - `task_patch` 和 `resume` 带上 `thread_id` 和 `trace_id`，`resume_from_trace` 能恢复 `thread_id`，并写进 `mcp_hint`。MCP `resume_from_trace` 会把会话切回这个 thread。
-- `mau trace --thread <thread_id>` 汇总该 thread 每条 trace 的耗时、token 和调用间隔 `gap_ms`。
+- `mau trace --thread <thread_id>` 汇总该 thread 每条 trace 的耗时、token 和调用间隔 `gap_ms`；加 `--json` 输出原始数据。
+
+### 成本统计
+
+- `cost_report` 从 `trace.jsonl` 计算，字段不变。`observe_ms`、`grounder_ms`、`act_ms` 分别是 `step` 下对应子 run 的耗时之和，`step_ms` 是 `step` 自身的耗时。
+- `total_ms` 是这次 `android_run` 或 `stage` 实际经过的时间，所以可能大于三个阶段之和。
+- token 取自各 `grounder_call` 的 `usage`。
+- 没有打开的 trace 或 `MAU_TRACE=off` 时，退回按 history 计算。
+- `mau trace` 在耗时表后附上 run 树；`--json` 额外带 `runs`。
 
 ## 9. 开关与隐私
 

@@ -13,7 +13,9 @@ from .tracing import (
     list_trace_dirs,
     normalize_legacy_row,
     read_legacy_journal,
+    read_trace_records,
 )
+from .trace_cost import live_steps, load_trace_steps
 
 
 EVENT_STEP = "android_run_step"
@@ -203,10 +205,10 @@ def write_trace(
     model: str,
     history: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """Rebuild trace.json from journal (preferred) or history timings."""
+    """Rebuild trace.json from trace.jsonl, else journal, else history timings."""
     trace_dir = Path(trace_dir)
     trace_dir.mkdir(parents=True, exist_ok=True)
-    steps = load_step_spans(trace_dir)
+    steps = load_trace_steps(trace_dir) or load_step_spans(trace_dir)
     if not steps:
         steps = spans_from_history(history)
     doc = build_trace_doc(
@@ -303,9 +305,23 @@ def resolve_trace_target(
 
 
 def load_trace(trace_dir: Path | str) -> dict[str, Any]:
-    """Load trace.json if present; else rebuild from journal only."""
+    """Prefer trace.jsonl; else trace.json; else rebuild from journal only."""
     trace_dir = Path(trace_dir)
     path = trace_dir / "trace.json"
+    traced = load_trace_steps(trace_dir)
+    if traced:
+        root = next((r for r in read_trace_records(trace_dir)
+                     if r.get("kind") == "run" and r.get("parent_run_id") is None), {})
+        prior = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+        inputs, outputs, meta = (root.get(k) or {} for k in ("inputs", "outputs", "metadata"))
+        return build_trace_doc(
+            trace_id=str(root.get("trace_id") or trace_dir.name),
+            goal=str(inputs.get("goal") or inputs.get("instruction") or prior.get("goal") or ""),
+            status=str(outputs.get("status") or prior.get("status") or ""),
+            model=str(meta.get("model") or prior.get("model") or ""),
+            steps=traced,
+            trace_dir=str(trace_dir),
+        )
     if path.is_file():
         doc = normalize_legacy_row(json.loads(path.read_text(encoding="utf-8")))
         if isinstance(doc.get("steps"), list):
@@ -516,11 +532,30 @@ def cost_report_from_doc(doc: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def cost_report_from_history(history: list[dict[str, Any]] | None) -> dict[str, Any]:
+def cost_report_from_trace(session: Any, history: list[dict[str, Any]] | None) -> dict[str, Any]:
+    """cost_report from the open trace's runs; history is the fallback without one."""
+    live = live_steps(session)
+    if live is None or (not live[0] and spans_from_history(history)):
+        return cost_report_from_history(history)
+    steps, elapsed = live
+    totals = aggregate_totals(steps)
+    totals["step_ms"] = max(int(totals["step_ms"]), elapsed)
+    return cost_report_from_history(history, steps=steps, totals=totals)
+
+
+def cost_report_from_history(
+    history: list[dict[str, Any]] | None,
+    *,
+    steps: list[dict[str, Any]] | None = None,
+    totals: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     from .kpi import kpis_from_history, kpis_from_spans, kpi_narrative, merge_kpi_views
 
-    steps = spans_from_history(history)
-    report = cost_report_from_doc({"steps": steps, "totals": aggregate_totals(steps)})
+    if steps is None:
+        steps = spans_from_history(history)
+    if totals is None:
+        totals = aggregate_totals(steps)
+    report = cost_report_from_doc({"steps": steps, "totals": totals})
     kpis = merge_kpi_views(kpis_from_history(history), kpis_from_spans(steps))
     report["kpis"] = kpis
     # Replace span-only KPI clause with merged narrative bits

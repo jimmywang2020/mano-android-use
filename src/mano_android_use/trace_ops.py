@@ -337,6 +337,8 @@ class StepTrace:
             value = span.get(key)
             if value not in (None, ""):
                 run.metadata[key] = value
+        if span.get("model"):
+            run.metadata["model"] = span["model"]
         reason = str(entry.get("skip_reason") or span.get("skip_reason") or "")
         if reason:
             run.metadata["failure_reason" if _is_failure(reason) else "skip_reason"] = reason

@@ -79,7 +79,7 @@ def test_parse_retry_records_each_attempt(env, monkeypatch):
     assert c1["usage"] == {"input_tokens": 100, "output_tokens": 5}
     assert c2["usage"] == {"input_tokens": 120, "output_tokens": 8}
     assert c1["metadata"] == {"ls_provider": "dashscope", "ls_model_name": "gui-plus-2026-02-26",
-                              "attempt": 1, "http_retries": 0}
+                              "attempt": 1, "http_retries": 0, "calls": 1}
     assert c2["metadata"]["attempt"] == 2
     assert c1["inputs"]["messages"] == [{"role": "user", "content": "点击搜索"}]
     assert [m["role"] for m in c2["inputs"]["messages"]] == ["user", "assistant", "user"]

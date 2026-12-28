@@ -358,7 +358,13 @@ def main(argv: list[str] | None = None) -> int:
         if not thread_dir.is_dir():
             _print({"ok": False, "code": "THREAD_NOT_FOUND", "reason": str(thread_dir)})
             return 1
-        _print(summarize_thread(thread_dir))
+        summary = summarize_thread(thread_dir)
+        if args.as_json:
+            _print(summary)
+        else:
+            from .trace_cost import format_thread_summary
+
+            print(format_thread_summary(summary))
         return 0
     if args.cmd == "trace":
         from .kpi import format_kpi_table, kpis_from_spans
@@ -371,12 +377,22 @@ def main(argv: list[str] | None = None) -> int:
             _print({"ok": False, "code": "TRACE_NOT_FOUND", "reason": str(exc)})
             return 1
         kpis = kpis_from_spans(list(doc.get("steps") or []))
+        from .trace_cost import format_trace_tree
+        from .tracing import read_trace_records
+
+        records = read_trace_records(trace_dir)
         if args.as_json:
             out = dict(doc)
             out["kpis"] = kpis
+            if records:
+                out["runs"] = [r for r in records if r.get("kind") == "run"]
             _print(out)
         else:
             print(format_trace_table(doc))
+            tree = format_trace_tree(records)
+            if tree:
+                print()
+                print(tree)
             print()
             print(format_kpi_table(kpis))
         return 0
@@ -619,7 +635,9 @@ def _dispatch(args: argparse.Namespace, session) -> int:
             image = Path(obs["screenshot_path"])
         grounder = Grounder(args.model or None)
         t1 = time.perf_counter()
-        result = grounder.propose(image, args.instruction)
+        from .trace_grounder import traced_propose
+
+        result = traced_propose(grounder, image, args.instruction)
         grounder_ms = int(result.latency_ms or ((time.perf_counter() - t1) * 1000))
         out = result.to_dict()
         mapped = None
@@ -676,7 +694,9 @@ def _dispatch(args: argparse.Namespace, session) -> int:
         )
         session.log_event(dict(timing))
         out["timing"] = timing
-        out["cost_fragment"] = cost_report_from_doc({"steps": [timing]})
+        from .trace_cost import live_propose_step
+
+        out["cost_fragment"] = cost_report_from_doc({"steps": [live_propose_step(session, timing)]})
         _print(out)
         return 0 if result.ok else 1
     if args.cmd == "run":

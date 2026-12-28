@@ -241,7 +241,7 @@ After runs, check anti-redo health (also embedded in `cost_report.kpis` / narrat
 ```bash
 uv run mau kpi traces/<thread_id>/<trace_id>          # table
 uv run mau kpi traces/<thread_id>/<trace_id> --json
-uv run mau trace traces/<thread_id>/<trace_id>        # timings + KPI block
+uv run mau trace traces/<thread_id>/<trace_id>        # timings + run tree + KPI block
 uv run mau trace --thread <thread_id>                 # per-call timing, tokens, gaps
 ```
 
