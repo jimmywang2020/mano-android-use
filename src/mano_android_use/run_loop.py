@@ -850,6 +850,11 @@ def resolve_stuck_same_summary(value: int | None = None) -> int:
 # runs the wrong search and pollutes the search history). 「历史搜索里的「X」」 is a
 # real chip and stays a hint.
 _TYPED_KEYWORD_PREFIX_RE = re.compile(r"(?:搜索?|输入|键入)\s*$")
+# 「X」 in 若「X」高亮 / 落在「X」 names a condition to check, not a control to tap.
+# The waimai channel has a real 「自取」 tab, so treating that quote as a tap hint
+# leaves the delivery path before the store is even opened. 「点「自取」」 stays a hint.
+_CONDITION_PREFIX_RE = re.compile(r"(?:若|如果|当|落在|处于)\s*$")
+_CONDITION_SUFFIX_RE = re.compile(r"^\s*(?:高亮|选中|已选)")
 
 
 def _is_typed_keyword(goal: str, start: int) -> bool:
@@ -857,16 +862,25 @@ def _is_typed_keyword(goal: str, start: int) -> bool:
     return bool(_TYPED_KEYWORD_PREFIX_RE.search(window)) and "历史" not in window
 
 
+def _is_condition_quote(goal: str, start: int, end: int) -> bool:
+    left = goal[max(0, start - 8) : start]
+    right = goal[end : end + 4]
+    return bool(_CONDITION_PREFIX_RE.search(left) or _CONDITION_SUFFIX_RE.search(right))
+
+
 def extract_quoted_labels(goal: str, *, max_labels: int = 4) -> list[str]:
     """Pull short quoted labels from goal for tree-first find.
 
     Quoted text that the goal says to type (搜「X」/ 换搜「X」/ 输入「X」) is skipped:
     it is a search keyword, not something to tap.
+    Quoted text that only names a condition (若「X」高亮 / 落在「X」) is skipped too.
     """
     out: list[str] = []
     seen: set[str] = set()
     for m in _QUOTED_LABEL_RE.finditer(goal or ""):
         if _is_typed_keyword(goal or "", m.start()):
+            continue
+        if _is_condition_quote(goal or "", m.start(), m.end()):
             continue
         lab = (m.group(1) or "").strip()
         if not lab or lab in seen:

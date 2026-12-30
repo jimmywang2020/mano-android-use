@@ -533,6 +533,36 @@ def test_goal_b_keeps_history_chip_but_not_typed_keyword():
     assert {"标准美式", "选规格", "冰", "加入购物车"} <= set(labels)
 
 
+_GOAL_ENTER_SANDUNBA = (
+    "进美团外卖后只点顶栏「请输入商家或商品名称」搜「三顿棒炸鸡」，再点「三顿棒」店卡进店。"
+    "进店后若「自取」高亮则点「外送」。禁止金刚、拼单、运营大卡。不要支付。"
+)
+_GOAL_LUCKIN_ENTER = (
+    "在顶栏搜出的瑞幸店列中点任意「瑞幸咖啡(…店)」进店（店名须含瑞幸，勿点 UF/其它咖啡促销卡）。"
+    "进店后若「自取」高亮则点「外送」。停枪须「瑞幸咖啡」+（请输入商品名或商家背景墙）。"
+    "不要点更多好价/单品促销卡、金刚/特价饮品/拼单。不要支付。"
+)
+
+
+def test_condition_quote_is_not_a_tap_hint():
+    """若「自取」高亮 is a state check; the waimai page has a real 自取 tab."""
+    labels = extract_quoted_labels(_GOAL_ENTER_SANDUNBA, max_labels=8)
+    assert "自取" not in labels
+    assert labels == ["请输入商家或商品名称", "三顿棒", "外送"]
+    luckin = extract_quoted_labels(_GOAL_LUCKIN_ENTER, max_labels=8)
+    assert "自取" not in luckin
+    assert "外送" in luckin
+    assert extract_quoted_labels("进店后若落在「自取」须先点「外送」") == ["外送"]
+    assert extract_quoted_labels("点「自取」") == ["自取"]
+    assert extract_quoted_labels("温度选「冰」") == ["冰"]
+    cands = collect_tree_candidates(
+        _GOAL_ENTER_SANDUNBA,
+        ["外卖", "请输入商家或商品名称", "三顿棒炸鸡", "外送"],
+    )
+    assert "自取" not in cands
+    assert cands[-1] == "三顿棒"
+
+
 def test_c_goal_hint_hits_history_chip_not_hot_search_chip():
     """Replay of the f3 search page: hot search 花生拿铁 sits above history 冰拿铁."""
     from mano_android_use.tree import resolve_tap_target
